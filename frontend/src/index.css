@@ -6,23 +6,24 @@
 @import "@fontsource/ibm-plex-mono/500.css";
 
 :root {
-  --bg-page: #f6f7f8;
-  --bg-sidebar: #efeff1;
+  --bg-page: #f6f7f9;
+  --bg-sidebar: #eceff3;
   --bg-surface: #ffffff;
-  --bg-subtle: #f2f3f5;
-  --bg-hover: #eaedf0;
+  --bg-subtle: #f1f4f8;
+  --bg-hover: #e6ebf1;
 
-  --border-subtle: rgba(20, 23, 28, 0.08);
-  --border-strong: rgba(20, 23, 28, 0.16);
+  --border-subtle: rgba(15, 23, 42, 0.08);
+  --border-strong: rgba(15, 23, 42, 0.16);
 
-  --ink-primary: #14171c;
-  --ink-secondary: #48505e;
-  --ink-muted: #5d6675;
+  --ink-primary: #0f172a;
+  --ink-secondary: #3d495c;
+  --ink-muted: #576376;
 
-  --accent: #0f5c56;
-  --accent-hover: #0b4742;
-  --accent-soft: #ebf4f2;
-  --accent-ink: #0c4d48;
+  --accent: #1e3a5f;
+  --accent-hover: #152a47;
+  --accent-soft: #ebf1f8;
+  --accent-ink: #1a3557;
+  --accent-border: #c5d4e6;
 
   --crit-ink: #b42318;
   --crit-bg: #fef3f2;
@@ -32,9 +33,9 @@
   --soon-bg: #fff7ed;
   --soon-border: #fed7aa;
 
-  --safe-ink: #065f46;
-  --safe-bg: #ecfdf5;
-  --safe-border: #a7f3d0;
+  --safe-ink: #0369a1;
+  --safe-bg: #f0f9ff;
+  --safe-border: #bae6fd;
 
   --exp-ink: #475467;
   --exp-bg: #f2f4f7;

@@ -150,7 +150,7 @@ export function Tag({
 }) {
   const tones = {
     neutral: 'bg-[var(--bg-subtle)] text-[var(--ink-secondary)] border-[var(--border-subtle)]',
-    accent: 'bg-[var(--accent-soft)] text-[var(--accent-ink)] border-[#cfe5e1]',
+    accent: 'bg-[var(--accent-soft)] text-[var(--accent-ink)] border-[var(--accent-border)]',
     success: 'bg-[var(--safe-bg)] text-[var(--safe-ink)] border-[var(--safe-border)]',
     warn: 'bg-[var(--soon-bg)] text-[var(--soon-ink)] border-[var(--soon-border)]',
     danger: 'bg-[var(--crit-bg)] text-[var(--crit-ink)] border-[var(--crit-border)]',
