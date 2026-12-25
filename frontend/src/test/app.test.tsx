@@ -168,7 +168,7 @@ describe('ClaimGuard UI', () => {
     render(<App />)
 
     expect(
-      await screen.findByRole('heading', { name: /keep invoices, warranties, and renewals/i }),
+      await screen.findByRole('heading', { name: /track warranties, returns, and renewals\./i }),
     ).toBeInTheDocument()
 
     await user.click(screen.getByRole('button', { name: /try demo account/i }))
