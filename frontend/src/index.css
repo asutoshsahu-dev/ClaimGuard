@@ -14,6 +14,7 @@
   --bg-hover: #e8e4dc;
   --bg-input: #ffffff;
   --bg-secondary-btn: #ffffff;
+  --bg-uploaded-card: #ffffff;
   --btn-primary-bg: #1c1917;
   --btn-primary-hover: #292524;
   --btn-primary-ink: #faf9f7;
@@ -78,6 +79,7 @@ html[data-theme="dark"] {
   --bg-hover: #272320;
   --bg-input: #1c1917;
   --bg-secondary-btn: #1e1b18;
+  --bg-uploaded-card: #141417;
   --btn-primary-bg: #f5f2ec;
   --btn-primary-hover: #e7e2d8;
   --btn-primary-ink: #11100e;

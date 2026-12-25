@@ -3,7 +3,10 @@ import { render, screen, waitFor } from '@testing-library/react'
 import userEvent from '@testing-library/user-event'
 import { App } from '../app/App'
 import { formatPaise, normalizeExtractedDate, rupeesInputToPaise } from '../lib/format'
-import { humanizeExtractionWarning } from '../components/UploadFeedback'
+import {
+  humanizeExtractionWarning,
+  summarizeExtractionWarnings,
+} from '../components/UploadFeedback'
 
 describe('currency and date helpers', () => {
   it('formats paise in Indian numbering format without floating-point errors', () => {
@@ -17,7 +20,26 @@ describe('currency and date helpers', () => {
   it('turns raw technical extraction warnings into human-friendly copy', () => {
     expect(
       humanizeExtractionWarning('Document does not contain invoice information; all extracted fields are null.'),
-    ).toBe('No invoice details found in this file. You can enter the details below manually.')
+    ).toBe("We couldn't detect invoice details in this file. Please fill in the fields below manually.")
+
+    const manyMissing = summarizeExtractionWarnings([
+      "Dropped 'invoice_number' because its source evidence could not be verified in the document.",
+      "Dropped 'purchase_date' because its source evidence could not be verified in the document.",
+      "Dropped 'product_name' because its source evidence could not be verified in the document.",
+      "Dropped 'total_amount' because the extracted value does not appear in the document.",
+      "Dropped 'return_policy_text' because its source evidence could not be verified in the document.",
+    ])
+    expect(manyMissing?.kind).toBe('empty')
+    expect(manyMissing?.message).toBe(
+      "We couldn't detect invoice details in this file. Please fill in the fields below manually.",
+    )
+
+    const partial = summarizeExtractionWarnings([
+      "Dropped 'invoice_number' because its source evidence could not be verified in the document.",
+      "Dropped 'return_policy_text' because its source evidence could not be verified in the document.",
+    ])
+    expect(partial?.kind).toBe('partial')
+    expect(partial?.fields).toEqual(['Invoice number', 'Return policy'])
   })
 })
 

@@ -1,6 +1,7 @@
 import { useCallback, useEffect, useRef, useState } from 'react'
-import { AlertCircle, Loader2, RefreshCw, X } from 'lucide-react'
+import { AlertCircle, AlertTriangle, Loader2, RefreshCw, X } from 'lucide-react'
 import { ApiError } from '../api/client'
+import type { InvoiceExtraction } from '../api/types'
 import { Button } from './ui'
 
 export type UploadPhase = 'idle' | 'uploading' | 'extracting' | 'success' | 'error'
@@ -31,11 +32,155 @@ export function AnimatedCheckmark({ className = 'h-4 w-4' }: { className?: strin
   )
 }
 
+export const EXTRACTION_FIELD_LABELS: Record<string, string> = {
+  merchant: 'Merchant',
+  invoice_number: 'Invoice number',
+  purchase_date: 'Purchase date',
+  product_name: 'Product name',
+  brand: 'Brand',
+  category: 'Category',
+  total_amount: 'Total amount',
+  currency: 'Currency',
+  serial_number: 'Serial number',
+  warranty_text: 'Warranty',
+  return_policy_text: 'Return policy',
+}
+
+function replaceRawFieldKeys(text: string): string {
+  return text.replace(
+    /\b(merchant|invoice_number|purchase_date|product_name|brand|category|total_amount|currency|serial_number|warranty_text|return_policy_text)\b/g,
+    (key) => EXTRACTION_FIELD_LABELS[key] || key,
+  )
+}
+
+export interface ExtractionNoticeSummary {
+  kind: 'empty' | 'partial' | 'other'
+  message: string
+  fields: string[]
+  otherWarnings: string[]
+}
+
+export function summarizeExtractionWarnings(
+  warnings: string[],
+  extraction?: InvoiceExtraction | null,
+): ExtractionNoticeSummary | null {
+  if (!warnings.length) return null
+
+  const fieldSet = new Set<string>()
+  const otherSet = new Set<string>()
+  let explicitlyEmpty = false
+
+  for (const raw of warnings) {
+    if (
+      /does not contain invoice|all (extracted )?fields are null|no invoice (data|info|details)/i.test(
+        raw,
+      )
+    ) {
+      explicitlyEmpty = true
+      continue
+    }
+
+    const droppedMatch = raw.match(
+      /^Dropped (?:unverified or unsafe value proposed for )?'([a-z_]+)'/i,
+    )
+    if (droppedMatch) {
+      const key = droppedMatch[1]
+      fieldSet.add(EXTRACTION_FIELD_LABELS[key] || key.replace(/_/g, ' '))
+      continue
+    }
+
+    const cleaned = replaceRawFieldKeys(raw).trim()
+    if (cleaned) otherSet.add(cleaned)
+  }
+
+  const coreFound = extraction
+    ? [
+        extraction.product_name.value,
+        extraction.merchant.value,
+        extraction.invoice_number.value,
+        extraction.total_amount.value,
+        extraction.purchase_date.value,
+      ].some(Boolean)
+    : true
+
+  const fields = Array.from(fieldSet)
+  const otherWarnings = Array.from(otherSet)
+
+  if (explicitlyEmpty || fields.length >= 5 || (extraction && !coreFound)) {
+    return {
+      kind: 'empty',
+      message: "We couldn't detect invoice details in this file. Please fill in the fields below manually.",
+      fields: [],
+      otherWarnings: [],
+    }
+  }
+
+  if (fields.length > 0) {
+    return {
+      kind: 'partial',
+      message: "A few details couldn't be detected — please fill in:",
+      fields,
+      otherWarnings,
+    }
+  }
+
+  if (otherWarnings.length > 0) {
+    return {
+      kind: 'other',
+      message: otherWarnings[0],
+      fields: [],
+      otherWarnings: otherWarnings.slice(1),
+    }
+  }
+
+  return null
+}
+
+export function ExtractionWarningNotice({
+  warnings,
+  extraction,
+}: {
+  warnings: string[]
+  extraction?: InvoiceExtraction | null
+}) {
+  const summary = summarizeExtractionWarnings(warnings, extraction)
+  if (!summary) return null
+
+  return (
+    <div
+      role="status"
+      className="flex items-start gap-2.5 rounded-lg border border-[var(--alert-border)] bg-[var(--alert-bg)] px-3.5 py-2.5 text-[13px] text-[var(--alert-ink)]"
+    >
+      <AlertTriangle className="mt-0.5 h-4 w-4 shrink-0" strokeWidth={1.6} aria-hidden="true" />
+      <div className="min-w-0 flex-1 space-y-1.5">
+        <div className="flex flex-wrap items-center gap-x-2 gap-y-1.5">
+          <span>{summary.message}</span>
+          {summary.fields.length > 0 ? (
+            <span className="inline-flex flex-wrap items-center gap-1.5">
+              {summary.fields.map((label) => (
+                <span
+                  key={label}
+                  className="inline-flex items-center rounded-md border border-[var(--alert-border)] bg-[var(--alert-icon-bg)]/50 px-2 py-0.5 text-[11px] font-medium text-[var(--alert-ink)]"
+                >
+                  {label}
+                </span>
+              ))}
+            </span>
+          ) : null}
+        </div>
+        {summary.otherWarnings.length > 0 ? (
+          <p className="text-[12px] opacity-90">{summary.otherWarnings.join(' · ')}</p>
+        ) : null}
+      </div>
+    </div>
+  )
+}
+
 export function humanizeExtractionWarning(raw: string): string {
   if (/does not contain invoice|all (extracted )?fields are null|no invoice (data|info|details)/i.test(raw)) {
-    return 'No invoice details found in this file. You can enter the details below manually.'
+    return "We couldn't detect invoice details in this file. Please fill in the fields below manually."
   }
-  return raw
+  return replaceRawFieldKeys(raw)
 }
 
 export function friendlyUploadError(err: unknown, fallback = 'Upload failed. Please try again.'): string {

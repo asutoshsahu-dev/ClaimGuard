@@ -23,8 +23,8 @@ import {
 } from '../components/ui'
 import {
   AnimatedCheckmark,
+  ExtractionWarningNotice,
   friendlyUploadError,
-  humanizeExtractionWarning,
   UploadProgressCard,
   useUploadFeedback,
   validateUploadFile,
@@ -352,16 +352,16 @@ export function AddPurchasePage() {
           />
 
           <div
-            className={`relative flex min-h-[188px] flex-col justify-center rounded-xl border border-dashed transition-[border-color,background-color] duration-300 ease-[cubic-bezier(0.16,1,0.3,1)] ${
+            className={`relative flex flex-col justify-center rounded-xl transition-[min-height,padding,border-color,background-color] duration-300 ease-[cubic-bezier(0.16,1,0.3,1)] ${
               upload.phase === 'success'
-                ? 'border-[var(--success-border)] bg-[var(--success-bg)] px-5 py-6'
+                ? 'min-h-[68px] border border-solid border-[var(--border-strong)] bg-[var(--bg-uploaded-card)] px-4 py-[14px]'
                 : dragActive
-                  ? 'border-[var(--accent)] bg-[var(--bg-hover)] px-6 py-8'
-                  : 'border-[var(--border-strong)] bg-[var(--bg-subtle)] px-6 py-8'
+                  ? 'min-h-[188px] border border-dashed border-[var(--accent)] bg-[var(--bg-hover)] px-6 py-8'
+                  : 'min-h-[188px] border border-dashed border-[var(--border-strong)] bg-[var(--bg-subtle)] px-6 py-8'
             }`}
             onDragOver={(e) => {
               e.preventDefault()
-              if (!upload.isBusy) setDragActive(true)
+              if (!upload.isBusy && upload.phase !== 'success') setDragActive(true)
             }}
             onDragLeave={() => setDragActive(false)}
             onDrop={handleDrop}
@@ -395,20 +395,20 @@ export function AddPurchasePage() {
                 </div>
               </div>
             ) : upload.phase === 'success' ? (
-              <div className="cg-fade-up flex flex-col gap-3 sm:flex-row sm:items-center sm:justify-between">
+              <div className="cg-fade-up flex flex-wrap items-center justify-between gap-3">
                 <div className="flex min-w-0 items-center gap-3">
-                  <AnimatedCheckmark className="h-6 w-6" />
+                  <AnimatedCheckmark className="h-5 w-5" />
                   <div className="min-w-0">
-                    <p className="truncate text-[14px] font-medium text-[var(--success-ink)]">
+                    <p className="truncate text-[14px] font-medium leading-tight text-[var(--ink-primary)]">
                       {upload.fileName || 'Invoice uploaded'}
                     </p>
-                    <p className="font-mono-data text-[12px] text-[var(--success-ink)] opacity-85">
+                    <p className="font-mono-data mt-0.5 text-[12px] leading-tight text-[var(--ink-muted)]">
                       {upload.fileSize > 0 ? `${formatFileSize(upload.fileSize)} · ` : ''}
                       Ready for review
                     </p>
                   </div>
                 </div>
-                <div className="flex shrink-0 items-center gap-2">
+                <div className="flex shrink-0 items-center gap-1.5">
                   <Button
                     size="sm"
                     variant="secondary"
@@ -416,14 +416,14 @@ export function AddPurchasePage() {
                   >
                     Replace
                   </Button>
-                  <Button
-                    size="sm"
-                    variant="ghost"
-                    className="text-[var(--success-ink)] hover:bg-black/5 dark:hover:bg-white/10"
+                  <button
+                    type="button"
                     onClick={handleRemoveUploaded}
+                    className="inline-flex h-8 items-center gap-1.5 rounded-lg px-2.5 text-[13px] font-medium text-[var(--ink-muted)] transition-colors duration-150 hover:bg-[var(--crit-bg)] hover:text-[var(--crit-ink)] cursor-pointer"
                   >
-                    Remove
-                  </Button>
+                    <Trash2 className="h-3.5 w-3.5" strokeWidth={1.6} aria-hidden="true" />
+                    <span>Remove</span>
+                  </button>
                 </div>
               </div>
             ) : (
@@ -498,13 +498,7 @@ export function AddPurchasePage() {
       ) : null}
 
       {extraction?.warnings?.length ? (
-        <NoticeBanner tone="warn">
-          <ul className="list-disc space-y-1 pl-4">
-            {Array.from(new Set(extraction.warnings.map(humanizeExtractionWarning))).map((w, i) => (
-              <li key={i}>{w}</li>
-            ))}
-          </ul>
-        </NoticeBanner>
+        <ExtractionWarningNotice warnings={extraction.warnings} extraction={extraction} />
       ) : null}
 
       <div className={`grid grid-cols-1 gap-6 ${extraction ? 'lg:grid-cols-12' : ''}`}>
