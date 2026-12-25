@@ -12,12 +12,14 @@ export interface User {
   email: string
   timezone: string
   email_notifications_enabled: boolean
+  reminder_days_json: number[]
   is_demo: boolean
   created_at: string
 }
 
 export interface AuthResponse {
   access_token: string
+  refresh_token?: string | null
   token_type: string
   expires_in: number
   user: User
@@ -27,6 +29,10 @@ export interface WarrantyCoverage {
   id: string
   item_id: string
   part_name: string
+  provider?: string | null
+  coverage_type?: string
+  exclusions?: string | null
+  claim_contact?: string | null
   coverage_start_date: string
   duration_months: number | null
   expires_on: string
@@ -42,6 +48,10 @@ export interface WarrantyCoverage {
 
 export interface CoverageInput {
   part_name: string
+  provider?: string | null
+  coverage_type?: string
+  exclusions?: string | null
+  claim_contact?: string | null
   coverage_start_date: string
   duration_months?: number | null
   expires_on?: string | null
@@ -164,6 +174,9 @@ export interface DocumentRecord {
   original_filename: string
   mime_type: string
   file_size_bytes: number
+  document_type: string
+  classification_confidence: number | null
+  classification_source: string
   sha256: string
   processing_status: string
   processing_error: string | null
@@ -289,6 +302,146 @@ export interface SearchResponse {
   query: string
   retrieval_mode: 'hybrid' | 'keyword'
   hits: SearchHit[]
+}
+
+export interface ReturnEntry {
+  item_id: string
+  item_name: string
+  merchant: string | null
+  purchase_date: string
+  return_deadline_date: string
+  return_policy_type: string
+  return_policy_source: string | null
+  return_status: string
+  return_instructions: string | null
+  days_remaining: number
+  price_paise: number | null
+  currency: string
+}
+
+export interface WarrantyListEntry extends WarrantyCoverage {
+  item_name: string
+  item_brand: string | null
+  merchant: string | null
+}
+
+export interface AIConversationSummary {
+  id: string
+  title: string
+  created_at: string
+  updated_at: string
+}
+
+export interface AIMessageItem {
+  id: string
+  conversation_id: string
+  role: 'user' | 'assistant'
+  content: string
+  citations: Array<{
+    document_id: string
+    document_name: string
+    page_number: number | null
+    excerpt: string
+  }>
+  insufficient_evidence: boolean
+  llm_used: boolean
+  created_at: string
+}
+
+export interface AIConversationDetail extends AIConversationSummary {
+  messages: AIMessageItem[]
+}
+
+export interface SavedWarrantyClaim {
+  id: string
+  item_id: string
+  coverage_id: string | null
+  subject: string
+  issue_description: string
+  requested_resolution: string
+  email_draft: string
+  checklist: string[]
+  status: string
+  created_at: string
+}
+
+export interface SubscriptionAnalysis {
+  active_count: number
+  trials_charging_within_7d: number
+  monthly_recurring_paise: number
+  annual_recurring_paise: number
+  upcoming_30d_paise: number
+  duplicate_candidates: Array<{ group_label: string; count: number; services: string[] }>
+  trial_alerts: Array<{
+    id: string
+    service_name: string
+    hours_remaining: number
+    renewal_amount_paise: number
+    payment_method: string
+  }>
+  summary: string
+  llm_used: boolean
+  notice: string
+}
+
+export interface PrioritizedDeadline {
+  event_type: string
+  target_id: string
+  item_id: string | null
+  title: string
+  deadline_date: string | null
+  deadline_at: string | null
+  days_remaining: number | null
+  hours_remaining: number | null
+  amount_paise: number | null
+  priority_score: number
+  priority_level: 'CRITICAL' | 'HIGH' | 'MEDIUM' | 'LOW' | 'COMPLETED'
+  reasons: string[]
+  action_url: string
+}
+
+export interface InsightsOverview {
+  total_purchases: number
+  total_purchase_paise: number
+  monthly_purchase_paise: number
+  annual_purchase_paise: number
+  active_warranties: number
+  expiring_warranties_30d: number
+  expired_warranties: number
+  returns_approaching: number
+  active_subscriptions: number
+  monthly_subscription_paise: number
+  annual_subscription_paise: number
+  upcoming_subscription_30d_paise: number
+}
+
+export interface InsightsSpending {
+  monthly_spending: Array<{ month: string; amount_paise: number; amount_rupees: number }>
+  by_category: Array<{ category: string; amount_paise: number; amount_rupees: number }>
+  subscriptions: Array<{
+    id: string
+    service_name: string
+    billing_cycle: string
+    status: string
+    renewal_amount_paise: number
+    monthly_equivalent_paise: number
+  }>
+}
+
+export interface InsightsWarranties {
+  status_counts: Record<string, number>
+  by_type: Array<{ coverage_type: string; count: number }>
+}
+
+export interface SystemStatus {
+  llm_enabled: boolean
+  llm_provider: string
+  llm_model: string
+  embeddings_enabled: boolean
+  ocr_available: boolean
+  email_enabled: boolean
+  storage_backend: string
+  database_dialect: string
 }
 
 export interface AskResponse {

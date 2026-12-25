@@ -15,6 +15,15 @@ from app.services.date_service import days_remaining, format_inr, hours_remainin
 _MAX_ATTEMPTS = 3
 
 
+def _pick_day_window(prefix: str, diff_days: int, schedule: list[int]) -> str | None:
+    if diff_days < 0:
+        return None
+    for threshold in sorted(schedule):
+        if diff_days <= threshold:
+            return f"{prefix}_{threshold}d"
+    return None
+
+
 def _claim_notification_and_outbox(
     db: Session,
     *,
@@ -110,15 +119,15 @@ def scan_and_queue_reminders(
             .where(Item.user_id == user.id, Item.archived_at.is_(None))
         ).all()
 
+        days_schedule = sorted(
+            {int(d) for d in (user.reminder_days_json or [30, 7, 3, 1, 0]) if 0 <= int(d) <= 90}
+        )
+
         for item in items:
-            if item.return_deadline_date:
+            if item.return_deadline_date and item.return_status not in {"returned", "refunded"}:
                 scanned += 1
                 diff = days_remaining(item.return_deadline_date, today)
-                window_key = None
-                if 0 <= diff <= 2:
-                    window_key = "return_48h"
-                elif 3 <= diff <= 15:
-                    window_key = "return_15d"
+                window_key = _pick_day_window("return", diff, days_schedule)
                 if window_key:
                     policy = item.return_policy_type or "return"
                     title = f"{policy.capitalize()} deadline in {diff} day{'s' if diff != 1 else ''}: {item.name}"
@@ -142,11 +151,7 @@ def scan_and_queue_reminders(
                     continue
                 scanned += 1
                 diff = days_remaining(cov.expires_on, today)
-                window_key = None
-                if 0 <= diff <= 2:
-                    window_key = "warranty_48h"
-                elif 3 <= diff <= 15:
-                    window_key = "warranty_15d"
+                window_key = _pick_day_window("warranty", diff, days_schedule)
                 if window_key:
                     title = f"Warranty ending in {diff} day{'s' if diff != 1 else ''}: {item.name} ({cov.part_name})"
                     msg = f"Coverage for {cov.part_name} expires on {cov.expires_on.isoformat()}."

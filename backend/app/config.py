@@ -44,6 +44,11 @@ class Settings(BaseSettings):
     llm_base_url: str = "https://api.openai.com/v1"
     llm_api_key: str = ""
     llm_model: str = ""
+    groq_api_key: str = ""
+    groq_base_url: str = "https://api.groq.com/openai/v1"
+    groq_model: str = ""
+    groq_fallback_model: str = ""
+    llm_timeout_seconds: float = 30.0
 
     embedding_provider: str = ""
     embedding_base_url: str = "https://api.openai.com/v1"
@@ -101,8 +106,35 @@ class Settings(BaseSettings):
         return [o.strip() for o in self.frontend_origin.split(",") if o.strip()]
 
     @property
+    def active_llm_provider(self) -> str:
+        if self.groq_api_key and self.groq_model:
+            return "groq"
+        return self.llm_provider
+
+    @property
+    def active_llm_base_url(self) -> str:
+        if self.groq_api_key and self.groq_model:
+            return self.groq_base_url
+        return self.llm_base_url
+
+    @property
+    def active_llm_api_key(self) -> str:
+        if self.groq_api_key and self.groq_model:
+            return self.groq_api_key
+        return self.llm_api_key
+
+    @property
+    def active_llm_model(self) -> str:
+        if self.groq_api_key and self.groq_model:
+            return self.groq_model
+        return self.llm_model
+
+    @property
     def llm_enabled(self) -> bool:
-        return bool(self.llm_provider and self.llm_api_key and self.llm_model)
+        return bool(
+            (self.groq_api_key and self.groq_model)
+            or (self.llm_provider and self.llm_api_key and self.llm_model)
+        )
 
     @property
     def embeddings_enabled(self) -> bool:

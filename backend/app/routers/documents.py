@@ -40,6 +40,9 @@ def _serialize_doc(doc: Document, *, duplicate: bool = False) -> DocumentOut:
         original_filename=doc.original_filename,
         mime_type=doc.mime_type,
         file_size_bytes=doc.file_size_bytes,
+        document_type=doc.document_type,
+        classification_confidence=doc.classification_confidence,
+        classification_source=doc.classification_source,
         sha256=doc.sha256,
         processing_status=doc.processing_status,
         processing_error=doc.processing_error,
@@ -136,6 +139,7 @@ def download_document(
 
 
 @router.post("/documents/{document_id}/process", response_model=DocumentOut)
+@router.post("/documents/{document_id}/extract", response_model=DocumentOut)
 def reprocess_document(
     document_id: UUID,
     current_user: User = Depends(get_current_user),
@@ -179,6 +183,55 @@ def confirm_extraction(
     item_payload = payload.model_copy(update={"document_id": doc.id})
     item = create_item_with_coverages(db, current_user, item_payload)
     return serialize_item(item, local_today(current_user.timezone))
+
+
+@router.post("/documents/{document_id}/classify", response_model=DocumentOut)
+def classify_document_route(
+    document_id: UUID,
+    current_user: User = Depends(get_current_user),
+    db: Session = Depends(get_db),
+    settings: Settings = Depends(get_settings),
+) -> DocumentOut:
+    from app.services.ai.document_classifier import classify_document
+
+    doc = get_owned_document(db, current_user, document_id)
+    doc_type, conf, source, _reason = classify_document(
+        settings,
+        filename=doc.original_filename,
+        text=doc.extracted_text or "",
+    )
+    doc.document_type = doc_type
+    doc.classification_confidence = conf
+    doc.classification_source = source
+    db.commit()
+    db.refresh(doc)
+    return _serialize_doc(doc)
+
+
+@router.patch("/documents/{document_id}", response_model=DocumentOut)
+def patch_document(
+    document_id: UUID,
+    payload: dict[str, str | None],
+    current_user: User = Depends(get_current_user),
+    db: Session = Depends(get_db),
+) -> DocumentOut:
+    from app.services.ai.document_classifier import VALID_DOCUMENT_TYPES
+
+    doc = get_owned_document(db, current_user, document_id)
+    new_type = payload.get("document_type")
+    if new_type is not None:
+        if new_type not in VALID_DOCUMENT_TYPES:
+            raise AppError(
+                "INVALID_DOCUMENT_TYPE",
+                f"Document type must be one of: {', '.join(VALID_DOCUMENT_TYPES)}.",
+                status.HTTP_422_UNPROCESSABLE_CONTENT,
+            )
+        doc.document_type = new_type
+        doc.classification_source = "user"
+        doc.classification_confidence = 1.0
+    db.commit()
+    db.refresh(doc)
+    return _serialize_doc(doc)
 
 
 @router.delete("/documents/{document_id}", status_code=status.HTTP_204_NO_CONTENT)

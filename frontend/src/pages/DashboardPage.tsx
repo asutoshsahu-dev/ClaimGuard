@@ -333,25 +333,35 @@ export function DashboardPage() {
             </Card>
           </section>
 
-          {summary && (!summary.ai_status.llm_enabled || !summary.ai_status.ocr_available || !summary.ai_status.email_enabled) ? (
-            <Card className="p-4 text-[12px] text-[var(--ink-secondary)]">
-              <p className="font-medium text-[var(--ink-primary)]">Service status</p>
-              <ul className="mt-2 space-y-1">
-                <li>
-                  Extraction: {summary.ai_status.llm_enabled ? `LLM (${summary.ai_status.llm_provider})` : 'Deterministic regex fallback'}
-                </li>
-                <li>
-                  Search: {summary.ai_status.embeddings_enabled ? 'Hybrid semantic + keyword' : 'Keyword search'}
-                </li>
-                <li>
-                  Image OCR: {summary.ai_status.ocr_available ? 'Tesseract available' : 'Unavailable (text PDFs & manual entry active)'}
-                </li>
-                <li>
-                  Outbound email: {summary.ai_status.email_enabled ? 'Configured' : 'Disabled (in-app reminders only)'}
-                </li>
-              </ul>
+          <section aria-labelledby="copilot-prompts-heading">
+            <div className="mb-3 flex items-center justify-between">
+              <h2 id="copilot-prompts-heading" className="text-[16px] font-medium text-[var(--ink-primary)]">
+                AI Assistant
+              </h2>
+              <Link to="/assistant" className="inline-flex items-center gap-1 text-[12px] font-medium text-[var(--accent-ink)] hover:underline">
+                Open chat
+                <ArrowRight className="h-3.5 w-3.5" aria-hidden="true" />
+              </Link>
+            </div>
+            <Card className="p-4 space-y-2">
+              <p className="text-[12px] text-[var(--ink-muted)]">
+                Ask grounded questions across your purchases, deadlines, and uploaded invoices.
+              </p>
+              {[
+                'What should I take care of this week?',
+                'Which warranties expire in the next 30 days?',
+                'Summarize my upcoming subscription renewals.',
+              ].map((prompt) => (
+                <Link
+                  key={prompt}
+                  to={`/assistant?q=${encodeURIComponent(prompt)}`}
+                  className="block rounded-lg border border-[var(--border-subtle)] bg-[var(--bg-subtle)] px-3 py-2 text-[13px] text-[var(--ink-primary)] transition-colors duration-150 hover:bg-[var(--bg-hover)]"
+                >
+                  {prompt}
+                </Link>
+              ))}
             </Card>
-          ) : null}
+          </section>
         </aside>
       </div>
     </div>

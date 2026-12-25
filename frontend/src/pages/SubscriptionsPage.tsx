@@ -1,7 +1,7 @@
 import { useCallback, useEffect, useState, type FormEvent } from 'react'
 import { ExternalLink, Plus, Repeat, Trash2 } from 'lucide-react'
 import { api, ApiError } from '../api/client'
-import type { BillingCycle, Subscription, SubscriptionStatus } from '../api/types'
+import type { BillingCycle, Subscription, SubscriptionAnalysis, SubscriptionStatus } from '../api/types'
 import {
   Button,
   Card,
@@ -26,6 +26,8 @@ export function SubscriptionsPage() {
   const [showForm, setShowForm] = useState(false)
   const [cancelTarget, setCancelTarget] = useState<Subscription | null>(null)
   const [deleteTarget, setDeleteTarget] = useState<Subscription | null>(null)
+  const [analysis, setAnalysis] = useState<SubscriptionAnalysis | null>(null)
+  const [analyzing, setAnalyzing] = useState(false)
   const [busy, setBusy] = useState(false)
 
   // Add subscription form
@@ -122,6 +124,18 @@ export function SubscriptionsPage() {
     }
   }
 
+  const handleAnalyze = async () => {
+    setAnalyzing(true)
+    setError(null)
+    try {
+      setAnalysis(await api.analyzeSubscriptions())
+    } catch (err) {
+      setError(err instanceof ApiError ? err.message : 'Could not analyze subscriptions.')
+    } finally {
+      setAnalyzing(false)
+    }
+  }
+
   const activeSubs = subs.filter((s) => s.status === 'trial_active' || s.status === 'paid_active')
   const inactiveSubs = subs.filter((s) => s.status === 'cancelled' || s.status === 'inactive')
 
@@ -131,12 +145,53 @@ export function SubscriptionsPage() {
         title="Subscriptions"
         subtitle="Track free trials and recurring renewals. ClaimGuard sends reminders and links; it never cancels or charges on your behalf."
         actions={
-          <Button onClick={() => setShowForm((v) => !v)}>
-            <Plus className="h-4 w-4" aria-hidden="true" />
-            <span>{showForm ? 'Close form' : 'Add trial or plan'}</span>
-          </Button>
+          <div className="flex flex-wrap gap-2">
+            <Button variant="secondary" loading={analyzing} onClick={handleAnalyze}>
+              Analyze plans
+            </Button>
+            <Button onClick={() => setShowForm((v) => !v)}>
+              <Plus className="h-4 w-4" aria-hidden="true" />
+              <span>{showForm ? 'Close form' : 'Add trial or plan'}</span>
+            </Button>
+          </div>
         }
       />
+
+      {analysis ? (
+        <Card className="p-5 space-y-3">
+          <div className="flex flex-wrap items-center justify-between gap-2">
+            <h2 className="text-[15px] font-medium text-[var(--ink-primary)]">Subscription analysis</h2>
+            <Tag mono>{analysis.llm_used ? 'Groq summary' : 'Deterministic summary'}</Tag>
+          </div>
+          <p className="text-[14px] text-[var(--ink-primary)]">{analysis.summary}</p>
+          <div className="grid grid-cols-1 gap-3 text-[13px] sm:grid-cols-3">
+            <div className="rounded-lg bg-[var(--bg-subtle)] p-3">
+              <p className="text-[12px] text-[var(--ink-muted)]">Est. monthly recurring</p>
+              <p className="font-mono-data mt-1 text-[16px] font-medium text-[var(--ink-primary)]">
+                {formatPaise(analysis.monthly_recurring_paise)}
+              </p>
+            </div>
+            <div className="rounded-lg bg-[var(--bg-subtle)] p-3">
+              <p className="text-[12px] text-[var(--ink-muted)]">Est. annual recurring</p>
+              <p className="font-mono-data mt-1 text-[16px] font-medium text-[var(--ink-primary)]">
+                {formatPaise(analysis.annual_recurring_paise)}
+              </p>
+            </div>
+            <div className="rounded-lg bg-[var(--bg-subtle)] p-3">
+              <p className="text-[12px] text-[var(--ink-muted)]">Next 30d incl. trials</p>
+              <p className="font-mono-data mt-1 text-[16px] font-medium text-[var(--ink-primary)]">
+                {formatPaise(analysis.upcoming_30d_paise)}
+              </p>
+            </div>
+          </div>
+          {analysis.duplicate_candidates.length > 0 ? (
+            <NoticeBanner tone="warn">
+              Possible duplicate active entries: {analysis.duplicate_candidates.map((d) => d.services.join(' / ')).join('; ')}.
+            </NoticeBanner>
+          ) : null}
+          <p className="text-[12px] text-[var(--ink-muted)]">{analysis.notice}</p>
+        </Card>
+      ) : null}
 
       {error ? <NoticeBanner tone="danger">{error}</NoticeBanner> : null}
 

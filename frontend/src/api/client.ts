@@ -1,4 +1,7 @@
 import type {
+  AIConversationDetail,
+  AIConversationSummary,
+  AIMessageItem,
   AskResponse,
   AuthResponse,
   ClaimPack,
@@ -6,18 +9,27 @@ import type {
   DashboardSummary,
   DocumentExtractionResponse,
   DocumentRecord,
+  InsightsOverview,
+  InsightsSpending,
+  InsightsWarranties,
   Item,
   ItemInput,
   NotificationItem,
   NotificationPreferences,
   PaginatedItems,
   ParseInvoiceResult,
+  PrioritizedDeadline,
+  ReturnEntry,
+  SavedWarrantyClaim,
   SearchResponse,
   Subscription,
+  SubscriptionAnalysis,
   SubscriptionInput,
+  SystemStatus,
   TimelineEvent,
   User,
   WarrantyCoverage,
+  WarrantyListEntry,
 } from './types'
 
 const TOKEN_KEY = 'claimguard_access_token'
@@ -97,7 +109,7 @@ export const api = {
   demoLogin: () => request<AuthResponse>('/auth/demo', { method: 'POST' }),
   logout: () => request<void>('/auth/logout', { method: 'POST' }),
   me: () => request<User>('/auth/me'),
-  updateMe: (body: { name?: string; timezone?: string; email_notifications_enabled?: boolean }) =>
+  updateMe: (body: { name?: string; timezone?: string; email_notifications_enabled?: boolean; reminder_days_json?: number[] }) =>
     request<User>('/auth/me', { method: 'PATCH', body: JSON.stringify(body) }),
   deleteMe: () => request<void>('/auth/me', { method: 'DELETE' }),
 
@@ -233,4 +245,56 @@ export const api = {
       method: 'POST',
       body: JSON.stringify({ question, document_id: documentId || null }),
     }),
+
+  // Returns & Warranties overview
+  listWarranties: (status?: string) =>
+    request<WarrantyListEntry[]>(`/warranties${status ? `?status=${encodeURIComponent(status)}` : ''}`),
+  listReturns: () => request<ReturnEntry[]>('/returns'),
+  updateReturn: (
+    itemId: string,
+    body: { return_status?: string; return_instructions?: string | null; return_deadline_date?: string | null },
+  ) =>
+    request<{ item_id: string; return_status: string; return_instructions: string | null; days_remaining: number | null }>(
+      `/returns/${itemId}`,
+      { method: 'PATCH', body: JSON.stringify(body) },
+    ),
+
+  // Document classification
+  classifyDocument: (docId: string) =>
+    request<DocumentRecord>(`/documents/${docId}/classify`, { method: 'POST' }),
+  updateDocumentType: (docId: string, documentType: string) =>
+    request<DocumentRecord>(`/documents/${docId}`, {
+      method: 'PATCH',
+      body: JSON.stringify({ document_type: documentType }),
+    }),
+
+  // AI Copilot & intelligence
+  listConversations: () => request<AIConversationSummary[]>('/ai/conversations'),
+  getConversation: (id: string) => request<AIConversationDetail>(`/ai/conversations/${id}`),
+  deleteConversation: (id: string) => request<void>(`/ai/conversations/${id}`, { method: 'DELETE' }),
+  copilotChat: (message: string, conversationId?: string | null) =>
+    request<{ conversation_id: string; conversation_title: string; message: AIMessageItem }>(
+      '/ai/assistant/chat',
+      { method: 'POST', body: JSON.stringify({ message, conversation_id: conversationId || null }) },
+    ),
+  generateWarrantyClaim: (body: {
+    item_id: string
+    coverage_id?: string | null
+    issue_description: string
+    requested_resolution: string
+  }) =>
+    request<SavedWarrantyClaim>('/ai/warranty/generate-claim', {
+      method: 'POST',
+      body: JSON.stringify(body),
+    }),
+  listWarrantyClaims: () => request<SavedWarrantyClaim[]>('/ai/warranty/claims'),
+  analyzeSubscriptions: () =>
+    request<SubscriptionAnalysis>('/ai/subscription/analyze', { method: 'POST' }),
+  prioritizedDeadlines: () => request<PrioritizedDeadline[]>('/ai/deadlines/prioritized'),
+
+  // Insights & system status
+  insightsOverview: () => request<InsightsOverview>('/insights/overview'),
+  insightsSpending: () => request<InsightsSpending>('/insights/spending'),
+  insightsWarranties: () => request<InsightsWarranties>('/insights/warranties'),
+  systemStatus: () => request<SystemStatus>('/system/status'),
 }

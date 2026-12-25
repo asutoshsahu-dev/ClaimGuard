@@ -71,6 +71,9 @@ class User(Base):
     password_hash: Mapped[str] = mapped_column(Text, nullable=False)
     timezone: Mapped[str] = mapped_column(String(64), nullable=False, default="Asia/Kolkata")
     email_notifications_enabled: Mapped[bool] = mapped_column(Boolean, nullable=False, default=True)
+    reminder_days_json: Mapped[list[int]] = mapped_column(
+        JSONType, nullable=False, default=lambda: [30, 7, 3, 1, 0]
+    )
     is_demo: Mapped[bool] = mapped_column(Boolean, nullable=False, default=False)
     created_at: Mapped[datetime] = mapped_column(UTCDateTime(), nullable=False, default=utcnow)
     updated_at: Mapped[datetime] = mapped_column(
@@ -119,10 +122,13 @@ class Item(Base):
     return_deadline_date: Mapped[date | None] = mapped_column(Date)
     return_policy_type: Mapped[str | None] = mapped_column(String(20))
     return_policy_source: Mapped[str | None] = mapped_column(Text)
+    return_status: Mapped[str] = mapped_column(String(24), nullable=False, default="not_started")
+    return_instructions: Mapped[str | None] = mapped_column(Text)
     price_paise: Mapped[int | None] = mapped_column(BigInteger)
     currency: Mapped[str] = mapped_column(String(3), nullable=False, default="INR")
     serial_number: Mapped[str | None] = mapped_column(String(150))
     invoice_number: Mapped[str | None] = mapped_column(String(150))
+    order_id: Mapped[str | None] = mapped_column(String(150))
     notes: Mapped[str | None] = mapped_column(Text)
     document_id: Mapped[uuid.UUID | None] = mapped_column(Uuid, nullable=True)
     archived_at: Mapped[datetime | None] = mapped_column(UTCDateTime())
@@ -161,6 +167,10 @@ class WarrantyCoverage(Base):
         Uuid, ForeignKey("items.id", ondelete="CASCADE"), nullable=False
     )
     part_name: Mapped[str] = mapped_column(String(120), nullable=False)
+    provider: Mapped[str | None] = mapped_column(String(150))
+    coverage_type: Mapped[str] = mapped_column(String(24), nullable=False, default="component")
+    exclusions: Mapped[str | None] = mapped_column(Text)
+    claim_contact: Mapped[str | None] = mapped_column(String(255))
     coverage_start_date: Mapped[date] = mapped_column(Date, nullable=False)
     duration_months: Mapped[int | None] = mapped_column(Integer)
     expires_on: Mapped[date] = mapped_column(Date, nullable=False)
@@ -181,7 +191,7 @@ class Subscription(Base):
     __table_args__ = (
         CheckConstraint("renewal_amount_paise >= 0", name="ck_subscriptions_amount_nonneg"),
         CheckConstraint(
-            "billing_cycle IN ('trial', 'monthly', 'yearly', 'other')",
+            "billing_cycle IN ('trial', 'monthly', 'quarterly', 'yearly', 'custom', 'other')",
             name="ck_subscriptions_billing_cycle",
         ),
         CheckConstraint(
@@ -196,10 +206,12 @@ class Subscription(Base):
         Uuid, ForeignKey("users.id", ondelete="CASCADE"), nullable=False
     )
     service_name: Mapped[str] = mapped_column(String(150), nullable=False)
+    provider: Mapped[str | None] = mapped_column(String(150))
     payment_method: Mapped[str] = mapped_column(String(50), nullable=False)
     billing_cycle: Mapped[str] = mapped_column(String(20), nullable=False, default="trial")
     start_date: Mapped[date | None] = mapped_column(Date)
     trial_ends_at: Mapped[datetime | None] = mapped_column(UTCDateTime())
+    cancellation_deadline: Mapped[datetime | None] = mapped_column(UTCDateTime())
     next_charge_at: Mapped[datetime] = mapped_column(UTCDateTime(), nullable=False)
     renewal_amount_paise: Mapped[int] = mapped_column(BigInteger, nullable=False)
     currency: Mapped[str] = mapped_column(String(3), nullable=False, default="INR")
@@ -237,6 +249,9 @@ class Document(Base):
     original_filename: Mapped[str] = mapped_column(String(255), nullable=False)
     storage_key: Mapped[str] = mapped_column(Text, nullable=False)
     mime_type: Mapped[str] = mapped_column(String(100), nullable=False)
+    document_type: Mapped[str] = mapped_column(String(32), nullable=False, default="invoice")
+    classification_confidence: Mapped[float | None] = mapped_column(nullable=True)
+    classification_source: Mapped[str] = mapped_column(String(20), nullable=False, default="heuristic")
     file_size_bytes: Mapped[int] = mapped_column(BigInteger, nullable=False)
     sha256: Mapped[str] = mapped_column(String(64), nullable=False)
     processing_status: Mapped[str] = mapped_column(String(30), nullable=False, default="uploaded")
@@ -383,3 +398,81 @@ class IdempotencyKey(Base):
     request_hash: Mapped[str] = mapped_column(String(64), nullable=False)
     resource_id: Mapped[uuid.UUID | None] = mapped_column(Uuid)
     created_at: Mapped[datetime] = mapped_column(UTCDateTime(), nullable=False, default=utcnow)
+
+
+class RefreshToken(Base):
+    __tablename__ = "refresh_tokens"
+    __table_args__ = (Index("ix_refresh_tokens_user_expires", "user_id", "expires_at"),)
+
+    id: Mapped[uuid.UUID] = mapped_column(Uuid, primary_key=True, default=uuid.uuid4)
+    user_id: Mapped[uuid.UUID] = mapped_column(
+        Uuid, ForeignKey("users.id", ondelete="CASCADE"), nullable=False
+    )
+    token_hash: Mapped[str] = mapped_column(String(64), unique=True, nullable=False, index=True)
+    expires_at: Mapped[datetime] = mapped_column(UTCDateTime(), nullable=False)
+    revoked_at: Mapped[datetime | None] = mapped_column(UTCDateTime())
+    created_at: Mapped[datetime] = mapped_column(UTCDateTime(), nullable=False, default=utcnow)
+
+
+class AIConversation(Base):
+    __tablename__ = "ai_conversations"
+    __table_args__ = (Index("ix_ai_conversations_user_updated", "user_id", "updated_at"),)
+
+    id: Mapped[uuid.UUID] = mapped_column(Uuid, primary_key=True, default=uuid.uuid4)
+    user_id: Mapped[uuid.UUID] = mapped_column(
+        Uuid, ForeignKey("users.id", ondelete="CASCADE"), nullable=False
+    )
+    title: Mapped[str] = mapped_column(String(180), nullable=False)
+    created_at: Mapped[datetime] = mapped_column(UTCDateTime(), nullable=False, default=utcnow)
+    updated_at: Mapped[datetime] = mapped_column(
+        UTCDateTime(), nullable=False, default=utcnow, onupdate=utcnow
+    )
+
+    messages: Mapped[list["AIMessage"]] = relationship(
+        back_populates="conversation", cascade="all, delete-orphan", order_by="AIMessage.created_at"
+    )
+
+
+class AIMessage(Base):
+    __tablename__ = "ai_messages"
+    __table_args__ = (Index("ix_ai_messages_conv_created", "conversation_id", "created_at"),)
+
+    id: Mapped[uuid.UUID] = mapped_column(Uuid, primary_key=True, default=uuid.uuid4)
+    conversation_id: Mapped[uuid.UUID] = mapped_column(
+        Uuid, ForeignKey("ai_conversations.id", ondelete="CASCADE"), nullable=False
+    )
+    user_id: Mapped[uuid.UUID] = mapped_column(
+        Uuid, ForeignKey("users.id", ondelete="CASCADE"), nullable=False
+    )
+    role: Mapped[str] = mapped_column(String(20), nullable=False)
+    content: Mapped[str] = mapped_column(Text, nullable=False)
+    citations: Mapped[list[dict]] = mapped_column(JSONType, nullable=False, default=list)
+    insufficient_evidence: Mapped[bool] = mapped_column(Boolean, nullable=False, default=False)
+    llm_used: Mapped[bool] = mapped_column(Boolean, nullable=False, default=False)
+    created_at: Mapped[datetime] = mapped_column(UTCDateTime(), nullable=False, default=utcnow)
+
+    conversation: Mapped[AIConversation] = relationship(back_populates="messages")
+
+
+class WarrantyClaim(Base):
+    __tablename__ = "warranty_claims"
+    __table_args__ = (Index("ix_warranty_claims_user_created", "user_id", "created_at"),)
+
+    id: Mapped[uuid.UUID] = mapped_column(Uuid, primary_key=True, default=uuid.uuid4)
+    user_id: Mapped[uuid.UUID] = mapped_column(
+        Uuid, ForeignKey("users.id", ondelete="CASCADE"), nullable=False
+    )
+    item_id: Mapped[uuid.UUID] = mapped_column(
+        Uuid, ForeignKey("items.id", ondelete="CASCADE"), nullable=False
+    )
+    coverage_id: Mapped[uuid.UUID | None] = mapped_column(Uuid, nullable=True)
+    subject: Mapped[str] = mapped_column(String(255), nullable=False)
+    issue_description: Mapped[str] = mapped_column(Text, nullable=False)
+    requested_resolution: Mapped[str] = mapped_column(String(150), nullable=False)
+    email_draft: Mapped[str] = mapped_column(Text, nullable=False)
+    checklist: Mapped[list[str]] = mapped_column(JSONType, nullable=False, default=list)
+    status: Mapped[str] = mapped_column(String(20), nullable=False, default="draft")
+    created_at: Mapped[datetime] = mapped_column(UTCDateTime(), nullable=False, default=utcnow)
+    updated_at: Mapped[datetime] = mapped_column(
+        UTCDateTime(), nullable=False, default=utcnow, onupdate=utcnow
+    )

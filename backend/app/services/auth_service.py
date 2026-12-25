@@ -1,3 +1,5 @@
+import hashlib
+import secrets
 import threading
 import time
 from collections import defaultdict, deque
@@ -12,7 +14,7 @@ from sqlalchemy.orm import Session
 
 from app.config import Settings
 from app.errors import AppError
-from app.models import User
+from app.models import RefreshToken, User, utcnow
 from app.schemas import RegisterRequest
 
 _ph = PasswordHasher()
@@ -41,6 +43,47 @@ def create_access_token(user: User, settings: Settings) -> tuple[str, int]:
     }
     token = jwt.encode(payload, settings.jwt_secret_key, algorithm=settings.jwt_algorithm)
     return token, expires_seconds
+
+
+def create_refresh_token(db: Session, user: User, days: int = 14) -> str:
+    raw = secrets.token_urlsafe(48)
+    digest = hashlib.sha256(raw.encode("utf-8")).hexdigest()
+    db.add(
+        RefreshToken(
+            user_id=user.id,
+            token_hash=digest,
+            expires_at=utcnow() + timedelta(days=days),
+        )
+    )
+    db.commit()
+    return raw
+
+
+def rotate_refresh_token(db: Session, raw_token: str, settings: Settings) -> tuple[User, str, int, str]:
+    digest = hashlib.sha256(raw_token.encode("utf-8")).hexdigest()
+    row = db.scalar(select(RefreshToken).where(RefreshToken.token_hash == digest))
+    now = utcnow()
+    if row is None or row.revoked_at is not None or row.expires_at <= now:
+        raise AppError(
+            "INVALID_REFRESH_TOKEN",
+            "Refresh token is invalid or expired. Please sign in again.",
+            status.HTTP_401_UNAUTHORIZED,
+        )
+    user = db.get(User, row.user_id)
+    if user is None:
+        raise AppError("UNAUTHORIZED", "Account not found.", status.HTTP_401_UNAUTHORIZED)
+    row.revoked_at = now
+    new_raw = secrets.token_urlsafe(48)
+    db.add(
+        RefreshToken(
+            user_id=user.id,
+            token_hash=hashlib.sha256(new_raw.encode("utf-8")).hexdigest(),
+            expires_at=now + timedelta(days=14),
+        )
+    )
+    db.commit()
+    access, expires_in = create_access_token(user, settings)
+    return user, access, expires_in, new_raw
 
 
 def decode_access_token(token: str, settings: Settings) -> str:

@@ -1,0 +1,212 @@
+import { useEffect, useState } from 'react'
+import { BarChart3 } from 'lucide-react'
+import {
+  Bar,
+  BarChart,
+  CartesianGrid,
+  ResponsiveContainer,
+  Tooltip,
+  XAxis,
+  YAxis,
+} from 'recharts'
+import { api, ApiError } from '../api/client'
+import type { InsightsOverview, InsightsSpending, InsightsWarranties } from '../api/types'
+import { Card, EmptyState, NoticeBanner, PageHeader, SkeletonRows, Tag } from '../components/ui'
+import { formatPaise } from '../lib/format'
+
+export function InsightsPage() {
+  const [overview, setOverview] = useState<InsightsOverview | null>(null)
+  const [spending, setSpending] = useState<InsightsSpending | null>(null)
+  const [warranties, setWarranties] = useState<InsightsWarranties | null>(null)
+  const [loading, setLoading] = useState(true)
+  const [error, setError] = useState<string | null>(null)
+
+  useEffect(() => {
+    let active = true
+    Promise.all([api.insightsOverview(), api.insightsSpending(), api.insightsWarranties()])
+      .then(([ov, sp, wt]) => {
+        if (!active) return
+        setOverview(ov)
+        setSpending(sp)
+        setWarranties(wt)
+      })
+      .catch((err) => {
+        if (active) setError(err instanceof ApiError ? err.message : 'Could not load insights.')
+      })
+      .finally(() => {
+        if (active) setLoading(false)
+      })
+    return () => {
+      active = false
+    }
+  }, [])
+
+  if (loading) {
+    return (
+      <div className="space-y-6">
+        <PageHeader title="Insights" subtitle="Purchase spending, warranty coverage, and subscription commitments from your saved records." />
+        <SkeletonRows count={4} />
+      </div>
+    )
+  }
+
+  const maxCat = Math.max(1, ...(spending?.by_category.map((c) => c.amount_paise) || [1]))
+
+  return (
+    <div className="space-y-6">
+      <PageHeader
+        title="Insights"
+        subtitle="Totals calculated directly from your persisted purchases, warranties, and subscriptions."
+      />
+
+      {error ? <NoticeBanner tone="danger">{error}</NoticeBanner> : null}
+
+      {overview && overview.total_purchases === 0 && overview.active_subscriptions === 0 ? (
+        <EmptyState
+          icon={<BarChart3 className="h-8 w-8" strokeWidth={1.3} />}
+          title="No spending data yet"
+          description="Add purchases and subscriptions to see real monthly spending, category totals, and warranty coverage."
+        />
+      ) : (
+        <>
+          <section className="grid grid-cols-2 gap-3 lg:grid-cols-4" aria-label="Insights KPIs">
+            <Card className="p-4 sm:p-5">
+              <p className="text-[13px] text-[var(--ink-secondary)]">Total purchase value</p>
+              <p className="font-mono-data mt-2 text-[26px] font-medium leading-none text-[var(--ink-primary)]">
+                {formatPaise(overview?.total_purchase_paise)}
+              </p>
+              <p className="mt-2 text-[12px] text-[var(--ink-muted)]">{overview?.total_purchases ?? 0} active item(s)</p>
+            </Card>
+            <Card className="p-4 sm:p-5">
+              <p className="text-[13px] text-[var(--ink-secondary)]">Past 12 months</p>
+              <p className="font-mono-data mt-2 text-[26px] font-medium leading-none text-[var(--ink-primary)]">
+                {formatPaise(overview?.annual_purchase_paise)}
+              </p>
+              <p className="mt-2 text-[12px] text-[var(--ink-muted)]">
+                {formatPaise(overview?.monthly_purchase_paise)} in last 30d
+              </p>
+            </Card>
+            <Card className="p-4 sm:p-5">
+              <p className="text-[13px] text-[var(--ink-secondary)]">Active warranties</p>
+              <p className="font-mono-data mt-2 text-[26px] font-medium leading-none text-[var(--ink-primary)]">
+                {overview?.active_warranties ?? 0}
+              </p>
+              <p className="mt-2 text-[12px] text-[var(--ink-muted)]">
+                {overview?.expiring_warranties_30d ?? 0} expiring in 30d
+              </p>
+            </Card>
+            <Card className="p-4 sm:p-5">
+              <p className="text-[13px] text-[var(--ink-secondary)]">Est. annual plans</p>
+              <p className="font-mono-data mt-2 text-[26px] font-medium leading-none text-[var(--ink-primary)]">
+                {formatPaise(overview?.annual_subscription_paise)}
+              </p>
+              <p className="mt-2 text-[12px] text-[var(--ink-muted)]">
+                {formatPaise(overview?.upcoming_subscription_30d_paise)} due in 30d
+              </p>
+            </Card>
+          </section>
+
+          <div className="grid grid-cols-1 gap-6 lg:grid-cols-12">
+            {/* Primary chart: monthly spending */}
+            <Card className="p-5 lg:col-span-8">
+              <h2 className="text-[16px] font-medium text-[var(--ink-primary)]">Monthly purchase spending</h2>
+              <p className="mt-0.5 text-[12px] text-[var(--ink-muted)]">Values in INR from saved purchase records.</p>
+              <div className="mt-4 h-[280px] w-full">
+                {spending && spending.monthly_spending.length > 0 ? (
+                  <ResponsiveContainer width="100%" height="100%">
+                    <BarChart data={spending.monthly_spending}>
+                      <CartesianGrid strokeDasharray="3 3" stroke="rgba(15,23,42,0.08)" vertical={false} />
+                      <XAxis dataKey="month" tick={{ fontSize: 12, fill: '#576376' }} axisLine={false} tickLine={false} />
+                      <YAxis tick={{ fontSize: 12, fill: '#576376' }} axisLine={false} tickLine={false} />
+                      <Tooltip
+                        formatter={(value) => [`₹${Number(value ?? 0).toLocaleString('en-IN')}`, 'Spending']}
+                        contentStyle={{
+                          borderRadius: 8,
+                          border: '1px solid rgba(15,23,42,0.12)',
+                          fontSize: 13,
+                        }}
+                      />
+                      <Bar dataKey="amount_rupees" fill="#1e3a5f" radius={[4, 4, 0, 0]} maxBarSize={44} />
+                    </BarChart>
+                  </ResponsiveContainer>
+                ) : (
+                  <p className="pt-12 text-center text-[13px] text-[var(--ink-muted)]">No dated purchases to chart.</p>
+                )}
+              </div>
+            </Card>
+
+            {/* Category breakdown list with thin bars (visual variety) */}
+            <Card className="p-5 lg:col-span-4 space-y-4">
+              <h2 className="text-[16px] font-medium text-[var(--ink-primary)]">Spending by category</h2>
+              {spending && spending.by_category.length > 0 ? (
+                <ul className="space-y-3" role="list">
+                  {spending.by_category.map((c) => {
+                    const pct = Math.max(4, Math.round((c.amount_paise / maxCat) * 100))
+                    return (
+                      <li key={c.category} className="space-y-1">
+                        <div className="flex items-center justify-between gap-2 text-[13px]">
+                          <span className="truncate text-[var(--ink-primary)]">{c.category}</span>
+                          <span className="font-mono-data shrink-0 text-[var(--ink-secondary)]">
+                            {formatPaise(c.amount_paise)}
+                          </span>
+                        </div>
+                        <div className="h-1.5 w-full rounded-full bg-[var(--bg-subtle)]">
+                          <div
+                            className="h-1.5 rounded-full bg-[var(--accent)]"
+                            style={{ width: `${pct}%` }}
+                          />
+                        </div>
+                      </li>
+                    )
+                  })}
+                </ul>
+              ) : (
+                <p className="text-[13px] text-[var(--ink-muted)]">No categories recorded.</p>
+              )}
+            </Card>
+          </div>
+
+          <div className="grid grid-cols-1 gap-6 lg:grid-cols-2">
+            <Card className="p-5 space-y-3">
+              <h2 className="text-[16px] font-medium text-[var(--ink-primary)]">Warranty overview</h2>
+              {warranties ? (
+                <div className="grid grid-cols-2 gap-3 text-[13px] sm:grid-cols-3">
+                  {Object.entries(warranties.status_counts).map(([k, v]) => (
+                    <div key={k} className="rounded-lg border border-[var(--border-subtle)] bg-[var(--bg-subtle)] p-3">
+                      <p className="text-[12px] text-[var(--ink-muted)]">{k.replace('_', ' ')}</p>
+                      <p className="font-mono-data mt-1 text-[20px] font-medium text-[var(--ink-primary)]">{v}</p>
+                    </div>
+                  ))}
+                </div>
+              ) : null}
+            </Card>
+
+            <Card className="p-5 space-y-3">
+              <h2 className="text-[16px] font-medium text-[var(--ink-primary)]">Active subscriptions breakdown</h2>
+              {spending && spending.subscriptions.length > 0 ? (
+                <ul className="divide-y divide-[var(--border-subtle)] text-[13px]" role="list">
+                  {spending.subscriptions.map((s) => (
+                    <li key={s.id} className="flex items-center justify-between gap-3 py-2.5">
+                      <div className="min-w-0">
+                        <p className="truncate font-medium text-[var(--ink-primary)]">{s.service_name}</p>
+                        <div className="mt-0.5 flex gap-1.5">
+                          <Tag>{s.billing_cycle}</Tag>
+                          <Tag>{s.status === 'trial_active' ? 'Trial' : 'Paid'}</Tag>
+                        </div>
+                      </div>
+                      <span className="font-mono-data shrink-0 text-[var(--ink-primary)]">
+                        {formatPaise(s.renewal_amount_paise)}
+                      </span>
+                    </li>
+                  ))}
+                </ul>
+              ) : (
+                <p className="text-[13px] text-[var(--ink-muted)]">No active subscriptions or trials.</p>
+              )}
+            </Card>
+          </div>
+        </>
+      )}
+    </div>
+  )
+}

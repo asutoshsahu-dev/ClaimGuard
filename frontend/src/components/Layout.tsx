@@ -1,15 +1,18 @@
 import { useEffect, useState } from 'react'
 import { NavLink, Outlet, useLocation, useNavigate } from 'react-router-dom'
 import {
+  BarChart3,
   Bell,
   FileText,
   LayoutDashboard,
   LogOut,
   Menu,
+  MessageSquare,
   Package,
   Plus,
   Repeat,
   Settings,
+  ShieldCheck,
   X,
 } from 'lucide-react'
 import { api } from '../api/client'
@@ -19,9 +22,12 @@ import { BrandMark } from './ui'
 const NAV_ITEMS = [
   { to: '/', label: 'Dashboard', icon: LayoutDashboard, end: true },
   { to: '/purchases', label: 'Purchases', icon: Package, end: false },
+  { to: '/coverage', label: 'Returns & Warranties', icon: ShieldCheck, end: false },
   { to: '/subscriptions', label: 'Subscriptions', icon: Repeat, end: false },
   { to: '/documents', label: 'Documents', icon: FileText, end: false },
   { to: '/notifications', label: 'Notifications', icon: Bell, end: false },
+  { to: '/assistant', label: 'AI Assistant', icon: MessageSquare, end: false },
+  { to: '/insights', label: 'Insights', icon: BarChart3, end: false },
   { to: '/settings', label: 'Settings', icon: Settings, end: false },
 ]
 

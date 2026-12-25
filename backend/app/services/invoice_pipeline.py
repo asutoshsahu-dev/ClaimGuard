@@ -281,6 +281,16 @@ def process_document(
 
         extractor = get_invoice_extractor(settings)
         extraction_result = extractor.extract(pages)
+        from app.services.ai.document_classifier import classify_document
+
+        doc_type, conf, cls_source, _reason = classify_document(
+            settings,
+            filename=doc.original_filename,
+            text=serialized,
+        )
+        doc.document_type = doc_type
+        doc.classification_confidence = conf
+        doc.classification_source = cls_source
         extraction = DocumentExtraction(
             document_id=doc.id,
             schema_version="v1",

@@ -9,11 +9,14 @@ from fastapi.middleware.cors import CORSMiddleware
 from app.config import get_settings
 from app.errors import AppError, app_error_handler, validation_error_handler
 from app.routers import (
+    ai,
     assistant,
     auth,
+    coverage,
     coverages,
     documents,
     health,
+    insights,
     items,
     jobs,
     notifications,
@@ -82,6 +85,9 @@ def create_app() -> FastAPI:
     app.include_router(timeline.router, prefix=api)
     app.include_router(notifications.router, prefix=api)
     app.include_router(assistant.router, prefix=api)
+    app.include_router(ai.router, prefix=api)
+    app.include_router(coverage.router, prefix=api)
+    app.include_router(insights.router, prefix=api)
     app.include_router(jobs.router, prefix=api)
 
     return app

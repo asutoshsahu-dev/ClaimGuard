@@ -67,26 +67,41 @@ class UserOut(BaseModel):
     email: str
     timezone: str
     email_notifications_enabled: bool
+    reminder_days_json: list[int] = Field(default_factory=lambda: [30, 7, 3, 1, 0])
     is_demo: bool
     created_at: datetime
 
 
 class AuthResponse(BaseModel):
     access_token: str
+    refresh_token: str | None = None
     token_type: str = "bearer"
     expires_in: int
     user: UserOut
+
+
+class RefreshRequest(BaseModel):
+    refresh_token: str = Field(min_length=16, max_length=256)
 
 
 class UpdateProfileRequest(BaseModel):
     name: str | None = Field(default=None, min_length=1, max_length=100)
     timezone: str | None = None
     email_notifications_enabled: bool | None = None
+    reminder_days_json: list[int] | None = None
 
     @field_validator("timezone")
     @classmethod
     def check_tz(cls, v: str | None) -> str | None:
         return _validate_tz(v) if v is not None else None
+
+    @field_validator("reminder_days_json")
+    @classmethod
+    def check_days(cls, v: list[int] | None) -> list[int] | None:
+        if v is None:
+            return None
+        cleaned = sorted({int(d) for d in v if 0 <= int(d) <= 90}, reverse=True)
+        return cleaned or [7, 1, 0]
 
 
 class NotificationPreferencesOut(BaseModel):
@@ -144,6 +159,10 @@ class CoverageOut(BaseModel):
     id: UUID
     item_id: UUID
     part_name: str
+    provider: str | None = None
+    coverage_type: str = "component"
+    exclusions: str | None = None
+    claim_contact: str | None = None
     coverage_start_date: date
     duration_months: int | None
     expires_on: date
@@ -225,7 +244,10 @@ class ItemOut(BaseModel):
     invoice_number: str | None
     notes: str | None
     document_id: UUID | None
+    order_id: str | None = None
     archived_at: datetime | None
+    return_status: str = "not_started"
+    return_instructions: str | None = None
     coverages: list[CoverageOut] = Field(default_factory=list)
     created_at: datetime
     updated_at: datetime
@@ -340,6 +362,9 @@ class DocumentOut(BaseModel):
     original_filename: str
     mime_type: str
     file_size_bytes: int
+    document_type: str = "invoice"
+    classification_confidence: float | None = None
+    classification_source: str = "heuristic"
     sha256: str
     processing_status: str
     processing_error: str | None
@@ -438,6 +463,10 @@ class JobRunResult(BaseModel):
 class ClaimPackCoverage(BaseModel):
     coverage_id: UUID
     part_name: str
+    provider: str | None = None
+    coverage_type: str = "component"
+    exclusions: str | None = None
+    claim_contact: str | None = None
     coverage_start_date: date
     expires_on: date
     days_remaining: int

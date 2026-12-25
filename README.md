@@ -73,7 +73,14 @@ ClaimGuard/
 │   │   │   ├── timeline_service.py    # Unified deadline timeline & dashboard KPIs
 │   │   │   ├── reminder_service.py    # Idempotent scanner & transactional outbox
 │   │   │   ├── claim_pack_service.py  # Grounded email draft with placeholders
-│   │   │   └── rag_service.py         # User-scoped hybrid/keyword search & Q&A
+│   │   │   ├── rag_service.py         # User-scoped hybrid/keyword search & Q&A
+│   │   │   └── ai/
+│   │   │       ├── groq_client.py            # Centralized Groq client (retries, fallback, usage)
+│   │   │       ├── document_classifier.py    # 8-type auto classification + heuristic fallback
+│   │   │       ├── document_assistant.py     # Hardened AI Copilot + persisted conversations
+│   │   │       ├── warranty_claim_generator.py # Grounded claim draft builder + DB history
+│   │   │       ├── subscription_analyzer.py  # Cost math, 7d trials, duplicate detection
+│   │   │       └── deadline_intelligence.py  # Deterministic 0-100 priority scoring
 │   │   └── routers/
 │   │       ├── health.py              # /health, /ready
 │   │       ├── auth.py                # /api/v1/auth/*
@@ -84,11 +91,14 @@ ClaimGuard/
 │   │       ├── timeline.py            # /api/v1/timeline, /dashboard/summary
 │   │       ├── notifications.py       # /api/v1/notifications/*, preferences
 │   │       ├── assistant.py           # /api/v1/search, /assistant/ask
+│   │       ├── ai.py                  # /api/v1/ai/* (copilot, classify, claim, analyze, deadlines)
+│   │       ├── coverage.py            # /api/v1/warranties, /returns, /system/status
+│   │       ├── insights.py            # /api/v1/insights/* (overview, spending, warranties)
 │   │       └── jobs.py                # /api/v1/jobs/run-reminders
 │   ├── scripts/
 │   │   ├── seed_demo.py               # Idempotent synthetic demo seeder (--reset)
 │   │   └── run_reminders.py           # Local CLI wrapper for reminder job
-│   └── tests/                         # 19 pytest checks across 11 modules
+│   └── tests/                         # 26 pytest checks across 13 modules
 └── frontend/
     ├── package.json
     ├── index.html
@@ -111,15 +121,18 @@ ClaimGuard/
         │   └── Layout.tsx             # Sidebar app shell & mobile drawer
         ├── pages/
         │   ├── AuthPage.tsx           # Sign in, register, Try demo account
-        │   ├── DashboardPage.tsx      # KPI strip, timeline, 72h trials, status
+        │   ├── DashboardPage.tsx      # KPI strip, timeline, 72h trials, AI prompts
         │   ├── PurchasesPage.tsx      # Filterable ledger + document-text hits
         │   ├── AddPurchasePage.tsx    # Upload / paste / manual + evidence review
         │   ├── PurchaseDetailPage.tsx # Item ledger, component warranties, files
-        │   ├── ClaimPackPage.tsx      # Editable claim draft & copy action
-        │   ├── SubscriptionsPage.tsx  # Trial & plan guard with cancel confirm
-        │   ├── DocumentsPage.tsx      # Private vault & Ask my documents RAG
+        │   ├── ClaimPackPage.tsx      # AI claim draft generator, copy & download .txt
+        │   ├── ReturnsWarrantiesPage.tsx # Unified warranties & return-status tracker
+        │   ├── SubscriptionsPage.tsx  # Trial & plan guard + subscription analysis
+        │   ├── DocumentsPage.tsx      # Private vault, classification & RAG Q&A
         │   ├── NotificationsPage.tsx  # Inbox & email reminder preferences
-        │   └── SettingsPage.tsx       # Timezone, disclosures, account deletion
+        │   ├── AssistantPage.tsx      # Persisted AI Copilot chat
+        │   ├── InsightsPage.tsx       # Recharts spending & warranty analytics
+        │   └── SettingsPage.tsx       # Timezone, reminder schedule, system status, privacy
         └── test/
             ├── setup.ts
             └── app.test.tsx           # Vitest + React Testing Library checks
@@ -131,13 +144,14 @@ All application routes are prefixed with `/api/v1`. Operational probes sit at `/
 
 | Area | Endpoints |
 |---|---|
-| Auth | `POST /auth/register`, `POST /auth/login`, `POST /auth/demo`, `POST /auth/logout`, `GET / PATCH / DELETE /auth/me` |
-| Purchases & warranties | `GET / POST /items`, `GET / PATCH / DELETE /items/{id}`, `POST /items/{id}/coverages`, `PATCH / DELETE /coverages/{id}`, `GET /items/{id}/claim-pack` |
-| Documents & extraction | `GET / POST /documents`, `GET / DELETE /documents/{id}`, `GET /documents/{id}/download`, `POST /documents/{id}/process`, `GET /documents/{id}/extraction`, `POST /documents/{id}/confirm-extraction`, `POST /parse-invoice`, `POST /parse-invoice-text` |
+| Auth | `POST /auth/register`, `POST /auth/login`, `POST /auth/demo`, `POST /auth/refresh`, `POST /auth/logout`, `GET / PATCH / DELETE /auth/me` |
+| Purchases & warranties | `GET / POST /items`, `GET / PATCH / DELETE /items/{id}`, `POST /items/{id}/coverages`, `PATCH / DELETE /coverages/{id}`, `GET /items/{id}/claim-pack`, `GET /warranties`, `GET /returns`, `PATCH /returns/{item_id}` |
+| Documents & extraction | `GET / POST /documents`, `GET / PATCH / DELETE /documents/{id}`, `GET /documents/{id}/download`, `POST /documents/{id}/process`, `POST /documents/{id}/extract`, `POST /documents/{id}/classify`, `GET /documents/{id}/extraction`, `POST /documents/{id}/confirm-extraction`, `POST /parse-invoice`, `POST /parse-invoice-text` |
 | Subscriptions | `GET / POST /subscriptions`, `GET / PATCH / DELETE /subscriptions/{id}`, `POST /subscriptions/{id}/cancel` |
-| Timeline & dashboard | `GET /timeline`, `GET /dashboard/summary` |
+| Timeline & dashboard | `GET /timeline`, `GET /timeline/upcoming`, `GET /dashboard/summary`, `GET /system/status` |
 | Notifications | `GET /notifications`, `PATCH /notifications/{id}/read`, `POST /notifications/read-all`, `GET / PATCH /notification-preferences` |
-| Search & RAG | `GET /search?q=...`, `POST /assistant/ask` |
+| Search, RAG & AI Copilot | `GET /search?q=...`, `POST /assistant/ask`, `GET /ai/conversations`, `GET / DELETE /ai/conversations/{id}`, `POST /ai/assistant/chat`, `POST /ai/document/classify`, `POST /ai/warranty/generate-claim`, `GET /ai/warranty/claims`, `POST /ai/subscription/analyze`, `GET /ai/deadlines/prioritized` |
+| Insights | `GET /insights/overview`, `GET /insights/spending`, `GET /insights/warranties` |
 | Jobs | `POST /jobs/run-reminders` (requires `X-CRON-SECRET`) |
 
 ## Local development

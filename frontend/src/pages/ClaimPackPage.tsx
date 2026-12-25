@@ -1,12 +1,13 @@
 import { useCallback, useEffect, useState } from 'react'
 import { Link, useParams } from 'react-router-dom'
-import { ArrowLeft, Check, Copy } from 'lucide-react'
+import { ArrowLeft, Check, Copy, Download, FileText } from 'lucide-react'
 import { api, ApiError } from '../api/client'
 import type { ClaimPack } from '../api/types'
 import {
   Button,
   Card,
   Field,
+  Input,
   NoticeBanner,
   PageHeader,
   Select,
@@ -22,6 +23,10 @@ export function ClaimPackPage() {
   const [coverageId, setCoverageId] = useState<string>('')
   const [draft, setDraft] = useState('')
   const [copied, setCopied] = useState(false)
+  const [issueDesc, setIssueDesc] = useState('')
+  const [resolution, setResolution] = useState('Warranty inspection and repair or replacement')
+  const [generating, setGenerating] = useState(false)
+  const [savedNotice, setSavedNotice] = useState<string | null>(null)
   const [loading, setLoading] = useState(true)
   const [error, setError] = useState<string | null>(null)
 
@@ -59,6 +64,42 @@ export function ClaimPackPage() {
     }
   }
 
+  const handleDownload = () => {
+    if (!pack) return
+    const blob = new Blob([`Subject: ${pack.subject_line}\n\n${draft}`], { type: 'text/plain;charset=utf-8' })
+    const url = URL.createObjectURL(blob)
+    const a = document.createElement('a')
+    a.href = url
+    a.download = `claim-${pack.product_name.toLowerCase().replace(/[^a-z0-9]+/g, '-')}.txt`
+    a.click()
+    URL.revokeObjectURL(url)
+  }
+
+  const handleGenerateAiClaim = async () => {
+    if (!pack || issueDesc.trim().length < 5) {
+      setError('Describe the issue (at least 5 characters) before generating an AI claim draft.')
+      return
+    }
+    setError(null)
+    setSavedNotice(null)
+    setGenerating(true)
+    try {
+      const claim = await api.generateWarrantyClaim({
+        item_id: pack.item_id,
+        coverage_id: coverageId || null,
+        issue_description: issueDesc.trim(),
+        requested_resolution: resolution.trim() || 'Warranty inspection and repair or replacement',
+      })
+      setDraft(claim.email_draft)
+      setPack((prev) => (prev ? { ...prev, subject_line: claim.subject } : prev))
+      setSavedNotice('Claim draft generated from confirmed records and saved to your account.')
+    } catch (err) {
+      setError(err instanceof ApiError ? err.message : 'Could not generate AI claim draft.')
+    } finally {
+      setGenerating(false)
+    }
+  }
+
   if (loading) return <SkeletonRows count={4} />
   if (error || !pack) {
     return (
@@ -85,19 +126,25 @@ export function ClaimPackPage() {
         title="Claim ready pack"
         subtitle="Factual purchase details and an editable support email draft. Review placeholders before sending."
         actions={
-          <Button onClick={handleCopy}>
-            {copied ? (
-              <>
-                <Check className="h-4 w-4" aria-hidden="true" />
-                <span>Copied</span>
-              </>
-            ) : (
-              <>
-                <Copy className="h-4 w-4" aria-hidden="true" />
-                <span>Copy email draft</span>
-              </>
-            )}
-          </Button>
+          <div className="flex flex-wrap gap-2">
+            <Button variant="secondary" onClick={handleDownload}>
+              <Download className="h-4 w-4" aria-hidden="true" />
+              <span>Download .txt</span>
+            </Button>
+            <Button onClick={handleCopy}>
+              {copied ? (
+                <>
+                  <Check className="h-4 w-4" aria-hidden="true" />
+                  <span>Copied</span>
+                </>
+              ) : (
+                <>
+                  <Copy className="h-4 w-4" aria-hidden="true" />
+                  <span>Copy email draft</span>
+                </>
+              )}
+            </Button>
+          </div>
         }
       />
 
@@ -105,7 +152,37 @@ export function ClaimPackPage() {
         {copied ? 'Claim email draft copied to clipboard.' : ''}
       </div>
 
+      {savedNotice ? <NoticeBanner tone="success">{savedNotice}</NoticeBanner> : null}
       <NoticeBanner tone="neutral">{pack.disclaimer}</NoticeBanner>
+
+      <Card className="p-5 space-y-3">
+        <div className="flex items-center gap-2">
+          <FileText className="h-4 w-4 text-[var(--accent)]" strokeWidth={1.6} aria-hidden="true" />
+          <h2 className="text-[15px] font-medium text-[var(--ink-primary)]">Generate tailored claim draft</h2>
+        </div>
+        <div className="grid grid-cols-1 gap-3 sm:grid-cols-2">
+          <Field id="claim-issue" label="Issue description">
+            <Input
+              id="claim-issue"
+              value={issueDesc}
+              onChange={(e) => setIssueDesc(e.target.value)}
+              placeholder="e.g. Battery drains from 100% to 10% in 40 minutes"
+            />
+          </Field>
+          <Field id="claim-res" label="Requested resolution">
+            <Input
+              id="claim-res"
+              value={resolution}
+              onChange={(e) => setResolution(e.target.value)}
+            />
+          </Field>
+        </div>
+        <div>
+          <Button size="sm" variant="secondary" loading={generating} onClick={handleGenerateAiClaim}>
+            Draft and save claim
+          </Button>
+        </div>
+      </Card>
 
       <div className="grid grid-cols-1 gap-6 lg:grid-cols-12">
         <div className="space-y-4 lg:col-span-4">

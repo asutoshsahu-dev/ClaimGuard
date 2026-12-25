@@ -23,6 +23,17 @@ def get_timeline(
     )
 
 
+@router.get("/timeline/upcoming", response_model=list[TimelineEvent])
+def get_upcoming_timeline(
+    event_type: str | None = Query(default=None, pattern="^(return|warranty|subscription)$"),
+    current_user: User = Depends(get_current_user),
+    db: Session = Depends(get_db),
+) -> list[TimelineEvent]:
+    return build_timeline_events(
+        db, current_user, include_expired=False, event_type=event_type
+    )
+
+
 @router.get("/dashboard/summary", response_model=DashboardSummary)
 def get_dashboard_summary(
     current_user: User = Depends(get_current_user),

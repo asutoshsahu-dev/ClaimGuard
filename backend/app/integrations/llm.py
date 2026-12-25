@@ -382,13 +382,14 @@ class OpenAIInvoiceExtractor:
     """Provider-agnostic OpenAI-compatible adapter with prompt-injection & grounding guards."""
 
     def __init__(self, settings: Settings) -> None:
-        self.base_url = settings.llm_base_url.rstrip("/")
-        self.api_key = settings.llm_api_key
-        self.model_name = settings.llm_model
-        self.provider_name = settings.llm_provider
+        self.base_url = settings.active_llm_base_url.rstrip("/")
+        self.api_key = settings.active_llm_api_key
+        self.model_name = settings.active_llm_model
+        self.provider_name = settings.active_llm_provider
+        self._timeout = settings.llm_timeout_seconds
 
     def _call_chat(self, system: str, user: str) -> str:
-        with httpx.Client(timeout=30.0) as client:
+        with httpx.Client(timeout=self._timeout) as client:
             resp = client.post(
                 f"{self.base_url}/chat/completions",
                 headers={"Authorization": f"Bearer {self.api_key}"},

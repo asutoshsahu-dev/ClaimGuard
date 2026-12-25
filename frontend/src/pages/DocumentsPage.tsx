@@ -10,6 +10,7 @@ import {
   Input,
   NoticeBanner,
   PageHeader,
+  Select,
   SkeletonRows,
   Tag,
 } from '../components/ui'
@@ -189,6 +190,28 @@ export function DocumentsPage() {
                           <Tag tone={STATUS_TONE[doc.processing_status] || 'neutral'}>
                             {doc.processing_status.replace('_', ' ')}
                           </Tag>
+                          <Select
+                            aria-label={`Document type for ${doc.original_filename}`}
+                            value={doc.document_type}
+                            onChange={(e) => {
+                              void api
+                                .updateDocumentType(doc.id, e.target.value)
+                                .then(() => load())
+                                .catch((err) =>
+                                  setError(err instanceof ApiError ? err.message : 'Could not update document type.'),
+                                )
+                            }}
+                            className="h-7 w-auto text-[12px] px-2"
+                          >
+                            <option value="invoice">Invoice</option>
+                            <option value="receipt">Receipt</option>
+                            <option value="warranty_card">Warranty card</option>
+                            <option value="user_manual">User manual</option>
+                            <option value="service_record">Service record</option>
+                            <option value="return_policy">Return policy</option>
+                            <option value="subscription_receipt">Subscription receipt</option>
+                            <option value="other">Other</option>
+                          </Select>
                         </div>
                         <p className="font-mono-data mt-1 text-[12px] text-[var(--ink-muted)]">
                           {formatFileSize(doc.file_size_bytes)} · {formatDate(doc.uploaded_at)} · #{doc.sha256.slice(0, 8)}
