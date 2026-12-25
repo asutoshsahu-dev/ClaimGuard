@@ -444,6 +444,46 @@ export interface SystemStatus {
   database_dialect: string
 }
 
+export interface ProtectionOverview {
+  kpis: {
+    purchases_tracked: number
+    total_purchase_paise: number
+    active_warranties: number
+    expiring_warranties_30d: number
+    returns_closing_soon: number
+    nearest_return_days: number | null
+    upcoming_subscription_30d_paise: number
+    trials_charging_72h: number
+  }
+  alerts: Array<{
+    kind: 'return' | 'warranty' | 'trial' | 'document'
+    severity: 'critical' | 'soon' | 'info'
+    message: string
+    action_url: string
+  }>
+  alert_count: number
+  protection_score: {
+    total_score: number
+    breakdown: Array<{
+      key: string
+      label: string
+      score: number
+      detail: string
+    }>
+    recommendations: string
+    llm_used: boolean
+  }
+  weekly_report: {
+    range_label: string
+    due_7d_count: number
+    at_risk_7d_paise: number
+    missing_docs_count: number
+    top_priority_title: string | null
+    suggestion: string
+    llm_used: boolean
+  }
+}
+
 export interface AskResponse {
   answer: string
   citations: Array<{

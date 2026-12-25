@@ -126,7 +126,7 @@ export function InsightsPage() {
                           fontSize: 13,
                         }}
                       />
-                      <Bar dataKey="amount_rupees" fill="#1e3a5f" radius={[4, 4, 0, 0]} maxBarSize={44} />
+                      <Bar dataKey="amount_rupees" fill="#0e7e6e" radius={[4, 4, 0, 0]} maxBarSize={44} />
                     </BarChart>
                   </ResponsiveContainer>
                 ) : (

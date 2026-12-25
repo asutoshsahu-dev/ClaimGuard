@@ -45,6 +45,49 @@ describe('ClaimGuard UI', () => {
             { status: 200, headers: { 'Content-Type': 'application/json' } },
           )
         }
+        if (url.endsWith('/api/v1/dashboard/protection-overview')) {
+          return new Response(
+            JSON.stringify({
+              kpis: {
+                purchases_tracked: 3,
+                total_purchase_paise: 11847900,
+                active_warranties: 3,
+                expiring_warranties_30d: 1,
+                returns_closing_soon: 1,
+                nearest_return_days: 1,
+                upcoming_subscription_30d_paise: 89800,
+                trials_charging_72h: 1,
+              },
+              alerts: [
+                {
+                  kind: 'return',
+                  severity: 'critical',
+                  message: 'Gel-Kayano 31 return window closes in 1 day.',
+                  action_url: '/purchases/item-1',
+                },
+              ],
+              alert_count: 1,
+              protection_score: {
+                total_score: 72,
+                breakdown: [
+                  { key: 'warranty_coverage', label: 'Warranty Coverage', score: 67, detail: '2 of 3 purchases have active coverage' },
+                ],
+                recommendations: 'Attach an invoice to your running shoes purchase.',
+                llm_used: false,
+              },
+              weekly_report: {
+                range_label: '18 Dec – 25 Dec',
+                due_7d_count: 2,
+                at_risk_7d_paise: 1369800,
+                missing_docs_count: 1,
+                top_priority_title: 'Gel-Kayano 31 — Return window',
+                suggestion: 'Review your return window and trial renewal this week.',
+                llm_used: false,
+              },
+            }),
+            { status: 200, headers: { 'Content-Type': 'application/json' } },
+          )
+        }
         if (url.endsWith('/api/v1/dashboard/summary')) {
           return new Response(
             JSON.stringify({
@@ -118,10 +161,12 @@ describe('ClaimGuard UI', () => {
     await user.click(screen.getByRole('button', { name: /try demo account/i }))
 
     await waitFor(() => {
-      expect(screen.getByRole('heading', { name: 'Overview' })).toBeInTheDocument()
+      expect(screen.getByRole('heading', { name: 'Dashboard' })).toBeInTheDocument()
     })
     expect(screen.getByText(/demo mode — viewing isolated/i)).toBeInTheDocument()
-    expect(screen.getByText('Gel-Kayano 31 — Return window')).toBeInTheDocument()
+    expect(screen.getByText('Purchase Protection Score')).toBeInTheDocument()
+    expect(screen.getByText('Weekly Protection Report')).toBeInTheDocument()
+    expect(screen.getAllByText('Gel-Kayano 31 — Return window').length).toBeGreaterThanOrEqual(1)
     expect(screen.getByText('Critical')).toBeInTheDocument()
   })
 
@@ -151,6 +196,49 @@ describe('ClaimGuard UI', () => {
               email_notifications_enabled: false,
               is_demo: true,
               created_at: '2026-12-25T00:00:00Z',
+            }),
+            { status: 200, headers: { 'Content-Type': 'application/json' } },
+          )
+        }
+        if (url.endsWith('/api/v1/dashboard/protection-overview')) {
+          return new Response(
+            JSON.stringify({
+              kpis: {
+                purchases_tracked: 3,
+                total_purchase_paise: 11847900,
+                active_warranties: 3,
+                expiring_warranties_30d: 1,
+                returns_closing_soon: 1,
+                nearest_return_days: 1,
+                upcoming_subscription_30d_paise: 89800,
+                trials_charging_72h: 1,
+              },
+              alerts: [
+                {
+                  kind: 'return',
+                  severity: 'critical',
+                  message: 'Gel-Kayano 31 return window closes in 1 day.',
+                  action_url: '/purchases/item-1',
+                },
+              ],
+              alert_count: 1,
+              protection_score: {
+                total_score: 72,
+                breakdown: [
+                  { key: 'warranty_coverage', label: 'Warranty Coverage', score: 67, detail: '2 of 3 purchases have active coverage' },
+                ],
+                recommendations: 'Attach an invoice to your running shoes purchase.',
+                llm_used: false,
+              },
+              weekly_report: {
+                range_label: '18 Dec – 25 Dec',
+                due_7d_count: 2,
+                at_risk_7d_paise: 1369800,
+                missing_docs_count: 1,
+                top_priority_title: 'Gel-Kayano 31 — Return window',
+                suggestion: 'Review your return window and trial renewal this week.',
+                llm_used: false,
+              },
             }),
             { status: 200, headers: { 'Content-Type': 'application/json' } },
           )

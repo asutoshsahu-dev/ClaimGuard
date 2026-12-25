@@ -19,6 +19,7 @@ import type {
   PaginatedItems,
   ParseInvoiceResult,
   PrioritizedDeadline,
+  ProtectionOverview,
   ReturnEntry,
   SavedWarrantyClaim,
   SearchResponse,
@@ -115,6 +116,7 @@ export const api = {
 
   // Dashboard & Timeline
   summary: () => request<DashboardSummary>('/dashboard/summary'),
+  protectionOverview: () => request<ProtectionOverview>('/dashboard/protection-overview'),
   timeline: (params?: { includeExpired?: boolean; eventType?: string }) => {
     const qs = new URLSearchParams()
     if (params?.includeExpired === false) qs.set('include_expired', 'false')

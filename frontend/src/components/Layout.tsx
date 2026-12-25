@@ -8,18 +8,21 @@ import {
   LogOut,
   Menu,
   MessageSquare,
+  Moon,
   Package,
-  Plus,
   Repeat,
   Settings,
   ShieldCheck,
+  Sun,
   X,
 } from 'lucide-react'
 import { api } from '../api/client'
 import { useAuth } from '../app/AuthContext'
 import { BrandMark } from './ui'
 
-const NAV_ITEMS = [
+const THEME_KEY = 'claimguard_theme'
+
+const PRIMARY_NAV = [
   { to: '/', label: 'Dashboard', icon: LayoutDashboard, end: true },
   { to: '/purchases', label: 'Purchases', icon: Package, end: false },
   { to: '/coverage', label: 'Returns & Warranties', icon: ShieldCheck, end: false },
@@ -28,7 +31,6 @@ const NAV_ITEMS = [
   { to: '/notifications', label: 'Notifications', icon: Bell, end: false },
   { to: '/assistant', label: 'AI Assistant', icon: MessageSquare, end: false },
   { to: '/insights', label: 'Insights', icon: BarChart3, end: false },
-  { to: '/settings', label: 'Settings', icon: Settings, end: false },
 ]
 
 export function Layout() {
@@ -37,6 +39,22 @@ export function Layout() {
   const location = useLocation()
   const [mobileOpen, setMobileOpen] = useState(false)
   const [unreadCount, setUnreadCount] = useState(0)
+  const [theme, setTheme] = useState<'light' | 'dark'>(() => {
+    try {
+      return localStorage.getItem(THEME_KEY) === 'dark' ? 'dark' : 'light'
+    } catch {
+      return 'light'
+    }
+  })
+
+  useEffect(() => {
+    document.documentElement.setAttribute('data-theme', theme)
+    try {
+      localStorage.setItem(THEME_KEY, theme)
+    } catch {
+      // ignore storage errors
+    }
+  }, [theme])
 
   useEffect(() => {
     setMobileOpen(false)
@@ -61,10 +79,16 @@ export function Layout() {
   }
 
   const sidebarContent = (
-    <div className="flex h-full flex-col p-4">
+    <div className="flex h-full flex-col px-3.5 py-4">
+      {/* Brand row matching Moniqo reference */}
       <div className="flex items-center justify-between px-2 pb-5">
-        <NavLink to="/" className="flex items-center gap-2.5 text-[16px] font-semibold tracking-[-0.01em] text-[var(--ink-primary)]">
-          <BrandMark className="h-5 w-5 text-[var(--accent)]" />
+        <NavLink
+          to="/"
+          className="flex items-center gap-2.5 text-[16px] font-semibold tracking-[-0.015em] text-[var(--ink-primary)]"
+        >
+          <span className="flex h-7 w-7 items-center justify-center rounded-lg bg-[var(--accent)] text-white">
+            <BrandMark className="h-4 w-4" />
+          </span>
           <span>ClaimGuard</span>
         </NavLink>
         <button
@@ -77,16 +101,8 @@ export function Layout() {
         </button>
       </div>
 
-      <NavLink
-        to="/purchases/new"
-        className="mb-5 inline-flex h-9 items-center justify-center gap-2 rounded-lg bg-[var(--accent)] px-3 text-[13px] font-medium text-white transition-colors duration-150 hover:bg-[var(--accent-hover)]"
-      >
-        <Plus className="h-4 w-4" strokeWidth={1.7} aria-hidden="true" />
-        <span>Add purchase</span>
-      </NavLink>
-
       <nav aria-label="Main navigation" className="flex-1 space-y-1">
-        {NAV_ITEMS.map(({ to, label, icon: Icon, end }) => (
+        {PRIMARY_NAV.map(({ to, label, icon: Icon, end }) => (
           <NavLink
             key={to}
             to={to}
@@ -94,38 +110,90 @@ export function Layout() {
             className={({ isActive }) =>
               `flex h-9 items-center gap-2.5 rounded-lg px-2.5 text-[14px] transition-colors duration-150 ${
                 isActive
-                  ? 'bg-[var(--bg-surface)] font-medium text-[var(--ink-primary)] border border-[var(--border-subtle)]'
-                  : 'text-[var(--ink-secondary)] hover:bg-[var(--bg-hover)] hover:text-[var(--ink-primary)] border border-transparent'
+                  ? 'bg-[var(--accent-soft)] font-medium text-[var(--accent-ink)]'
+                  : 'text-[var(--ink-secondary)] hover:bg-[var(--bg-subtle)] hover:text-[var(--ink-primary)]'
               }`
             }
           >
-            <Icon className="h-4 w-4 shrink-0 text-[var(--ink-muted)]" strokeWidth={1.5} aria-hidden="true" />
-            <span className="flex-1 truncate">{label}</span>
-            {label === 'Notifications' && unreadCount > 0 ? (
-              <span
-                className="font-mono-data rounded bg-[var(--accent-soft)] px-1.5 py-0.5 text-[11px] font-medium text-[var(--accent-ink)]"
-                aria-label={`${unreadCount} unread notifications`}
-              >
-                {unreadCount}
-              </span>
-            ) : null}
+            {({ isActive }) => (
+              <>
+                <Icon
+                  className={`h-4 w-4 shrink-0 ${isActive ? 'text-[var(--accent)]' : 'text-[var(--ink-muted)]'}`}
+                  strokeWidth={1.6}
+                  aria-hidden="true"
+                />
+                <span className="flex-1 truncate">{label}</span>
+                {label === 'Notifications' && unreadCount > 0 ? (
+                  <span
+                    className="font-mono-data rounded-md bg-[var(--accent)] px-1.5 py-0.5 text-[11px] font-medium text-white"
+                    aria-label={`${unreadCount} unread notifications`}
+                  >
+                    {unreadCount}
+                  </span>
+                ) : null}
+              </>
+            )}
           </NavLink>
         ))}
       </nav>
 
-      <div className="mt-4 border-t border-[var(--border-subtle)] pt-3">
-        <div className="px-2 pb-2">
-          <p className="truncate text-[13px] font-medium text-[var(--ink-primary)]">{user?.name}</p>
-          <p className="truncate text-[12px] text-[var(--ink-muted)]">{user?.email}</p>
-        </div>
+      {/* Moniqo-inspired compact Light/Dark toggle */}
+      <div className="my-3 flex rounded-lg border border-[var(--border-subtle)] bg-[var(--bg-subtle)] p-1">
+        <button
+          type="button"
+          onClick={() => setTheme('light')}
+          aria-pressed={theme === 'light'}
+          className={`flex flex-1 items-center justify-center gap-1.5 rounded-md py-1 text-[12px] font-medium transition-colors duration-150 cursor-pointer ${
+            theme === 'light'
+              ? 'bg-[var(--bg-surface)] text-[var(--ink-primary)] border border-[var(--border-subtle)]'
+              : 'text-[var(--ink-muted)] hover:text-[var(--ink-primary)] border border-transparent'
+          }`}
+        >
+          <Sun className="h-3.5 w-3.5" strokeWidth={1.6} aria-hidden="true" />
+          Light
+        </button>
+        <button
+          type="button"
+          onClick={() => setTheme('dark')}
+          aria-pressed={theme === 'dark'}
+          className={`flex flex-1 items-center justify-center gap-1.5 rounded-md py-1 text-[12px] font-medium transition-colors duration-150 cursor-pointer ${
+            theme === 'dark'
+              ? 'bg-[var(--bg-surface)] text-[var(--ink-primary)] border border-[var(--border-subtle)]'
+              : 'text-[var(--ink-muted)] hover:text-[var(--ink-primary)] border border-transparent'
+          }`}
+        >
+          <Moon className="h-3.5 w-3.5" strokeWidth={1.6} aria-hidden="true" />
+          Dark
+        </button>
+      </div>
+
+      {/* Bottom utilities */}
+      <div className="space-y-1 border-t border-[var(--border-subtle)] pt-3">
+        <NavLink
+          to="/settings"
+          className={({ isActive }) =>
+            `flex h-9 items-center gap-2.5 rounded-lg px-2.5 text-[14px] transition-colors duration-150 ${
+              isActive
+                ? 'bg-[var(--accent-soft)] font-medium text-[var(--accent-ink)]'
+                : 'text-[var(--ink-secondary)] hover:bg-[var(--bg-subtle)] hover:text-[var(--ink-primary)]'
+            }`
+          }
+        >
+          <Settings className="h-4 w-4 shrink-0 text-[var(--ink-muted)]" strokeWidth={1.6} aria-hidden="true" />
+          <span>Settings</span>
+        </NavLink>
         <button
           type="button"
           onClick={handleLogout}
-          className="flex h-9 w-full items-center gap-2.5 rounded-lg px-2.5 text-[13px] text-[var(--ink-secondary)] transition-colors duration-150 hover:bg-[var(--bg-hover)] hover:text-[var(--ink-primary)] cursor-pointer"
+          className="flex h-9 w-full items-center gap-2.5 rounded-lg px-2.5 text-[14px] text-[var(--ink-secondary)] transition-colors duration-150 hover:bg-[var(--bg-subtle)] hover:text-[var(--ink-primary)] cursor-pointer"
         >
-          <LogOut className="h-4 w-4 shrink-0 text-[var(--ink-muted)]" strokeWidth={1.5} aria-hidden="true" />
+          <LogOut className="h-4 w-4 shrink-0 text-[var(--ink-muted)]" strokeWidth={1.6} aria-hidden="true" />
           <span>Sign out</span>
         </button>
+        <div className="px-2.5 pt-2">
+          <p className="truncate text-[12px] font-medium text-[var(--ink-primary)]">{user?.name}</p>
+          <p className="truncate text-[11px] text-[var(--ink-muted)]">{user?.email}</p>
+        </div>
       </div>
     </div>
   )
@@ -140,7 +208,7 @@ export function Layout() {
       </a>
 
       {/* Desktop sidebar */}
-      <aside className="hidden w-[248px] shrink-0 border-r border-[var(--border-subtle)] bg-[var(--bg-sidebar)] lg:sticky lg:top-0 lg:block lg:h-dvh">
+      <aside className="hidden w-[240px] shrink-0 border-r border-[var(--border-subtle)] bg-[var(--bg-sidebar)] lg:sticky lg:top-0 lg:block lg:h-dvh">
         {sidebarContent}
       </aside>
 
@@ -150,10 +218,10 @@ export function Layout() {
           <button
             type="button"
             aria-label="Close navigation overlay"
-            className="fixed inset-0 bg-black/30"
+            className="fixed inset-0 bg-black/35"
             onClick={() => setMobileOpen(false)}
           />
-          <aside className="relative z-10 h-full w-[264px] max-w-[85vw] border-r border-[var(--border-subtle)] bg-[var(--bg-sidebar)]">
+          <aside className="relative z-10 h-full w-[256px] max-w-[85vw] border-r border-[var(--border-subtle)] bg-[var(--bg-sidebar)]">
             {sidebarContent}
           </aside>
         </div>
@@ -171,7 +239,9 @@ export function Layout() {
             <Menu className="h-5 w-5" strokeWidth={1.6} />
           </button>
           <NavLink to="/" className="flex items-center gap-2 text-[15px] font-semibold text-[var(--ink-primary)]">
-            <BrandMark className="h-4.5 w-4.5 text-[var(--accent)]" />
+            <span className="flex h-6 w-6 items-center justify-center rounded-md bg-[var(--accent)] text-white">
+              <BrandMark className="h-3.5 w-3.5" />
+            </span>
             <span>ClaimGuard</span>
           </NavLink>
           <NavLink
@@ -191,9 +261,9 @@ export function Layout() {
         {user?.is_demo ? (
           <div
             role="status"
-            className="border-b border-[var(--soon-border)] bg-[var(--soon-bg)] px-4 py-2 text-[13px] text-[var(--soon-ink)] sm:px-6 lg:px-8"
+            className="border-b border-[var(--alert-border)] bg-[var(--alert-bg)] px-4 py-1.5 text-[12px] text-[var(--alert-ink)] sm:px-6 lg:px-8"
           >
-            Demo mode — viewing isolated, fictional sample data. Changes here do not affect any real account.
+            Demo mode — viewing isolated, fictional sample data.
           </div>
         ) : null}
 

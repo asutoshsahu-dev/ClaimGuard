@@ -41,3 +41,14 @@ def get_dashboard_summary(
     settings: Settings = Depends(get_settings),
 ) -> DashboardSummary:
     return build_dashboard_summary(db, current_user, settings)
+
+
+@router.get("/dashboard/protection-overview")
+def get_protection_overview(
+    current_user: User = Depends(get_current_user),
+    db: Session = Depends(get_db),
+    settings: Settings = Depends(get_settings),
+) -> dict[str, object]:
+    from app.services.ai.protection_report import build_protection_overview
+
+    return build_protection_overview(db, current_user, settings)
