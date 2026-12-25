@@ -802,4 +802,125 @@ describe('ClaimGuard UI', () => {
     expect(uploadCalls).toBe(1)
     window.history.pushState({}, '', '/')
   })
+
+  it('renders the 4-section Settings page without System status and handles password update & preferences', async () => {
+    const user = userEvent.setup()
+    localStorage.setItem('claimguard_access_token', 'tok-settings')
+    let patchBody: Record<string, unknown> | null = null
+    let pwCalled = false
+    vi.stubGlobal(
+      'fetch',
+      vi.fn(async (input: RequestInfo | URL, init?: RequestInit) => {
+        const url = String(input)
+        if (url.endsWith('/api/v1/auth/me') && (!init?.method || init.method === 'GET')) {
+          return new Response(
+            JSON.stringify({
+              id: 'u-set',
+              name: 'Meera Kapoor',
+              email: 'meera@example.com',
+              timezone: 'Asia/Kolkata',
+              default_currency: 'INR',
+              in_app_notifications_enabled: true,
+              email_notifications_enabled: false,
+              reminder_days_json: [30, 7, 3, 1, 0],
+              created_at: '2026-12-25T00:00:00Z',
+            }),
+            { status: 200, headers: { 'Content-Type': 'application/json' } },
+          )
+        }
+        if (url.endsWith('/api/v1/auth/me') && init?.method === 'PATCH') {
+          patchBody = JSON.parse(String(init.body || '{}'))
+          return new Response(
+            JSON.stringify({
+              id: 'u-set',
+              name: String(patchBody?.name || 'Meera Kapoor'),
+              email: 'meera@example.com',
+              timezone: String(patchBody?.timezone || 'Asia/Kolkata'),
+              default_currency: String(patchBody?.default_currency || 'INR'),
+              in_app_notifications_enabled: Boolean(patchBody?.in_app_notifications_enabled ?? true),
+              email_notifications_enabled: Boolean(patchBody?.email_notifications_enabled ?? false),
+              reminder_days_json: [30, 7, 3, 1, 0],
+              created_at: '2026-12-25T00:00:00Z',
+            }),
+            { status: 200, headers: { 'Content-Type': 'application/json' } },
+          )
+        }
+        if (url.endsWith('/api/v1/auth/change-password') && init?.method === 'POST') {
+          pwCalled = true
+          return new Response(null, { status: 204 })
+        }
+        if (url.endsWith('/api/v1/notification-preferences')) {
+          return new Response(
+            JSON.stringify({
+              email_notifications_enabled: false,
+              timezone: 'Asia/Kolkata',
+              email_provider_configured: false,
+            }),
+            { status: 200, headers: { 'Content-Type': 'application/json' } },
+          )
+        }
+        if (url.endsWith('/api/v1/dashboard/summary')) {
+          return new Response(
+            JSON.stringify({
+              returns_closing_soon: 0,
+              warranties_active: 0,
+              trials_charging_soon: 0,
+              trial_amount_at_risk_paise: 0,
+              unread_notifications: 0,
+              total_purchases: 0,
+              total_documents: 0,
+              onboarding: { has_purchase: false, has_document: false, has_warranty: false, has_subscription: false },
+              ai_status: { llm_enabled: false, llm_provider: 'heuristic', embeddings_enabled: false, ocr_available: false, email_enabled: false },
+            }),
+            { status: 200, headers: { 'Content-Type': 'application/json' } },
+          )
+        }
+        return new Response(JSON.stringify({}), { status: 200, headers: { 'Content-Type': 'application/json' } })
+      }),
+    )
+
+    window.history.pushState({}, '', '/settings')
+    render(<App />)
+
+    expect(await screen.findByRole('heading', { name: /profile & preferences/i })).toBeInTheDocument()
+    expect(screen.getByRole('heading', { name: /reminders & notifications/i })).toBeInTheDocument()
+    expect(screen.getByRole('heading', { name: /security/i })).toBeInTheDocument()
+    expect(screen.getByRole('heading', { name: /data & account/i })).toBeInTheDocument()
+    expect(screen.queryByRole('heading', { name: /system status/i })).not.toBeInTheDocument()
+    expect(screen.getByText('In-app only')).toBeInTheDocument()
+    expect(screen.getByLabelText(/email address/i)).toHaveAttribute('readonly')
+    expect(screen.getByText(/used for remaining-day calculations and reminder timing\./i)).toBeInTheDocument()
+
+    // Save preferences sends default_currency
+    await user.selectOptions(screen.getByLabelText(/default currency/i), 'USD')
+    await user.click(screen.getByRole('button', { name: /save preferences/i }))
+    await waitFor(() => {
+      expect(patchBody?.default_currency).toBe('USD')
+    })
+    expect(await screen.findByText(/preferences saved\./i)).toBeInTheDocument()
+
+    // Mismatched password shows inline validation
+    await user.type(screen.getByLabelText(/^current password$/i), 'OldPass123!')
+    await user.type(screen.getByLabelText(/^new password$/i), 'NewPass456!')
+    await user.type(screen.getByLabelText(/confirm new password/i), 'Different1!')
+    await user.click(screen.getByRole('button', { name: /update password/i }))
+    expect(await screen.findByText(/new passwords do not match\./i)).toBeInTheDocument()
+    expect(pwCalled).toBe(false)
+
+    // Matching password updates, clears inputs, and shows toast
+    const confirmInput = screen.getByLabelText(/confirm new password/i) as HTMLInputElement
+    await user.clear(confirmInput)
+    await user.type(confirmInput, 'NewPass456!')
+    await user.click(screen.getByRole('button', { name: /update password/i }))
+    expect(await screen.findByText(/password updated\./i)).toBeInTheDocument()
+    expect(pwCalled).toBe(true)
+    expect(confirmInput.value).toBe('')
+
+    // Export and danger zone buttons present
+    expect(screen.getByRole('button', { name: /export csv/i })).toBeInTheDocument()
+    expect(screen.getByRole('button', { name: /export json/i })).toBeInTheDocument()
+    expect(screen.getByRole('button', { name: /clear all data/i })).toBeInTheDocument()
+    expect(screen.getByRole('button', { name: /delete account/i })).toBeInTheDocument()
+    window.history.pushState({}, '', '/')
+  })
 })

@@ -109,8 +109,34 @@ export const api = {
     request<AuthResponse>('/auth/login', { method: 'POST', body: JSON.stringify(body) }),
   logout: () => request<void>('/auth/logout', { method: 'POST' }),
   me: () => request<User>('/auth/me'),
-  updateMe: (body: { name?: string; timezone?: string; email_notifications_enabled?: boolean; reminder_days_json?: number[] }) =>
-    request<User>('/auth/me', { method: 'PATCH', body: JSON.stringify(body) }),
+  updateMe: (body: {
+    name?: string
+    timezone?: string
+    default_currency?: string
+    in_app_notifications_enabled?: boolean
+    email_notifications_enabled?: boolean
+    reminder_days_json?: number[]
+  }) => request<User>('/auth/me', { method: 'PATCH', body: JSON.stringify(body) }),
+  changePassword: (body: { current_password: string; new_password: string }) =>
+    request<void>('/auth/change-password', { method: 'POST', body: JSON.stringify(body) }),
+  exportMyData: async (format: 'json' | 'csv') => {
+    const token = getStoredToken()
+    const res = await fetch(`${API_BASE}/api/v1/auth/me/export?format=${format}`, {
+      headers: token ? { Authorization: `Bearer ${token}` } : undefined,
+    })
+    if (!res.ok) throw new ApiError(res.status, 'EXPORT_FAILED', 'Could not export account data.')
+    const disposition = res.headers.get('content-disposition') || ''
+    const match = /filename="([^"]+)"/i.exec(disposition)
+    const filename = match ? match[1] : `claimguard-export.${format}`
+    const blob = await res.blob()
+    const url = URL.createObjectURL(blob)
+    const a = document.createElement('a')
+    a.href = url
+    a.download = filename
+    a.click()
+    URL.revokeObjectURL(url)
+  },
+  clearMyData: () => request<void>('/auth/me/clear-data', { method: 'POST' }),
   deleteMe: () => request<void>('/auth/me', { method: 'DELETE' }),
 
   // Dashboard & Timeline

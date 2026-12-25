@@ -11,6 +11,8 @@ export interface User {
   name: string
   email: string
   timezone: string
+  default_currency?: string
+  in_app_notifications_enabled?: boolean
   email_notifications_enabled: boolean
   reminder_days_json: number[]
   created_at: string

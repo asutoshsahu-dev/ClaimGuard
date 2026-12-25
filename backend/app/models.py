@@ -70,6 +70,8 @@ class User(Base):
     email: Mapped[str] = mapped_column(String(255), unique=True, nullable=False, index=True)
     password_hash: Mapped[str] = mapped_column(Text, nullable=False)
     timezone: Mapped[str] = mapped_column(String(64), nullable=False, default="Asia/Kolkata")
+    default_currency: Mapped[str] = mapped_column(String(3), nullable=False, default="INR")
+    in_app_notifications_enabled: Mapped[bool] = mapped_column(Boolean, nullable=False, default=True)
     email_notifications_enabled: Mapped[bool] = mapped_column(Boolean, nullable=False, default=True)
     reminder_days_json: Mapped[list[int]] = mapped_column(
         JSONType, nullable=False, default=lambda: [30, 7, 3, 1, 0]

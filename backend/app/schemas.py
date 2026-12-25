@@ -66,6 +66,8 @@ class UserOut(BaseModel):
     name: str
     email: str
     timezone: str
+    default_currency: str = "INR"
+    in_app_notifications_enabled: bool = True
     email_notifications_enabled: bool
     reminder_days_json: list[int] = Field(default_factory=lambda: [30, 7, 3, 1, 0])
     created_at: datetime
@@ -86,6 +88,8 @@ class RefreshRequest(BaseModel):
 class UpdateProfileRequest(BaseModel):
     name: str | None = Field(default=None, min_length=1, max_length=100)
     timezone: str | None = None
+    default_currency: str | None = None
+    in_app_notifications_enabled: bool | None = None
     email_notifications_enabled: bool | None = None
     reminder_days_json: list[int] | None = None
 
@@ -94,6 +98,16 @@ class UpdateProfileRequest(BaseModel):
     def check_tz(cls, v: str | None) -> str | None:
         return _validate_tz(v) if v is not None else None
 
+    @field_validator("default_currency")
+    @classmethod
+    def check_currency(cls, v: str | None) -> str | None:
+        if v is None:
+            return None
+        code = v.strip().upper()
+        if code not in {"INR", "USD", "EUR", "GBP"}:
+            raise ValueError("Currency must be one of INR, USD, EUR, or GBP.")
+        return code
+
     @field_validator("reminder_days_json")
     @classmethod
     def check_days(cls, v: list[int] | None) -> list[int] | None:
@@ -101,6 +115,11 @@ class UpdateProfileRequest(BaseModel):
             return None
         cleaned = sorted({int(d) for d in v if 0 <= int(d) <= 90}, reverse=True)
         return cleaned or [7, 1, 0]
+
+
+class ChangePasswordRequest(BaseModel):
+    current_password: str = Field(min_length=1, max_length=128)
+    new_password: str = Field(min_length=8, max_length=128)
 
 
 class NotificationPreferencesOut(BaseModel):

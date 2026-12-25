@@ -11,10 +11,13 @@ import {
 } from 'recharts'
 import { api, ApiError } from '../api/client'
 import type { InsightsOverview, InsightsSpending, InsightsWarranties } from '../api/types'
+import { useAuth } from '../app/AuthContext'
 import { Card, EmptyState, NoticeBanner, PageHeader, SkeletonRows, Tag } from '../components/ui'
 import { formatPaise } from '../lib/format'
 
 export function InsightsPage() {
+  const { user } = useAuth()
+  const currency = user?.default_currency || 'INR'
   const [overview, setOverview] = useState<InsightsOverview | null>(null)
   const [spending, setSpending] = useState<InsightsSpending | null>(null)
   const [warranties, setWarranties] = useState<InsightsWarranties | null>(null)
@@ -73,17 +76,17 @@ export function InsightsPage() {
             <Card className="p-4 sm:p-5">
               <p className="text-[13px] text-[var(--ink-secondary)]">Total purchase value</p>
               <p className="font-mono-data mt-2 text-[26px] font-medium leading-none text-[var(--ink-primary)]">
-                {formatPaise(overview?.total_purchase_paise)}
+                {formatPaise(overview?.total_purchase_paise, currency)}
               </p>
               <p className="mt-2 text-[12px] text-[var(--ink-muted)]">{overview?.total_purchases ?? 0} active item(s)</p>
             </Card>
             <Card className="p-4 sm:p-5">
               <p className="text-[13px] text-[var(--ink-secondary)]">Past 12 months</p>
               <p className="font-mono-data mt-2 text-[26px] font-medium leading-none text-[var(--ink-primary)]">
-                {formatPaise(overview?.annual_purchase_paise)}
+                {formatPaise(overview?.annual_purchase_paise, currency)}
               </p>
               <p className="mt-2 text-[12px] text-[var(--ink-muted)]">
-                {formatPaise(overview?.monthly_purchase_paise)} in last 30d
+                {formatPaise(overview?.monthly_purchase_paise, currency)} in last 30d
               </p>
             </Card>
             <Card className="p-4 sm:p-5">
@@ -98,10 +101,10 @@ export function InsightsPage() {
             <Card className="p-4 sm:p-5">
               <p className="text-[13px] text-[var(--ink-secondary)]">Est. annual plans</p>
               <p className="font-mono-data mt-2 text-[26px] font-medium leading-none text-[var(--ink-primary)]">
-                {formatPaise(overview?.annual_subscription_paise)}
+                {formatPaise(overview?.annual_subscription_paise, currency)}
               </p>
               <p className="mt-2 text-[12px] text-[var(--ink-muted)]">
-                {formatPaise(overview?.upcoming_subscription_30d_paise)} due in 30d
+                {formatPaise(overview?.upcoming_subscription_30d_paise, currency)} due in 30d
               </p>
             </Card>
           </section>
@@ -110,7 +113,7 @@ export function InsightsPage() {
             {/* Primary chart: monthly spending */}
             <Card className="p-5 lg:col-span-8">
               <h2 className="text-[16px] font-medium text-[var(--ink-primary)]">Monthly purchase spending</h2>
-              <p className="mt-0.5 text-[12px] text-[var(--ink-muted)]">Values in INR from saved purchase records.</p>
+              <p className="mt-0.5 text-[12px] text-[var(--ink-muted)]">Values in {currency} from saved purchase records.</p>
               <div className="mt-4 h-[280px] w-full">
                 {spending && spending.monthly_spending.length > 0 ? (
                   <ResponsiveContainer width="100%" height="100%">
@@ -120,7 +123,7 @@ export function InsightsPage() {
                       <YAxis tick={{ fontSize: 12, fill: 'var(--ink-muted)' }} axisLine={false} tickLine={false} />
                       <Tooltip
                         cursor={{ fill: 'var(--bg-subtle)' }}
-                        formatter={(value) => [`₹${Number(value ?? 0).toLocaleString('en-IN')}`, 'Spending']}
+                        formatter={(value) => [formatPaise(Math.round(Number(value ?? 0) * 100), currency), 'Spending']}
                         contentStyle={{
                           borderRadius: 8,
                           border: '1px solid var(--border-strong)',
@@ -150,7 +153,7 @@ export function InsightsPage() {
                         <div className="flex items-center justify-between gap-2 text-[13px]">
                           <span className="truncate text-[var(--ink-primary)]">{c.category}</span>
                           <span className="font-mono-data shrink-0 text-[var(--ink-secondary)]">
-                            {formatPaise(c.amount_paise)}
+                            {formatPaise(c.amount_paise, currency)}
                           </span>
                         </div>
                         <div className="h-1.5 w-full rounded-full bg-[var(--bg-subtle)]">
@@ -198,7 +201,7 @@ export function InsightsPage() {
                         </div>
                       </div>
                       <span className="font-mono-data shrink-0 text-[var(--ink-primary)]">
-                        {formatPaise(s.renewal_amount_paise)}
+                        {formatPaise(s.renewal_amount_paise, currency)}
                       </span>
                     </li>
                   ))}

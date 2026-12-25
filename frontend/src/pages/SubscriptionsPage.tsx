@@ -2,6 +2,7 @@ import { useCallback, useEffect, useState, type FormEvent } from 'react'
 import { ExternalLink, Plus, Repeat, Trash2 } from 'lucide-react'
 import { api, ApiError } from '../api/client'
 import type { BillingCycle, Subscription, SubscriptionAnalysis, SubscriptionStatus } from '../api/types'
+import { useAuth } from '../app/AuthContext'
 import {
   Button,
   Card,
@@ -20,6 +21,8 @@ import {
 import { formatDateTime, formatPaise, rupeesInputToPaise } from '../lib/format'
 
 export function SubscriptionsPage() {
+  const { user } = useAuth()
+  const currency = user?.default_currency || 'INR'
   const [subs, setSubs] = useState<Subscription[]>([])
   const [loading, setLoading] = useState(true)
   const [error, setError] = useState<string | null>(null)
@@ -168,19 +171,19 @@ export function SubscriptionsPage() {
             <div className="rounded-lg bg-[var(--bg-subtle)] p-3">
               <p className="text-[12px] text-[var(--ink-muted)]">Est. monthly recurring</p>
               <p className="font-mono-data mt-1 text-[16px] font-medium text-[var(--ink-primary)]">
-                {formatPaise(analysis.monthly_recurring_paise)}
+                {formatPaise(analysis.monthly_recurring_paise, currency)}
               </p>
             </div>
             <div className="rounded-lg bg-[var(--bg-subtle)] p-3">
               <p className="text-[12px] text-[var(--ink-muted)]">Est. annual recurring</p>
               <p className="font-mono-data mt-1 text-[16px] font-medium text-[var(--ink-primary)]">
-                {formatPaise(analysis.annual_recurring_paise)}
+                {formatPaise(analysis.annual_recurring_paise, currency)}
               </p>
             </div>
             <div className="rounded-lg bg-[var(--bg-subtle)] p-3">
               <p className="text-[12px] text-[var(--ink-muted)]">Next 30d incl. trials</p>
               <p className="font-mono-data mt-1 text-[16px] font-medium text-[var(--ink-primary)]">
-                {formatPaise(analysis.upcoming_30d_paise)}
+                {formatPaise(analysis.upcoming_30d_paise, currency)}
               </p>
             </div>
           </div>

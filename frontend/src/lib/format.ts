@@ -1,5 +1,12 @@
 import type { TimelineEvent } from '../api/types'
 
+export const CURRENCY_OPTIONS = [
+  { code: 'INR', label: 'INR (₹)' },
+  { code: 'USD', label: 'USD ($)' },
+  { code: 'EUR', label: 'EUR (€)' },
+  { code: 'GBP', label: 'GBP (£)' },
+] as const
+
 const inrFormatter = new Intl.NumberFormat('en-IN', {
   style: 'currency',
   currency: 'INR',
@@ -13,13 +20,36 @@ const inrDecimalFormatter = new Intl.NumberFormat('en-IN', {
   maximumFractionDigits: 2,
 })
 
+const currencyFormatters = new Map<string, Intl.NumberFormat>()
+
+function getFormatter(currency: string, showDecimals: boolean): Intl.NumberFormat {
+  const code = currency.toUpperCase()
+  const key = `${code}:${showDecimals ? '2' : '0'}`
+  let fmt = currencyFormatters.get(key)
+  if (!fmt) {
+    try {
+      fmt = new Intl.NumberFormat(code === 'INR' ? 'en-IN' : 'en-US', {
+        style: 'currency',
+        currency: code,
+        minimumFractionDigits: showDecimals ? 2 : 0,
+        maximumFractionDigits: showDecimals ? 2 : 0,
+      })
+      currencyFormatters.set(key, fmt)
+    } catch {
+      return showDecimals ? inrDecimalFormatter : inrFormatter
+    }
+  }
+  return fmt
+}
+
 export function formatPaise(paise: number | null | undefined, currency = 'INR'): string {
   if (paise == null) return 'Not recorded'
   const major = paise / 100
-  if (currency.toUpperCase() !== 'INR') {
-    return `${currency.toUpperCase()} ${major.toFixed(2)}`
+  const code = (currency || 'INR').toUpperCase()
+  if (code === 'INR') {
+    return paise % 100 === 0 ? inrFormatter.format(major) : inrDecimalFormatter.format(major)
   }
-  return paise % 100 === 0 ? inrFormatter.format(major) : inrDecimalFormatter.format(major)
+  return getFormatter(code, paise % 100 !== 0).format(major)
 }
 
 export function rupeesInputToPaise(input: string): number | null {

@@ -21,6 +21,7 @@ import {
 } from 'lucide-react'
 import { api, ApiError } from '../api/client'
 import type { DashboardSummary, Item, ProtectionOverview, TimelineEvent } from '../api/types'
+import { useAuth } from '../app/AuthContext'
 import {
   Button,
   Card,
@@ -97,6 +98,8 @@ function itemWarrantySummary(item: Item): { label: string; tone: 'success' | 'wa
 }
 
 export function DashboardPage() {
+  const { user } = useAuth()
+  const currency = user?.default_currency || 'INR'
   const navigate = useNavigate()
   const [summary, setSummary] = useState<DashboardSummary | null>(null)
   const [overview, setOverview] = useState<ProtectionOverview | null>(null)
@@ -215,7 +218,7 @@ export function DashboardPage() {
               ? kpis.purchases_tracked === 0
                 ? 'Add your first purchase'
                 : kpis.total_purchase_paise > 0
-                  ? `${formatPaise(kpis.total_purchase_paise)} total recorded`
+                  ? `${formatPaise(kpis.total_purchase_paise, currency)} total recorded`
                   : 'No purchase amounts recorded'
               : 'Loading'}
           </p>
@@ -277,7 +280,7 @@ export function DashboardPage() {
             {kpis
               ? kpis.active_subscriptions_count === 0 || kpis.upcoming_subscription_30d_paise === 0
                 ? '0'
-                : formatPaise(kpis.upcoming_subscription_30d_paise)
+                : formatPaise(kpis.upcoming_subscription_30d_paise, currency)
               : '—'}
           </p>
           <p className="mt-2 text-[12px] text-[var(--ink-muted)]">
@@ -564,7 +567,7 @@ export function DashboardPage() {
                     <AlertTriangle className="mx-auto h-4 w-4 text-[var(--ink-muted)]" strokeWidth={1.6} aria-hidden="true" />
                     <p className="mt-1.5 text-[11px] text-[var(--ink-muted)]">At risk (7d)</p>
                     <p className="font-mono-data mt-1 text-[13px] font-semibold text-[var(--crit-ink)]">
-                      {report.at_risk_7d_paise > 0 ? formatPaise(report.at_risk_7d_paise) : 'None'}
+                      {report.at_risk_7d_paise > 0 ? formatPaise(report.at_risk_7d_paise, currency) : 'None'}
                     </p>
                   </div>
                   <div className="rounded-xl bg-[var(--bg-subtle)] p-3 text-center">
@@ -584,7 +587,7 @@ export function DashboardPage() {
                     <span>
                       Renewals (30d):{' '}
                       {report.upcoming_sub_count_30d > 0
-                        ? `${report.upcoming_sub_count_30d} (${formatPaise(report.upcoming_sub_30d_paise)})`
+                        ? `${report.upcoming_sub_count_30d} (${formatPaise(report.upcoming_sub_30d_paise, currency)})`
                         : 'None'}
                     </span>
                   </div>
@@ -704,7 +707,7 @@ export function DashboardPage() {
                       <div className="flex items-center gap-3 shrink-0">
                         {ev.amount_paise != null ? (
                           <span className="font-mono-data text-[13px] text-[var(--ink-secondary)]">
-                            {formatPaise(ev.amount_paise)}
+                            {formatPaise(ev.amount_paise, currency)}
                           </span>
                         ) : null}
                         <span className="font-mono-data min-w-[68px] text-right text-[12px] text-[var(--ink-secondary)]">

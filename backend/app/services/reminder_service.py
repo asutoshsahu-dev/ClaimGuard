@@ -112,6 +112,8 @@ def scan_and_queue_reminders(
 
     users = db.scalars(select(User)).all()
     for user in users:
+        if not user.in_app_notifications_enabled:
+            continue
         today = local_today(user.timezone, ref_now)
         items = db.scalars(
             select(Item)
