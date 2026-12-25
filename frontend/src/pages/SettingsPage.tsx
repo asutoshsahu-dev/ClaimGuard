@@ -217,10 +217,9 @@ export function SettingsPage() {
         <div>
           <Button
             variant="danger"
-            disabled={user?.is_demo}
             onClick={() => setConfirmDelete(true)}
           >
-            {user?.is_demo ? 'Demo account cannot be deleted' : 'Delete my account'}
+            Delete my account
           </Button>
         </div>
       </Card>

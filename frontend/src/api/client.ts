@@ -107,7 +107,6 @@ export const api = {
     request<AuthResponse>('/auth/register', { method: 'POST', body: JSON.stringify(body) }),
   login: (body: { email: string; password: string }) =>
     request<AuthResponse>('/auth/login', { method: 'POST', body: JSON.stringify(body) }),
-  demoLogin: () => request<AuthResponse>('/auth/demo', { method: 'POST' }),
   logout: () => request<void>('/auth/logout', { method: 'POST' }),
   me: () => request<User>('/auth/me'),
   updateMe: (body: { name?: string; timezone?: string; email_notifications_enabled?: boolean; reminder_days_json?: number[] }) =>

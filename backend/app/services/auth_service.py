@@ -37,7 +37,6 @@ def create_access_token(user: User, settings: Settings) -> tuple[str, int]:
     payload = {
         "sub": str(user.id),
         "email": user.email,
-        "demo": user.is_demo,
         "iat": int(now.timestamp()),
         "exp": int((now + timedelta(seconds=expires_seconds)).timestamp()),
     }
@@ -135,19 +134,6 @@ def authenticate_user(db: Session, email: str, password: str) -> User:
             status.HTTP_401_UNAUTHORIZED,
         )
     return user
-
-
-def get_demo_user(db: Session, settings: Settings) -> User:
-    demo = db.scalar(
-        select(User).where(User.email == settings.demo_user_email.lower(), User.is_demo.is_(True))
-    )
-    if demo is None:
-        raise AppError(
-            "DEMO_UNAVAILABLE",
-            "Demo account has not been seeded yet. Run backend/scripts/seed_demo.py first.",
-            status.HTTP_503_SERVICE_UNAVAILABLE,
-        )
-    return demo
 
 
 class SimpleRateLimiter:

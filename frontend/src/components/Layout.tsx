@@ -271,15 +271,6 @@ export function Layout() {
           </NavLink>
         </header>
 
-        {user?.is_demo ? (
-          <div
-            role="status"
-            className="border-b border-[var(--alert-border)] bg-[var(--alert-bg)] px-4 py-1.5 text-[12px] text-[var(--alert-ink)] sm:px-6 lg:px-8"
-          >
-            Demo mode — viewing isolated, fictional sample data.
-          </div>
-        ) : null}
-
         <main id="main-content" className="mx-auto w-full max-w-[1440px] flex-1 px-4 py-6 sm:px-6 lg:px-8">
           <Outlet />
         </main>

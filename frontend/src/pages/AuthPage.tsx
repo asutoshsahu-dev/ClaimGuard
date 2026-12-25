@@ -6,7 +6,7 @@ import { useAuth } from '../app/AuthContext'
 import { BrandMark, Button, Card, ErrorSummary, Field, Input, UrgencyBadge } from '../components/ui'
 
 export function AuthPage() {
-  const { login, register, demoLogin } = useAuth()
+  const { login, register } = useAuth()
   const navigate = useNavigate()
   const [mode, setMode] = useState<'login' | 'register'>('login')
   const [name, setName] = useState('')
@@ -14,7 +14,6 @@ export function AuthPage() {
   const [password, setPassword] = useState('')
   const [showPassword, setShowPassword] = useState(false)
   const [loading, setLoading] = useState(false)
-  const [demoLoading, setDemoLoading] = useState(false)
   const [errors, setErrors] = useState<Array<{ fieldId?: string; message: string }>>([])
 
   const handleSubmit = async (e: FormEvent) => {
@@ -51,26 +50,6 @@ export function AuthPage() {
       ])
     } finally {
       setLoading(false)
-    }
-  }
-
-  const handleDemo = async () => {
-    setErrors([])
-    setDemoLoading(true)
-    try {
-      await demoLogin()
-      navigate('/')
-    } catch (err) {
-      setErrors([
-        {
-          message:
-            err instanceof ApiError
-              ? err.message
-              : 'Demo account is unavailable right now.',
-        },
-      ])
-    } finally {
-      setDemoLoading(false)
     }
   }
 
@@ -251,21 +230,6 @@ export function AuthPage() {
                   {mode === 'login' ? 'Sign in' : 'Create account'}
                 </Button>
               </form>
-
-              <div className="my-4 flex items-center gap-3 text-[12px] text-[var(--ink-muted)]">
-                <div className="h-px flex-1 bg-[var(--border-subtle)]" />
-                <span>or</span>
-                <div className="h-px flex-1 bg-[var(--border-subtle)]" />
-              </div>
-
-              <Button
-                variant="ghost"
-                loading={demoLoading}
-                onClick={handleDemo}
-                className="w-full border border-[var(--border-subtle)] hover:border-[var(--border-strong)]"
-              >
-                Try demo account
-              </Button>
 
               <p className="mt-4 text-center text-[12px] text-[var(--ink-muted)]">
                 No bank or inbox access required. Your files stay private.

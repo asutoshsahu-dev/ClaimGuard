@@ -7,7 +7,6 @@ interface AuthContextValue {
   loading: boolean
   login: (email: string, password: string) => Promise<void>
   register: (name: string, email: string, password: string) => Promise<void>
-  demoLogin: () => Promise<void>
   logout: () => Promise<void>
   refreshUser: () => Promise<void>
   clearSession: () => void
@@ -53,12 +52,6 @@ export function AuthProvider({ children }: { children: ReactNode }) {
     setUser(res.user)
   }, [])
 
-  const demoLogin = useCallback(async () => {
-    const res = await api.demoLogin()
-    setStoredToken(res.access_token)
-    setUser(res.user)
-  }, [])
-
   const clearSession = useCallback(() => {
     setStoredToken(null)
     setUser(null)
@@ -75,7 +68,7 @@ export function AuthProvider({ children }: { children: ReactNode }) {
 
   return (
     <AuthContext.Provider
-      value={{ user, loading, login, register, demoLogin, logout, refreshUser, clearSession }}
+      value={{ user, loading, login, register, logout, refreshUser, clearSession }}
     >
       {children}
     </AuthContext.Provider>

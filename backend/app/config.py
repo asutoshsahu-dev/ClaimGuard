@@ -64,9 +64,6 @@ class Settings(BaseSettings):
     smtp_username: str = ""
     smtp_password: str = ""
 
-    demo_user_email: str = "demo@claimguard.local"
-    demo_user_password: str = "DemoUser-ChangeMe-2026!"
-
     default_timezone: str = "Asia/Kolkata"
     reminder_timezone: str = "Asia/Kolkata"
     rate_limit_enabled: bool = True

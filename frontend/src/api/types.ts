@@ -13,7 +13,6 @@ export interface User {
   timezone: string
   email_notifications_enabled: boolean
   reminder_days_json: number[]
-  is_demo: boolean
   created_at: string
 }
 

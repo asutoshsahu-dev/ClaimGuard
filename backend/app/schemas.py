@@ -68,7 +68,6 @@ class UserOut(BaseModel):
     timezone: str
     email_notifications_enabled: bool
     reminder_days_json: list[int] = Field(default_factory=lambda: [30, 7, 3, 1, 0])
-    is_demo: bool
     created_at: datetime
 
 

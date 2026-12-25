@@ -66,7 +66,7 @@ ClaimGuard/
 │   │   │   ├── embeddings.py          # Embedding provider + disabled fallback
 │   │   │   └── email.py               # Resend / SMTP / disabled adapters
 │   │   ├── services/
-│   │   │   ├── auth_service.py        # Argon2id, JWT, demo user, rate limiter
+│   │   │   ├── auth_service.py        # Argon2id, JWT, rate limiter
 │   │   │   ├── date_service.py        # Calendar-month math, urgency, INR formatting
 │   │   │   ├── purchase_service.py    # Transactional items/coverages + idempotency
 │   │   │   ├── invoice_pipeline.py    # Signature checks, SHA-256, pypdf, OCR, chunking
@@ -96,7 +96,6 @@ ClaimGuard/
 │   │       ├── insights.py            # /api/v1/insights/* (overview, spending, warranties)
 │   │       └── jobs.py                # /api/v1/jobs/run-reminders
 │   ├── scripts/
-│   │   ├── seed_demo.py               # Idempotent synthetic demo seeder (--reset)
 │   │   └── run_reminders.py           # Local CLI wrapper for reminder job
 │   └── tests/                         # 26 pytest checks across 13 modules
 └── frontend/
@@ -120,7 +119,7 @@ ClaimGuard/
         │   ├── ui.tsx                 # Reusable accessible UI primitives
         │   └── Layout.tsx             # Sidebar app shell & mobile drawer
         ├── pages/
-        │   ├── AuthPage.tsx           # Sign in, register, Try demo account
+        │   ├── AuthPage.tsx           # Sign in and register
         │   ├── DashboardPage.tsx      # KPI strip, timeline, 72h trials, AI prompts
         │   ├── PurchasesPage.tsx      # Filterable ledger + document-text hits
         │   ├── AddPurchasePage.tsx    # Upload / paste / manual + evidence review
@@ -144,7 +143,7 @@ All application routes are prefixed with `/api/v1`. Operational probes sit at `/
 
 | Area | Endpoints |
 |---|---|
-| Auth | `POST /auth/register`, `POST /auth/login`, `POST /auth/demo`, `POST /auth/refresh`, `POST /auth/logout`, `GET / PATCH / DELETE /auth/me` |
+| Auth | `POST /auth/register`, `POST /auth/login`, `POST /auth/refresh`, `POST /auth/logout`, `GET / PATCH / DELETE /auth/me` |
 | Purchases & warranties | `GET / POST /items`, `GET / PATCH / DELETE /items/{id}`, `POST /items/{id}/coverages`, `PATCH / DELETE /coverages/{id}`, `GET /items/{id}/claim-pack`, `GET /warranties`, `GET /returns`, `PATCH /returns/{item_id}` |
 | Documents & extraction | `GET / POST /documents`, `GET / PATCH / DELETE /documents/{id}`, `GET /documents/{id}/download`, `POST /documents/{id}/process`, `POST /documents/{id}/extract`, `POST /documents/{id}/classify`, `GET /documents/{id}/extraction`, `POST /documents/{id}/confirm-extraction`, `POST /parse-invoice`, `POST /parse-invoice-text` |
 | Subscriptions | `GET / POST /subscriptions`, `GET / PATCH / DELETE /subscriptions/{id}`, `POST /subscriptions/{id}/cancel` |
@@ -176,7 +175,6 @@ uv pip install --python .venv/Scripts/python.exe -e ".[dev]"
 # Bash:       export DATABASE_URL="sqlite:///./claimguard_dev.db"
 
 .venv/Scripts/alembic upgrade head
-.venv/Scripts/python scripts/seed_demo.py --reset
 .venv/Scripts/uvicorn app.main:app --reload --port 8000
 ```
 
@@ -191,17 +189,6 @@ npm run dev
 ```
 
 Open `http://localhost:5173`. Vite proxies `/api`, `/health`, and `/ready` to `http://127.0.0.1:8000`.
-
-### Demo account
-
-Seed synthetic demo records relative to the current date:
-
-```bash
-cd backend
-.venv/Scripts/python scripts/seed_demo.py --reset
-```
-
-Click **Try demo account** on `/login` to explore sample laptop component warranties (24m chassis, 12m battery expiring soon, 6m expired charger), an approaching shoe return deadline, a streaming trial charging within 72 hours, a cancelled trial, two processed invoices (including a 2-page PDF for page-level RAG citations), and pre-seeded notifications.
 
 ### Trigger reminders locally
 

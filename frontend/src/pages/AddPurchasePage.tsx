@@ -25,6 +25,7 @@ import {
   AnimatedCheckmark,
   ExtractionWarningNotice,
   friendlyUploadError,
+  UploadProgressBar,
   UploadProgressCard,
   useUploadFeedback,
   validateUploadFile,
@@ -352,7 +353,7 @@ export function AddPurchasePage() {
           />
 
           <div
-            className={`relative flex flex-col justify-center rounded-xl transition-[min-height,padding,border-color,background-color] duration-300 ease-[cubic-bezier(0.16,1,0.3,1)] ${
+            className={`relative flex flex-col justify-center rounded-xl transition-[min-height,padding,border-color,background-color] duration-300 ease-[cubic-bezier(0.22,1,0.36,1)] ${
               upload.phase === 'success'
                 ? 'min-h-[68px] border border-solid border-[var(--border-strong)] bg-[var(--bg-uploaded-card)] px-4 py-[14px]'
                 : dragActive
@@ -385,14 +386,12 @@ export function AddPurchasePage() {
                   </div>
                   <span
                     key={upload.phase}
-                    className="cg-fade-up shrink-0 text-[12px] font-medium text-[var(--ink-secondary)]"
+                    className="cg-status-fade shrink-0 text-[12px] font-medium text-[var(--ink-secondary)]"
                   >
                     {upload.phase === 'extracting' ? 'Reading invoice...' : 'Uploading...'}
                   </span>
                 </div>
-                <div className="h-1.5 w-full overflow-hidden rounded-full bg-[var(--ring-track)]">
-                  <div className="cg-progress-bar h-full w-2/5 rounded-full" />
-                </div>
+                <UploadProgressBar phase={upload.phase} />
               </div>
             ) : upload.phase === 'success' ? (
               <div className="cg-fade-up flex flex-wrap items-center justify-between gap-3">

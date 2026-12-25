@@ -49,25 +49,24 @@ describe('ClaimGuard UI', () => {
     vi.restoreAllMocks()
   })
 
-  it('redirects unauthenticated visitors to sign in and supports demo login', async () => {
+  it('redirects unauthenticated visitors to sign in and supports email sign in', async () => {
     const user = userEvent.setup()
     vi.stubGlobal(
       'fetch',
       vi.fn(async (input: RequestInfo | URL) => {
         const url = String(input)
-        if (url.endsWith('/api/v1/auth/demo')) {
+        if (url.endsWith('/api/v1/auth/login')) {
           return new Response(
             JSON.stringify({
-              access_token: 'tok-demo',
+              access_token: 'tok-user',
               token_type: 'bearer',
               expires_in: 1800,
               user: {
                 id: 'u-1',
-                name: 'Aarav Mehta (Demo)',
-                email: 'demo@claimguard.local',
+                name: 'Aarav Mehta',
+                email: 'aarav@example.com',
                 timezone: 'Asia/Kolkata',
                 email_notifications_enabled: false,
-                is_demo: true,
                 created_at: '2026-12-25T00:00:00Z',
               },
             }),
@@ -199,13 +198,16 @@ describe('ClaimGuard UI', () => {
     expect(
       await screen.findByRole('heading', { name: /track warranties, returns, and renewals\./i }),
     ).toBeInTheDocument()
+    expect(screen.queryByRole('button', { name: /try demo account/i })).not.toBeInTheDocument()
 
-    await user.click(screen.getByRole('button', { name: /try demo account/i }))
+    await user.type(screen.getByLabelText(/^email$/i), 'aarav@example.com')
+    await user.type(screen.getByLabelText(/^password$/i), 'StrongPass123!')
+    await user.click(screen.getByRole('button', { name: /^sign in$/i }))
 
     await waitFor(() => {
       expect(screen.getByRole('heading', { name: 'Dashboard' })).toBeInTheDocument()
     })
-    expect(screen.getByText(/demo mode — viewing isolated/i)).toBeInTheDocument()
+    expect(screen.queryByText(/demo mode/i)).not.toBeInTheDocument()
     expect(screen.getByText('Purchase Protection Score')).toBeInTheDocument()
     expect(screen.getByText('Weekly Protection Report')).toBeInTheDocument()
     expect(screen.getAllByText('Gel-Kayano 31 — Return window').length).toBeGreaterThanOrEqual(1)
@@ -222,7 +224,7 @@ describe('ClaimGuard UI', () => {
 
   it('requires confirmation before marking a subscription cancelled', async () => {
     const user = userEvent.setup()
-    localStorage.setItem('claimguard_access_token', 'tok-demo')
+    localStorage.setItem('claimguard_access_token', 'tok-user')
     let cancelledCalled = false
     vi.stubGlobal(
       'fetch',
@@ -232,11 +234,10 @@ describe('ClaimGuard UI', () => {
           return new Response(
             JSON.stringify({
               id: 'u-1',
-              name: 'Aarav Mehta (Demo)',
-              email: 'demo@claimguard.local',
+              name: 'Aarav Mehta',
+              email: 'aarav@example.com',
               timezone: 'Asia/Kolkata',
               email_notifications_enabled: false,
-              is_demo: true,
               created_at: '2026-12-25T00:00:00Z',
             }),
             { status: 200, headers: { 'Content-Type': 'application/json' } },
@@ -399,7 +400,6 @@ describe('ClaimGuard UI', () => {
               timezone: 'Asia/Kolkata',
               email_notifications_enabled: false,
               reminder_days_json: [30, 7, 3, 1, 0],
-              is_demo: false,
               created_at: '2026-12-25T00:00:00Z',
             }),
             { status: 200, headers: { 'Content-Type': 'application/json' } },
@@ -509,7 +509,6 @@ describe('ClaimGuard UI', () => {
               timezone: 'Asia/Kolkata',
               email_notifications_enabled: false,
               reminder_days_json: [30, 7, 3, 1, 0],
-              is_demo: false,
               created_at: '2026-12-25T00:00:00Z',
             }),
             { status: 200, headers: { 'Content-Type': 'application/json' } },
@@ -575,7 +574,6 @@ describe('ClaimGuard UI', () => {
               timezone: 'Asia/Kolkata',
               email_notifications_enabled: false,
               reminder_days_json: [30, 7, 3, 1, 0],
-              is_demo: false,
               created_at: '2026-12-25T00:00:00Z',
             }),
             { status: 200, headers: { 'Content-Type': 'application/json' } },
@@ -717,7 +715,6 @@ describe('ClaimGuard UI', () => {
               timezone: 'Asia/Kolkata',
               email_notifications_enabled: false,
               reminder_days_json: [30, 7, 3, 1, 0],
-              is_demo: false,
               created_at: '2026-12-25T00:00:00Z',
             }),
             { status: 200, headers: { 'Content-Type': 'application/json' } },

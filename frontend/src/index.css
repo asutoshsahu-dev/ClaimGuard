@@ -178,12 +178,30 @@ html[data-theme="dark"] {
   font-variant-numeric: tabular-nums;
 }
 
-@keyframes cg-progress-shimmer {
+@keyframes cg-fill-upload {
+  from {
+    width: 6%;
+  }
+  to {
+    width: 44%;
+  }
+}
+
+@keyframes cg-fill-extract {
+  from {
+    width: 44%;
+  }
+  to {
+    width: 86%;
+  }
+}
+
+@keyframes cg-bar-sheen {
   0% {
     transform: translateX(-100%);
   }
   100% {
-    transform: translateX(260%);
+    transform: translateX(220%);
   }
 }
 
@@ -201,7 +219,18 @@ html[data-theme="dark"] {
 @keyframes cg-fade-up {
   0% {
     opacity: 0;
-    transform: translateY(6px);
+    transform: translateY(4px);
+  }
+  100% {
+    opacity: 1;
+    transform: translateY(0);
+  }
+}
+
+@keyframes cg-status-fade {
+  0% {
+    opacity: 0;
+    transform: translateY(2px);
   }
   100% {
     opacity: 1;
@@ -220,14 +249,45 @@ html[data-theme="dark"] {
   }
 }
 
-.cg-progress-bar {
+.cg-progress-fill {
+  position: relative;
+  height: 100%;
+  overflow: hidden;
+  border-radius: 9999px;
+  background-color: var(--accent);
+  will-change: width;
+}
+
+.cg-progress-fill::after {
+  content: "";
+  position: absolute;
+  inset: 0;
+  width: 55%;
   background: linear-gradient(
     90deg,
-    var(--accent) 0%,
-    var(--accent-hover) 50%,
-    var(--accent) 100%
+    transparent 0%,
+    rgba(255, 255, 255, 0.34) 50%,
+    transparent 100%
   );
-  animation: cg-progress-shimmer 1.35s var(--ease-spring) infinite;
+  animation: cg-bar-sheen 1.5s linear infinite;
+  will-change: transform;
+}
+
+html[data-theme="dark"] .cg-progress-fill::after {
+  background: linear-gradient(
+    90deg,
+    transparent 0%,
+    rgba(255, 248, 238, 0.32) 50%,
+    transparent 100%
+  );
+}
+
+.cg-progress-fill--uploading {
+  animation: cg-fill-upload 650ms var(--ease-ui) forwards;
+}
+
+.cg-progress-fill--extracting {
+  animation: cg-fill-extract 3.8s var(--ease-ui) forwards;
 }
 
 .cg-check-draw {
@@ -237,7 +297,11 @@ html[data-theme="dark"] {
 }
 
 .cg-fade-up {
-  animation: cg-fade-up 260ms var(--ease-spring) forwards;
+  animation: cg-fade-up 240ms var(--ease-ui) forwards;
+}
+
+.cg-status-fade {
+  animation: cg-status-fade 220ms var(--ease-ui) forwards;
 }
 
 .cg-toast-in {

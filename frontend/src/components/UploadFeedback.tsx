@@ -337,6 +337,20 @@ export function useUploadFeedback() {
   }
 }
 
+export function UploadProgressBar({ phase }: { phase: UploadPhase }) {
+  const fillClass =
+    phase === 'extracting' ? 'cg-progress-fill--extracting' : 'cg-progress-fill--uploading'
+  return (
+    <div
+      className="h-1.5 w-full overflow-hidden rounded-full bg-[var(--ring-track)]"
+      role="progressbar"
+      aria-label={phase === 'extracting' ? 'Reading invoice' : 'Uploading document'}
+    >
+      <div className={`cg-progress-fill ${fillClass}`} />
+    </div>
+  )
+}
+
 export function UploadProgressCard({
   phase,
   fileName,
@@ -393,7 +407,7 @@ export function UploadProgressCard({
     <div
       role="status"
       aria-live="polite"
-      className="cg-fade-up space-y-2 rounded-xl border border-[var(--border-strong)] bg-[var(--bg-subtle)] px-4 py-3"
+      className="cg-fade-up space-y-2.5 rounded-xl border border-[var(--border-strong)] bg-[var(--bg-subtle)] px-4 py-3"
     >
       <div className="flex items-center justify-between gap-3 text-[13px]">
         <div className="flex min-w-0 items-center gap-2.5 text-[var(--ink-primary)]">
@@ -406,14 +420,12 @@ export function UploadProgressCard({
         </div>
         <span
           key={statusText}
-          className="cg-fade-up shrink-0 text-[12px] font-medium text-[var(--ink-secondary)]"
+          className="cg-status-fade shrink-0 text-[12px] font-medium text-[var(--ink-secondary)]"
         >
           {statusText}
         </span>
       </div>
-      <div className="h-1.5 w-full overflow-hidden rounded-full bg-[var(--ring-track)]">
-        <div className="cg-progress-bar h-full w-2/5 rounded-full" />
-      </div>
+      <UploadProgressBar phase={phase} />
     </div>
   )
 }
