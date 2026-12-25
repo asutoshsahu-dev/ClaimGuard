@@ -5,49 +5,50 @@
 @import "@fontsource/ibm-plex-mono/400.css";
 @import "@fontsource/ibm-plex-mono/500.css";
 
+/* Palette derived from ui-ux-pro-max Banking/Traditional Finance (#0F172A / #1E3A8A / #A16207) on warm alabaster paper */
 :root {
-  --bg-page: #f6faf8;
+  --bg-page: #f7f6f3;
   --bg-sidebar: #ffffff;
   --bg-surface: #ffffff;
-  --bg-subtle: #f2f6f4;
-  --bg-hover: #e9f1ee;
+  --bg-subtle: #f2f1ed;
+  --bg-hover: #e8e9ed;
 
-  --border-subtle: rgba(15, 38, 33, 0.08);
-  --border-strong: rgba(15, 38, 33, 0.14);
+  --border-subtle: rgba(15, 23, 42, 0.08);
+  --border-strong: rgba(15, 23, 42, 0.15);
 
-  --ink-primary: #11211e;
-  --ink-secondary: #425651;
-  --ink-muted: #5b6f6a;
+  --ink-primary: #111827;
+  --ink-secondary: #3f4756;
+  --ink-muted: #5b6474;
 
-  --accent: #0e7e6e;
-  --accent-hover: #0b685b;
-  --accent-soft: #e6f4f1;
-  --accent-ink: #0b5e52;
-  --accent-border: #bee3da;
+  --accent: #1e3a8a;
+  --accent-hover: #172e6e;
+  --accent-soft: #eef3fb;
+  --accent-ink: #1e3a8a;
+  --accent-border: #c9d8f2;
 
-  --alert-bg: #fef8ec;
-  --alert-border: #f3dcb0;
-  --alert-ink: #8a4f08;
-  --alert-icon-bg: #fae9c6;
+  --alert-bg: #fdf6e7;
+  --alert-border: #ecd49d;
+  --alert-ink: #854d0e;
+  --alert-icon-bg: #f6e4bc;
 
-  --crit-ink: #b9382c;
+  --crit-ink: #b42318;
   --crit-bg: #fef3f2;
   --crit-border: #fecdca;
 
-  --soon-ink: #9a580a;
-  --soon-bg: #fff8eb;
-  --soon-border: #f7dfb0;
+  --soon-ink: #a16207;
+  --soon-bg: #fef9ec;
+  --soon-border: #f3dfb0;
 
-  --safe-ink: #0b6e5e;
-  --safe-bg: #ebf7f4;
-  --safe-border: #bce2d9;
+  --safe-ink: #1d4ed8;
+  --safe-bg: #eff4ff;
+  --safe-border: #c7d7fe;
 
-  --exp-ink: #52605d;
-  --exp-bg: #f2f5f4;
-  --exp-border: #d3dcd9;
+  --exp-ink: #4b5563;
+  --exp-bg: #f3f4f6;
+  --exp-border: #d1d5db;
 
-  --ring-track: #e6efec;
-  --ring-warn: #d4961a;
+  --ring-track: #e6e8ee;
+  --ring-warn: #b45309;
 
   --font-sans: "IBM Plex Sans", system-ui, -apple-system, sans-serif;
   --font-mono: "IBM Plex Mono", ui-monospace, SFMono-Regular, monospace;
@@ -55,48 +56,48 @@
 }
 
 html[data-theme="dark"] {
-  --bg-page: #0e1413;
-  --bg-sidebar: #121a19;
-  --bg-surface: #16201e;
-  --bg-subtle: #1d2a28;
-  --bg-hover: #243431;
+  --bg-page: #0d1017;
+  --bg-sidebar: #111622;
+  --bg-surface: #151b29;
+  --bg-subtle: #1c2435;
+  --bg-hover: #242e44;
 
-  --border-subtle: rgba(226, 240, 236, 0.09);
-  --border-strong: rgba(226, 240, 236, 0.17);
+  --border-subtle: rgba(226, 232, 240, 0.09);
+  --border-strong: rgba(226, 232, 240, 0.17);
 
-  --ink-primary: #eaf2f0;
-  --ink-secondary: #afc0bc;
-  --ink-muted: #8ea29d;
+  --ink-primary: #eef2f8;
+  --ink-secondary: #b1bac9;
+  --ink-muted: #8b96a9;
 
-  --accent: #1ca18d;
-  --accent-hover: #22b59f;
-  --accent-soft: rgba(28, 161, 141, 0.16);
-  --accent-ink: #5fe0cb;
-  --accent-border: rgba(95, 224, 203, 0.28);
+  --accent: #3b63d4;
+  --accent-hover: #4f75e0;
+  --accent-soft: rgba(59, 99, 212, 0.18);
+  --accent-ink: #9ab4fb;
+  --accent-border: rgba(154, 180, 251, 0.28);
 
-  --alert-bg: rgba(217, 150, 38, 0.12);
-  --alert-border: rgba(217, 150, 38, 0.3);
+  --alert-bg: rgba(180, 83, 9, 0.14);
+  --alert-border: rgba(217, 150, 38, 0.32);
   --alert-ink: #f3c46c;
-  --alert-icon-bg: rgba(217, 150, 38, 0.2);
+  --alert-icon-bg: rgba(217, 150, 38, 0.22);
 
   --crit-ink: #f88d84;
-  --crit-bg: rgba(185, 56, 44, 0.16);
+  --crit-bg: rgba(180, 35, 24, 0.18);
   --crit-border: rgba(248, 141, 132, 0.3);
 
   --soon-ink: #f3c46c;
-  --soon-bg: rgba(217, 150, 38, 0.14);
+  --soon-bg: rgba(180, 83, 9, 0.16);
   --soon-border: rgba(243, 196, 108, 0.28);
 
-  --safe-ink: #5fe0cb;
-  --safe-bg: rgba(28, 161, 141, 0.14);
-  --safe-border: rgba(95, 224, 203, 0.26);
+  --safe-ink: #93b4ff;
+  --safe-bg: rgba(59, 99, 212, 0.16);
+  --safe-border: rgba(147, 180, 255, 0.28);
 
-  --exp-ink: #9baea9;
-  --exp-bg: rgba(142, 162, 157, 0.12);
-  --exp-border: rgba(142, 162, 157, 0.24);
+  --exp-ink: #9aa3b2;
+  --exp-bg: rgba(139, 150, 169, 0.14);
+  --exp-border: rgba(139, 150, 169, 0.24);
 
-  --ring-track: #22322f;
-  --ring-warn: #e0a52c;
+  --ring-track: #222b3e;
+  --ring-warn: #d98f22;
 }
 
 @layer base {
