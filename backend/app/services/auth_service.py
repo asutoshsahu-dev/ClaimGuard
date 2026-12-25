@@ -1,0 +1,137 @@
+import threading
+import time
+from collections import defaultdict, deque
+from datetime import UTC, datetime, timedelta
+
+import jwt
+from argon2 import PasswordHasher
+from argon2.exceptions import InvalidHashError, VerifyMismatchError
+from fastapi import status
+from sqlalchemy import select
+from sqlalchemy.orm import Session
+
+from app.config import Settings
+from app.errors import AppError
+from app.models import User
+from app.schemas import RegisterRequest
+
+_ph = PasswordHasher()
+
+
+def hash_password(password: str) -> str:
+    return _ph.hash(password)
+
+
+def verify_password(password: str, password_hash: str) -> bool:
+    try:
+        return _ph.verify(password_hash, password)
+    except (VerifyMismatchError, InvalidHashError):
+        return False
+
+
+def create_access_token(user: User, settings: Settings) -> tuple[str, int]:
+    expires_seconds = settings.access_token_expire_minutes * 60
+    now = datetime.now(UTC)
+    payload = {
+        "sub": str(user.id),
+        "email": user.email,
+        "demo": user.is_demo,
+        "iat": int(now.timestamp()),
+        "exp": int((now + timedelta(seconds=expires_seconds)).timestamp()),
+    }
+    token = jwt.encode(payload, settings.jwt_secret_key, algorithm=settings.jwt_algorithm)
+    return token, expires_seconds
+
+
+def decode_access_token(token: str, settings: Settings) -> str:
+    try:
+        payload = jwt.decode(
+            token,
+            settings.jwt_secret_key,
+            algorithms=[settings.jwt_algorithm],
+            options={"require": ["sub", "exp"]},
+        )
+        return str(payload["sub"])
+    except jwt.PyJWTError as exc:
+        raise AppError(
+            "UNAUTHORIZED",
+            "Your session has expired or is invalid. Please sign in again.",
+            status.HTTP_401_UNAUTHORIZED,
+        ) from exc
+
+
+def register_user(db: Session, payload: RegisterRequest) -> User:
+    normalized_email = payload.email.strip().lower()
+    existing = db.scalar(select(User).where(User.email == normalized_email))
+    if existing is not None:
+        raise AppError(
+            "EMAIL_EXISTS",
+            "An account with that email already exists.",
+            status.HTTP_409_CONFLICT,
+        )
+    user = User(
+        name=payload.name.strip(),
+        email=normalized_email,
+        password_hash=hash_password(payload.password),
+        timezone=payload.timezone,
+        is_demo=False,
+    )
+    db.add(user)
+    db.commit()
+    db.refresh(user)
+    return user
+
+
+def authenticate_user(db: Session, email: str, password: str) -> User:
+    normalized_email = email.strip().lower()
+    user = db.scalar(select(User).where(User.email == normalized_email))
+    if user is None or not verify_password(password, user.password_hash):
+        raise AppError(
+            "INVALID_CREDENTIALS",
+            "Incorrect email or password.",
+            status.HTTP_401_UNAUTHORIZED,
+        )
+    return user
+
+
+def get_demo_user(db: Session, settings: Settings) -> User:
+    demo = db.scalar(
+        select(User).where(User.email == settings.demo_user_email.lower(), User.is_demo.is_(True))
+    )
+    if demo is None:
+        raise AppError(
+            "DEMO_UNAVAILABLE",
+            "Demo account has not been seeded yet. Run backend/scripts/seed_demo.py first.",
+            status.HTTP_503_SERVICE_UNAVAILABLE,
+        )
+    return demo
+
+
+class SimpleRateLimiter:
+    """In-memory sliding window limiter (shortcut: single-process; move to Redis for multi-worker prod)."""
+
+    def __init__(self) -> None:
+        self._lock = threading.Lock()
+        self._hits: dict[str, deque[float]] = defaultdict(deque)
+
+    def check(self, bucket: str, limit: int, window_seconds: int = 60) -> None:
+        now = time.monotonic()
+        cutoff = now - window_seconds
+        with self._lock:
+            q = self._hits[bucket]
+            while q and q[0] <= cutoff:
+                q.popleft()
+            if len(q) >= limit:
+                raise AppError(
+                    "RATE_LIMITED",
+                    "Too many requests. Please wait a moment and try again.",
+                    status.HTTP_429_TOO_MANY_REQUESTS,
+                )
+            q.append(now)
+
+    def reset(self) -> None:
+        with self._lock:
+            self._hits.clear()
+
+
+rate_limiter = SimpleRateLimiter()

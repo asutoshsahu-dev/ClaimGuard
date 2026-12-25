@@ -1,0 +1,89 @@
+import type { TimelineEvent } from '../api/types'
+
+const inrFormatter = new Intl.NumberFormat('en-IN', {
+  style: 'currency',
+  currency: 'INR',
+  maximumFractionDigits: 0,
+})
+
+const inrDecimalFormatter = new Intl.NumberFormat('en-IN', {
+  style: 'currency',
+  currency: 'INR',
+  minimumFractionDigits: 2,
+  maximumFractionDigits: 2,
+})
+
+export function formatPaise(paise: number | null | undefined, currency = 'INR'): string {
+  if (paise == null) return 'Not recorded'
+  const major = paise / 100
+  if (currency.toUpperCase() !== 'INR') {
+    return `${currency.toUpperCase()} ${major.toFixed(2)}`
+  }
+  return paise % 100 === 0 ? inrFormatter.format(major) : inrDecimalFormatter.format(major)
+}
+
+export function rupeesInputToPaise(input: string): number | null {
+  const cleaned = input.replace(/[,\s₹]/g, '').trim()
+  if (!cleaned) return null
+  if (!/^\d+(?:\.\d{1,2})?$/.test(cleaned)) return null
+  const [whole, frac = ''] = cleaned.split('.')
+  return Number(whole) * 100 + Number(frac.padEnd(2, '0'))
+}
+
+export function formatDate(isoDate: string | null | undefined): string {
+  if (!isoDate) return '—'
+  const datePart = isoDate.length > 10 ? new Date(isoDate) : new Date(`${isoDate}T00:00:00`)
+  if (Number.isNaN(datePart.getTime())) return isoDate
+  return datePart.toLocaleDateString('en-IN', {
+    day: 'numeric',
+    month: 'short',
+    year: 'numeric',
+  })
+}
+
+export function formatDateTime(iso: string | null | undefined): string {
+  if (!iso) return '—'
+  const d = new Date(iso)
+  if (Number.isNaN(d.getTime())) return iso
+  return d.toLocaleString('en-IN', {
+    day: 'numeric',
+    month: 'short',
+    hour: '2-digit',
+    minute: '2-digit',
+  })
+}
+
+export function formatFileSize(bytes: number): string {
+  if (bytes < 1024) return `${bytes} B`
+  if (bytes < 1024 * 1024) return `${(bytes / 1024).toFixed(1)} KB`
+  return `${(bytes / (1024 * 1024)).toFixed(2)} MB`
+}
+
+export function formatRemainingLabel(event: TimelineEvent): string {
+  if (event.event_type === 'subscription' && event.hours_remaining != null) {
+    if (event.hours_remaining < 0) return 'Past due'
+    if (event.hours_remaining < 48) {
+      const h = Math.max(1, Math.round(event.hours_remaining))
+      return `In ${h}h`
+    }
+    return `In ${Math.round(event.hours_remaining / 24)}d`
+  }
+  const d = event.days_remaining
+  if (d == null) return '—'
+  if (d < 0) return `${Math.abs(d)}d ago`
+  if (d === 0) return 'Today'
+  if (d === 1) return 'Tomorrow'
+  return `In ${d}d`
+}
+
+export function normalizeExtractedDate(raw: string | null | undefined): string {
+  if (!raw) return ''
+  const trimmed = raw.trim()
+  if (/^\d{4}-\d{2}-\d{2}$/.test(trimmed)) return trimmed
+  const m = /^(\d{1,2})[/\-](\d{1,2})[/\-](\d{4})$/.exec(trimmed)
+  if (m) {
+    const [, dd, mm, yyyy] = m
+    return `${yyyy}-${mm.padStart(2, '0')}-${dd.padStart(2, '0')}`
+  }
+  return ''
+}

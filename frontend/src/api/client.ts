@@ -1,0 +1,236 @@
+import type {
+  AskResponse,
+  AuthResponse,
+  ClaimPack,
+  CoverageInput,
+  DashboardSummary,
+  DocumentExtractionResponse,
+  DocumentRecord,
+  Item,
+  ItemInput,
+  NotificationItem,
+  NotificationPreferences,
+  PaginatedItems,
+  ParseInvoiceResult,
+  SearchResponse,
+  Subscription,
+  SubscriptionInput,
+  TimelineEvent,
+  User,
+  WarrantyCoverage,
+} from './types'
+
+const TOKEN_KEY = 'claimguard_access_token'
+const API_BASE = (import.meta.env.VITE_API_BASE_URL ?? '').replace(/\/$/, '')
+
+export class ApiError extends Error {
+  status: number
+  code: string
+  details?: Array<{ field?: string; message?: string }>
+
+  constructor(
+    status: number,
+    code: string,
+    message: string,
+    details?: Array<{ field?: string; message?: string }>,
+  ) {
+    super(message)
+    this.status = status
+    this.code = code
+    this.details = details
+  }
+}
+
+export function getStoredToken(): string | null {
+  try {
+    return localStorage.getItem(TOKEN_KEY)
+  } catch {
+    return null
+  }
+}
+
+export function setStoredToken(token: string | null): void {
+  try {
+    if (token) localStorage.setItem(TOKEN_KEY, token)
+    else localStorage.removeItem(TOKEN_KEY)
+  } catch {
+    // ignore storage errors
+  }
+}
+
+async function request<T>(
+  path: string,
+  options: RequestInit = {},
+): Promise<T> {
+  const token = getStoredToken()
+  const headers = new Headers(options.headers)
+  if (token) headers.set('Authorization', `Bearer ${token}`)
+  if (!(options.body instanceof FormData) && options.body && !headers.has('Content-Type')) {
+    headers.set('Content-Type', 'application/json')
+  }
+
+  const res = await fetch(`${API_BASE}/api/v1${path}`, { ...options, headers })
+  if (res.status === 204) return undefined as T
+
+  const contentType = res.headers.get('content-type') || ''
+  const isJson = contentType.includes('application/json')
+  const payload = isJson ? await res.json() : null
+
+  if (!res.ok) {
+    const err = payload?.error
+    throw new ApiError(
+      res.status,
+      err?.code || 'REQUEST_FAILED',
+      err?.message || `Request failed with status ${res.status}`,
+      err?.details,
+    )
+  }
+  return payload as T
+}
+
+export const api = {
+  // Auth
+  register: (body: { name: string; email: string; password: string; timezone?: string }) =>
+    request<AuthResponse>('/auth/register', { method: 'POST', body: JSON.stringify(body) }),
+  login: (body: { email: string; password: string }) =>
+    request<AuthResponse>('/auth/login', { method: 'POST', body: JSON.stringify(body) }),
+  demoLogin: () => request<AuthResponse>('/auth/demo', { method: 'POST' }),
+  logout: () => request<void>('/auth/logout', { method: 'POST' }),
+  me: () => request<User>('/auth/me'),
+  updateMe: (body: { name?: string; timezone?: string; email_notifications_enabled?: boolean }) =>
+    request<User>('/auth/me', { method: 'PATCH', body: JSON.stringify(body) }),
+  deleteMe: () => request<void>('/auth/me', { method: 'DELETE' }),
+
+  // Dashboard & Timeline
+  summary: () => request<DashboardSummary>('/dashboard/summary'),
+  timeline: (params?: { includeExpired?: boolean; eventType?: string }) => {
+    const qs = new URLSearchParams()
+    if (params?.includeExpired === false) qs.set('include_expired', 'false')
+    if (params?.eventType) qs.set('event_type', params.eventType)
+    const q = qs.toString()
+    return request<TimelineEvent[]>(`/timeline${q ? `?${q}` : ''}`)
+  },
+
+  // Purchases
+  listItems: (params?: { q?: string; category?: string; includeArchived?: boolean; page?: number; pageSize?: number }) => {
+    const qs = new URLSearchParams()
+    if (params?.q) qs.set('q', params.q)
+    if (params?.category) qs.set('category', params.category)
+    if (params?.includeArchived) qs.set('include_archived', 'true')
+    if (params?.page) qs.set('page', String(params.page))
+    if (params?.pageSize) qs.set('page_size', String(params.pageSize))
+    const q = qs.toString()
+    return request<PaginatedItems>(`/items${q ? `?${q}` : ''}`)
+  },
+  getItem: (id: string) => request<Item>(`/items/${id}`),
+  createItem: (body: ItemInput, idempotencyKey?: string) =>
+    request<Item>('/items', {
+      method: 'POST',
+      headers: idempotencyKey ? { 'Idempotency-Key': idempotencyKey } : undefined,
+      body: JSON.stringify(body),
+    }),
+  updateItem: (id: string, body: Partial<ItemInput> & { archived?: boolean }) =>
+    request<Item>(`/items/${id}`, { method: 'PATCH', body: JSON.stringify(body) }),
+  deleteItem: (id: string) => request<void>(`/items/${id}`, { method: 'DELETE' }),
+
+  // Coverages
+  addCoverage: (itemId: string, body: CoverageInput) =>
+    request<WarrantyCoverage>(`/items/${itemId}/coverages`, {
+      method: 'POST',
+      body: JSON.stringify(body),
+    }),
+  updateCoverage: (coverageId: string, body: Partial<CoverageInput>) =>
+    request<WarrantyCoverage>(`/coverages/${coverageId}`, {
+      method: 'PATCH',
+      body: JSON.stringify(body),
+    }),
+  deleteCoverage: (coverageId: string) =>
+    request<void>(`/coverages/${coverageId}`, { method: 'DELETE' }),
+
+  // Claim Pack
+  claimPack: (itemId: string, coverageId?: string) => {
+    const q = coverageId ? `?coverage_id=${encodeURIComponent(coverageId)}` : ''
+    return request<ClaimPack>(`/items/${itemId}/claim-pack${q}`)
+  },
+
+  // Subscriptions
+  listSubscriptions: () => request<Subscription[]>('/subscriptions'),
+  createSubscription: (body: SubscriptionInput) =>
+    request<Subscription>('/subscriptions', { method: 'POST', body: JSON.stringify(body) }),
+  updateSubscription: (id: string, body: Partial<SubscriptionInput>) =>
+    request<Subscription>(`/subscriptions/${id}`, { method: 'PATCH', body: JSON.stringify(body) }),
+  cancelSubscription: (id: string) =>
+    request<Subscription>(`/subscriptions/${id}/cancel`, { method: 'POST' }),
+  deleteSubscription: (id: string) => request<void>(`/subscriptions/${id}`, { method: 'DELETE' }),
+
+  // Documents & Parsing
+  listDocuments: (q?: string, status?: string) => {
+    const qs = new URLSearchParams()
+    if (q) qs.set('q', q)
+    if (status) qs.set('status', status)
+    const s = qs.toString()
+    return request<DocumentRecord[]>(`/documents${s ? `?${s}` : ''}`)
+  },
+  uploadDocument: (file: File) => {
+    const fd = new FormData()
+    fd.append('file', file)
+    return request<DocumentRecord>('/documents', { method: 'POST', body: fd })
+  },
+  parseInvoiceFile: (file: File) => {
+    const fd = new FormData()
+    fd.append('file', file)
+    return request<ParseInvoiceResult>('/parse-invoice', { method: 'POST', body: fd })
+  },
+  parseInvoiceText: (text: string, filename = 'pasted-order.txt') =>
+    request<ParseInvoiceResult>('/parse-invoice-text', {
+      method: 'POST',
+      body: JSON.stringify({ text, filename }),
+    }),
+  getExtraction: (docId: string) =>
+    request<DocumentExtractionResponse>(`/documents/${docId}/extraction`),
+  confirmExtraction: (docId: string, body: ItemInput) =>
+    request<Item>(`/documents/${docId}/confirm-extraction`, {
+      method: 'POST',
+      body: JSON.stringify(body),
+    }),
+  reprocessDocument: (docId: string) =>
+    request<DocumentRecord>(`/documents/${docId}/process`, { method: 'POST' }),
+  deleteDocument: (docId: string) =>
+    request<void>(`/documents/${docId}`, { method: 'DELETE' }),
+  downloadDocument: async (doc: DocumentRecord) => {
+    const token = getStoredToken()
+    const res = await fetch(`${API_BASE}/api/v1/documents/${doc.id}/download`, {
+      headers: token ? { Authorization: `Bearer ${token}` } : undefined,
+    })
+    if (!res.ok) throw new ApiError(res.status, 'DOWNLOAD_FAILED', 'Could not download file.')
+    const blob = await res.blob()
+    const url = URL.createObjectURL(blob)
+    const a = document.createElement('a')
+    a.href = url
+    a.download = doc.original_filename
+    a.click()
+    URL.revokeObjectURL(url)
+  },
+
+  // Notifications
+  listNotifications: (unreadOnly = false) =>
+    request<NotificationItem[]>(`/notifications${unreadOnly ? '?unread_only=true' : ''}`),
+  markNotificationRead: (id: string) =>
+    request<NotificationItem>(`/notifications/${id}/read`, { method: 'PATCH' }),
+  markAllNotificationsRead: () =>
+    request<{ updated: number }>('/notifications/read-all', { method: 'POST' }),
+  getPreferences: () => request<NotificationPreferences>('/notification-preferences'),
+  updatePreferences: (body: { email_notifications_enabled?: boolean; timezone?: string }) =>
+    request<NotificationPreferences>('/notification-preferences', {
+      method: 'PATCH',
+      body: JSON.stringify(body),
+    }),
+
+  // Search & RAG
+  search: (q: string) => request<SearchResponse>(`/search?q=${encodeURIComponent(q)}`),
+  askAssistant: (question: string, documentId?: string) =>
+    request<AskResponse>('/assistant/ask', {
+      method: 'POST',
+      body: JSON.stringify({ question, document_id: documentId || null }),
+    }),
+}

@@ -1,0 +1,22 @@
+name: ClaimGuard Daily Reminders
+
+on:
+  schedule:
+    - cron: "30 3 * * *" # 09:00 Asia/Kolkata (UTC+5:30)
+  workflow_dispatch:
+
+jobs:
+  run-reminders:
+    runs-on: ubuntu-latest
+    steps:
+      - name: Trigger reminder job
+        env:
+          API_BASE_URL: ${{ secrets.CLAIMGUARD_API_BASE_URL }}
+          CRON_SECRET: ${{ secrets.CLAIMGUARD_CRON_SECRET }}
+        run: |
+          test -n "$API_BASE_URL"
+          test -n "$CRON_SECRET"
+          curl --fail-with-body --silent --show-error \
+            --request POST \
+            --header "X-CRON-SECRET: $CRON_SECRET" \
+            "$API_BASE_URL/api/v1/jobs/run-reminders"

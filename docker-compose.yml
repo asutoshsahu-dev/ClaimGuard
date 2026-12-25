@@ -1,0 +1,37 @@
+services:
+  db:
+    image: pgvector/pgvector:pg16
+    restart: unless-stopped
+    environment:
+      POSTGRES_USER: ${POSTGRES_USER:-claimguard}
+      POSTGRES_PASSWORD: ${POSTGRES_PASSWORD:-claimguard}
+      POSTGRES_DB: ${POSTGRES_DB:-claimguard}
+    ports:
+      - "5432:5432"
+    volumes:
+      - claimguard_pgdata:/var/lib/postgresql/data
+    healthcheck:
+      test: ["CMD-SHELL", "pg_isready -U ${POSTGRES_USER:-claimguard} -d ${POSTGRES_DB:-claimguard}"]
+      interval: 5s
+      timeout: 5s
+      retries: 10
+
+  backend:
+    build:
+      context: ./backend
+    env_file:
+      - .env.example
+    environment:
+      DATABASE_URL: postgresql+psycopg://${POSTGRES_USER:-claimguard}:${POSTGRES_PASSWORD:-claimguard}@db:5432/${POSTGRES_DB:-claimguard}
+      LOCAL_STORAGE_PATH: /app/private_uploads
+    depends_on:
+      db:
+        condition: service_healthy
+    ports:
+      - "8000:8000"
+    volumes:
+      - claimguard_uploads:/app/private_uploads
+
+volumes:
+  claimguard_pgdata:
+  claimguard_uploads:

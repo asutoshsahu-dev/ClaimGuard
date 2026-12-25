@@ -1,0 +1,353 @@
+import { useCallback, useEffect, useState, type FormEvent } from 'react'
+import { ExternalLink, Plus, Repeat, Trash2 } from 'lucide-react'
+import { api, ApiError } from '../api/client'
+import type { BillingCycle, Subscription, SubscriptionStatus } from '../api/types'
+import {
+  Button,
+  Card,
+  ConfirmDialog,
+  EmptyState,
+  ErrorSummary,
+  Field,
+  Input,
+  NoticeBanner,
+  PageHeader,
+  Select,
+  SkeletonRows,
+  Tag,
+  UrgencyBadge,
+} from '../components/ui'
+import { formatDateTime, formatPaise, rupeesInputToPaise } from '../lib/format'
+
+export function SubscriptionsPage() {
+  const [subs, setSubs] = useState<Subscription[]>([])
+  const [loading, setLoading] = useState(true)
+  const [error, setError] = useState<string | null>(null)
+  const [showForm, setShowForm] = useState(false)
+  const [cancelTarget, setCancelTarget] = useState<Subscription | null>(null)
+  const [deleteTarget, setDeleteTarget] = useState<Subscription | null>(null)
+  const [busy, setBusy] = useState(false)
+
+  // Add subscription form
+  const [serviceName, setServiceName] = useState('')
+  const [paymentMethod, setPaymentMethod] = useState('UPI Autopay')
+  const [billingCycle, setBillingCycle] = useState<BillingCycle>('trial')
+  const [nextChargeLocal, setNextChargeLocal] = useState('')
+  const [amountRupees, setAmountRupees] = useState('')
+  const [cancelUrl, setCancelUrl] = useState('')
+  const [statusVal, setStatusVal] = useState<SubscriptionStatus>('trial_active')
+  const [formErrors, setFormErrors] = useState<Array<{ fieldId?: string; message: string }>>([])
+  const [saving, setSaving] = useState(false)
+
+  const load = useCallback(async () => {
+    setLoading(true)
+    setError(null)
+    try {
+      setSubs(await api.listSubscriptions())
+    } catch (err) {
+      setError(err instanceof ApiError ? err.message : 'Could not load subscriptions.')
+    } finally {
+      setLoading(false)
+    }
+  }, [])
+
+  useEffect(() => {
+    void load()
+  }, [load])
+
+  const handleCreate = async (e: FormEvent) => {
+    e.preventDefault()
+    const errs: Array<{ fieldId?: string; message: string }> = []
+    if (!serviceName.trim()) errs.push({ fieldId: 'sub-name', message: 'Enter a service name' })
+    if (!nextChargeLocal) errs.push({ fieldId: 'sub-date', message: 'Select the next charge date and time' })
+    const paise = rupeesInputToPaise(amountRupees)
+    if (paise === null) errs.push({ fieldId: 'sub-amount', message: 'Enter a valid renewal amount in INR' })
+    if (cancelUrl.trim() && !/^https?:\/\//i.test(cancelUrl.trim())) {
+      errs.push({ fieldId: 'sub-url', message: 'Cancellation URL must start with http:// or https://' })
+    }
+    if (errs.length > 0) {
+      setFormErrors(errs)
+      return
+    }
+    setFormErrors([])
+    setSaving(true)
+    try {
+      await api.createSubscription({
+        service_name: serviceName.trim(),
+        payment_method: paymentMethod.trim() || 'Unknown',
+        billing_cycle: billingCycle,
+        next_charge_at: new Date(nextChargeLocal).toISOString(),
+        renewal_amount_paise: paise!,
+        cancel_url: cancelUrl.trim() || null,
+        status: statusVal,
+      })
+      setServiceName('')
+      setAmountRupees('')
+      setCancelUrl('')
+      setNextChargeLocal('')
+      setShowForm(false)
+      await load()
+    } catch (err) {
+      setFormErrors([{ message: err instanceof ApiError ? err.message : 'Could not save subscription.' }])
+    } finally {
+      setSaving(false)
+    }
+  }
+
+  const handleConfirmCancel = async () => {
+    if (!cancelTarget) return
+    setBusy(true)
+    try {
+      await api.cancelSubscription(cancelTarget.id)
+      setCancelTarget(null)
+      await load()
+    } catch (err) {
+      setError(err instanceof ApiError ? err.message : 'Could not mark subscription cancelled.')
+    } finally {
+      setBusy(false)
+    }
+  }
+
+  const handleConfirmDelete = async () => {
+    if (!deleteTarget) return
+    setBusy(true)
+    try {
+      await api.deleteSubscription(deleteTarget.id)
+      setDeleteTarget(null)
+      await load()
+    } catch (err) {
+      setError(err instanceof ApiError ? err.message : 'Could not delete subscription.')
+    } finally {
+      setBusy(false)
+    }
+  }
+
+  const activeSubs = subs.filter((s) => s.status === 'trial_active' || s.status === 'paid_active')
+  const inactiveSubs = subs.filter((s) => s.status === 'cancelled' || s.status === 'inactive')
+
+  return (
+    <div className="space-y-6">
+      <PageHeader
+        title="Subscriptions"
+        subtitle="Track free trials and recurring renewals. ClaimGuard sends reminders and links; it never cancels or charges on your behalf."
+        actions={
+          <Button onClick={() => setShowForm((v) => !v)}>
+            <Plus className="h-4 w-4" aria-hidden="true" />
+            <span>{showForm ? 'Close form' : 'Add trial or plan'}</span>
+          </Button>
+        }
+      />
+
+      {error ? <NoticeBanner tone="danger">{error}</NoticeBanner> : null}
+
+      {showForm ? (
+        <Card className="p-5">
+          <form onSubmit={handleCreate} noValidate className="space-y-4">
+            <h2 className="text-[16px] font-medium text-[var(--ink-primary)]">Track a trial or subscription</h2>
+            <ErrorSummary items={formErrors} />
+            <div className="grid grid-cols-1 gap-4 sm:grid-cols-2 lg:grid-cols-3">
+              <Field id="sub-name" label="Service name" required>
+                <Input
+                  id="sub-name"
+                  value={serviceName}
+                  onChange={(e) => setServiceName(e.target.value)}
+                  placeholder="CineStream Plus"
+                />
+              </Field>
+              <Field id="sub-method" label="Payment method" required>
+                <Input
+                  id="sub-method"
+                  value={paymentMethod}
+                  onChange={(e) => setPaymentMethod(e.target.value)}
+                  placeholder="UPI Autopay, HDFC Card"
+                />
+              </Field>
+              <Field id="sub-amount" label="Estimated renewal (INR)" required>
+                <Input
+                  id="sub-amount"
+                  inputMode="decimal"
+                  value={amountRupees}
+                  onChange={(e) => setAmountRupees(e.target.value)}
+                  placeholder="699"
+                  className="font-mono-data"
+                />
+              </Field>
+              <Field id="sub-date" label="Next charge date & time" required>
+                <Input
+                  id="sub-date"
+                  type="datetime-local"
+                  value={nextChargeLocal}
+                  onChange={(e) => setNextChargeLocal(e.target.value)}
+                />
+              </Field>
+              <Field id="sub-cycle" label="Billing cycle">
+                <Select
+                  id="sub-cycle"
+                  value={billingCycle}
+                  onChange={(e) => setBillingCycle(e.target.value as BillingCycle)}
+                >
+                  <option value="trial">Free trial</option>
+                  <option value="monthly">Monthly</option>
+                  <option value="yearly">Yearly</option>
+                  <option value="other">Other</option>
+                </Select>
+              </Field>
+              <Field id="sub-status" label="Status">
+                <Select
+                  id="sub-status"
+                  value={statusVal}
+                  onChange={(e) => setStatusVal(e.target.value as SubscriptionStatus)}
+                >
+                  <option value="trial_active">Trial active</option>
+                  <option value="paid_active">Paid active</option>
+                  <option value="inactive">Inactive</option>
+                </Select>
+              </Field>
+              <div className="sm:col-span-2 lg:col-span-3">
+                <Field id="sub-url" label="Cancellation link (optional)" hint="Opened in a new tab so you can cancel directly with the provider.">
+                  <Input
+                    id="sub-url"
+                    type="url"
+                    value={cancelUrl}
+                    onChange={(e) => setCancelUrl(e.target.value)}
+                    placeholder="https://provider.example.com/account/cancel"
+                  />
+                </Field>
+              </div>
+            </div>
+            <div className="flex gap-2">
+              <Button type="submit" loading={saving}>
+                Save subscription
+              </Button>
+              <Button variant="secondary" onClick={() => setShowForm(false)}>
+                Cancel
+              </Button>
+            </div>
+          </form>
+        </Card>
+      ) : null}
+
+      {loading ? (
+        <SkeletonRows count={4} />
+      ) : subs.length === 0 ? (
+        <EmptyState
+          icon={<Repeat className="h-8 w-8" strokeWidth={1.3} />}
+          title="No subscriptions tracked"
+          description="Record free trials or UPI Autopay mandates to get reminded before renewal."
+          action={<Button onClick={() => setShowForm(true)}>Add trial or plan</Button>}
+        />
+      ) : (
+        <div className="space-y-6">
+          <section aria-labelledby="active-subs-heading" className="space-y-3">
+            <h2 id="active-subs-heading" className="text-[16px] font-medium text-[var(--ink-primary)]">
+              Active &amp; upcoming ({activeSubs.length})
+            </h2>
+            {activeSubs.length === 0 ? (
+              <Card className="p-4 text-[13px] text-[var(--ink-muted)]">No active trials or recurring charges.</Card>
+            ) : (
+              <Card className="overflow-hidden">
+                <ul className="divide-y divide-[var(--border-subtle)]" role="list">
+                  {activeSubs.map((s) => (
+                    <li
+                      key={s.id}
+                      className="flex flex-col gap-3 px-4 py-4 sm:flex-row sm:items-center sm:justify-between"
+                    >
+                      <div className="min-w-0">
+                        <div className="flex flex-wrap items-center gap-2">
+                          <span className="text-[14px] font-medium text-[var(--ink-primary)]">
+                            {s.service_name}
+                          </span>
+                          <Tag tone={s.status === 'trial_active' ? 'warn' : 'neutral'}>
+                            {s.status === 'trial_active' ? 'Free trial' : s.billing_cycle}
+                          </Tag>
+                          {s.high_risk_trial ? <Tag tone="danger">Within 72h</Tag> : null}
+                        </div>
+                        <p className="mt-1 text-[12px] text-[var(--ink-muted)]">
+                          {s.payment_method} · Next estimated charge {formatDateTime(s.next_charge_at)}
+                        </p>
+                      </div>
+                      <div className="flex flex-wrap items-center gap-2.5 shrink-0">
+                        <span className="font-mono-data text-[14px] font-medium text-[var(--ink-primary)]">
+                          {formatPaise(s.renewal_amount_paise, s.currency)}
+                        </span>
+                        <UrgencyBadge urgency={s.urgency} />
+                        {s.cancel_url ? (
+                          <a
+                            href={s.cancel_url}
+                            target="_blank"
+                            rel="noreferrer"
+                            className="inline-flex h-8 items-center gap-1 rounded-lg border border-[var(--border-strong)] px-2.5 text-[12px] font-medium text-[var(--ink-primary)] hover:bg-[var(--bg-subtle)]"
+                          >
+                            Cancel link
+                            <ExternalLink className="h-3.5 w-3.5" aria-hidden="true" />
+                          </a>
+                        ) : null}
+                        <Button size="sm" variant="secondary" onClick={() => setCancelTarget(s)}>
+                          Mark cancelled
+                        </Button>
+                      </div>
+                    </li>
+                  ))}
+                </ul>
+              </Card>
+            )}
+          </section>
+
+          {inactiveSubs.length > 0 ? (
+            <section aria-labelledby="inactive-subs-heading" className="space-y-3">
+              <h2 id="inactive-subs-heading" className="text-[16px] font-medium text-[var(--ink-primary)]">
+                Cancelled &amp; inactive ({inactiveSubs.length})
+              </h2>
+              <Card className="overflow-hidden">
+                <ul className="divide-y divide-[var(--border-subtle)]" role="list">
+                  {inactiveSubs.map((s) => (
+                    <li key={s.id} className="flex items-center justify-between gap-3 px-4 py-3.5">
+                      <div className="min-w-0">
+                        <div className="flex flex-wrap items-center gap-2">
+                          <span className="text-[14px] text-[var(--ink-secondary)]">{s.service_name}</span>
+                          <Tag>{s.status}</Tag>
+                        </div>
+                        <p className="text-[12px] text-[var(--ink-muted)]">
+                          {s.payment_method} · Reminders suppressed
+                        </p>
+                      </div>
+                      <button
+                        type="button"
+                        onClick={() => setDeleteTarget(s)}
+                        aria-label={`Delete ${s.service_name}`}
+                        className="rounded-md p-1.5 text-[var(--ink-muted)] hover:bg-[var(--bg-subtle)] hover:text-[var(--crit-ink)] cursor-pointer"
+                      >
+                        <Trash2 className="h-4 w-4" strokeWidth={1.5} />
+                      </button>
+                    </li>
+                  ))}
+                </ul>
+              </Card>
+            </section>
+          ) : null}
+        </div>
+      )}
+
+      <ConfirmDialog
+        open={cancelTarget !== null}
+        title="Mark subscription as cancelled?"
+        description={`Future charge reminders for ${cancelTarget?.service_name ?? 'this plan'} will stop. Remember to cancel directly with the service provider too.`}
+        confirmLabel="Mark cancelled"
+        loading={busy}
+        onConfirm={handleConfirmCancel}
+        onCancel={() => setCancelTarget(null)}
+      />
+
+      <ConfirmDialog
+        open={deleteTarget !== null}
+        title="Delete subscription record?"
+        description={`Permanently remove ${deleteTarget?.service_name ?? 'this subscription'} from ClaimGuard.`}
+        confirmLabel="Delete"
+        danger
+        loading={busy}
+        onConfirm={handleConfirmDelete}
+        onCancel={() => setDeleteTarget(null)}
+      />
+    </div>
+  )
+}

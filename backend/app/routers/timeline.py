@@ -1,0 +1,32 @@
+from fastapi import APIRouter, Depends, Query
+from sqlalchemy.orm import Session
+
+from app.config import Settings, get_settings
+from app.database import get_db
+from app.dependencies import get_current_user
+from app.models import User
+from app.schemas import DashboardSummary, TimelineEvent
+from app.services.timeline_service import build_dashboard_summary, build_timeline_events
+
+router = APIRouter(tags=["timeline"])
+
+
+@router.get("/timeline", response_model=list[TimelineEvent])
+def get_timeline(
+    include_expired: bool = True,
+    event_type: str | None = Query(default=None, pattern="^(return|warranty|subscription)$"),
+    current_user: User = Depends(get_current_user),
+    db: Session = Depends(get_db),
+) -> list[TimelineEvent]:
+    return build_timeline_events(
+        db, current_user, include_expired=include_expired, event_type=event_type
+    )
+
+
+@router.get("/dashboard/summary", response_model=DashboardSummary)
+def get_dashboard_summary(
+    current_user: User = Depends(get_current_user),
+    db: Session = Depends(get_db),
+    settings: Settings = Depends(get_settings),
+) -> DashboardSummary:
+    return build_dashboard_summary(db, current_user, settings)

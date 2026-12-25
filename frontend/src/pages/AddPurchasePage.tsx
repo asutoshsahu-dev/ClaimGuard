@@ -1,0 +1,641 @@
+import { useRef, useState, type DragEvent, type FormEvent } from 'react'
+import { useNavigate, useSearchParams } from 'react-router-dom'
+import { FileUp, Plus, Trash2 } from 'lucide-react'
+import { api, ApiError } from '../api/client'
+import type {
+  CoverageSourceType,
+  DateBasis,
+  ExtractedField,
+  InvoiceExtraction,
+  ReturnPolicyType,
+} from '../api/types'
+import {
+  Button,
+  Card,
+  ErrorSummary,
+  Field,
+  Input,
+  NoticeBanner,
+  PageHeader,
+  Select,
+  Tag,
+  Textarea,
+} from '../components/ui'
+import { normalizeExtractedDate, rupeesInputToPaise } from '../lib/format'
+
+interface CoverageDraft {
+  part_name: string
+  coverage_start_date: string
+  duration_months: string
+  expires_on: string
+  source_type: CoverageSourceType
+  source_excerpt: string
+}
+
+const todayIso = () => new Date().toISOString().slice(0, 10)
+
+function EvidenceNote({ label, field }: { label: string; field: ExtractedField }) {
+  if (!field.value && !field.evidence) return null
+  return (
+    <div className="rounded-lg border border-[var(--border-subtle)] bg-[var(--bg-subtle)] p-3 text-[12px]">
+      <div className="flex flex-wrap items-center justify-between gap-2">
+        <span className="font-medium text-[var(--ink-primary)]">{label}</span>
+        <div className="flex items-center gap-1.5">
+          {field.page_number ? <Tag mono>p.{field.page_number}</Tag> : null}
+          {field.confidence != null ? (
+            <span className="font-mono-data text-[var(--ink-muted)]">
+              ~{Math.round(field.confidence * 100)}%
+            </span>
+          ) : null}
+        </div>
+      </div>
+      {field.evidence ? (
+        <p className="mt-1.5 text-[var(--ink-secondary)]">“{field.evidence}”</p>
+      ) : null}
+    </div>
+  )
+}
+
+export function AddPurchasePage() {
+  const navigate = useNavigate()
+  const [params] = useSearchParams()
+  const initialTab = params.get('tab') === 'upload' ? 'upload' : 'manual'
+  const [tab, setTab] = useState<'upload' | 'paste' | 'manual'>(initialTab)
+
+  const fileInputRef = useRef<HTMLInputElement>(null)
+  const idempotencyKeyRef = useRef<string>(
+    typeof crypto !== 'undefined' && 'randomUUID' in crypto
+      ? crypto.randomUUID()
+      : `item-${Date.now()}-${Math.random().toString(36).slice(2)}`,
+  )
+
+  const [dragActive, setDragActive] = useState(false)
+  const [parsing, setParsing] = useState(false)
+  const [parseError, setParseError] = useState<string | null>(null)
+  const [pastedText, setPastedText] = useState('')
+  const [documentId, setDocumentId] = useState<string | null>(null)
+  const [extraction, setExtraction] = useState<InvoiceExtraction | null>(null)
+  const [duplicateNotice, setDuplicateNotice] = useState(false)
+
+  // Purchase form fields
+  const [name, setName] = useState('')
+  const [brand, setBrand] = useState('')
+  const [merchant, setMerchant] = useState('')
+  const [category, setCategory] = useState('')
+  const [purchaseDate, setPurchaseDate] = useState(todayIso())
+  const [dateBasis, setDateBasis] = useState<DateBasis>('purchase_date')
+  const [priceRupees, setPriceRupees] = useState('')
+  const [invoiceNumber, setInvoiceNumber] = useState('')
+  const [serialNumber, setSerialNumber] = useState('')
+  const [returnDeadline, setReturnDeadline] = useState('')
+  const [returnPolicyType, setReturnPolicyType] = useState<ReturnPolicyType>('unknown')
+  const [returnPolicySource, setReturnPolicySource] = useState('')
+  const [notes, setNotes] = useState('')
+  const [coverages, setCoverages] = useState<CoverageDraft[]>([
+    {
+      part_name: 'Main device',
+      coverage_start_date: todayIso(),
+      duration_months: '12',
+      expires_on: '',
+      source_type: 'user_entered',
+      source_excerpt: '',
+    },
+  ])
+
+  const [saving, setSaving] = useState(false)
+  const [errors, setErrors] = useState<Array<{ fieldId?: string; message: string }>>([])
+
+  const applyExtraction = (docId: string, ext: InvoiceExtraction | null, duplicate: boolean) => {
+    setDocumentId(docId)
+    setDuplicateNotice(duplicate)
+    setExtraction(ext)
+    if (ext) {
+      if (ext.product_name.value) setName(ext.product_name.value)
+      if (ext.brand.value) setBrand(ext.brand.value)
+      if (ext.merchant.value) setMerchant(ext.merchant.value)
+      if (ext.category.value) setCategory(ext.category.value)
+      const normDate = normalizeExtractedDate(ext.purchase_date.value)
+      if (normDate) {
+        setPurchaseDate(normDate)
+        setCoverages((prev) =>
+          prev.map((c, idx) => (idx === 0 ? { ...c, coverage_start_date: normDate } : c)),
+        )
+      }
+      if (ext.total_amount.value) setPriceRupees(ext.total_amount.value)
+      if (ext.invoice_number.value) setInvoiceNumber(ext.invoice_number.value)
+      if (ext.serial_number.value) setSerialNumber(ext.serial_number.value)
+      if (ext.return_policy_text.value) setReturnPolicySource(ext.return_policy_text.value)
+      if (ext.warranty_text.value) {
+        setCoverages((prev) =>
+          prev.map((c, idx) =>
+            idx === 0
+              ? { ...c, source_type: 'document', source_excerpt: ext.warranty_text.evidence || '' }
+              : c,
+          ),
+        )
+      }
+    }
+  }
+
+  const handleFile = async (file: File) => {
+    setParseError(null)
+    if (file.size > 10 * 1024 * 1024) {
+      setParseError('File exceeds the 10 MB upload limit.')
+      return
+    }
+    setParsing(true)
+    try {
+      const res = await api.parseInvoiceFile(file)
+      applyExtraction(
+        res.document.id,
+        res.extraction?.extraction ?? null,
+        res.document.duplicate_of_existing,
+      )
+      if (res.document.processing_status === 'failed' && res.document.processing_error) {
+        setParseError(res.document.processing_error)
+      }
+    } catch (err) {
+      setParseError(err instanceof ApiError ? err.message : 'Could not parse invoice.')
+    } finally {
+      setParsing(false)
+    }
+  }
+
+  const handleDrop = (e: DragEvent) => {
+    e.preventDefault()
+    setDragActive(false)
+    const file = e.dataTransfer.files?.[0]
+    if (file) void handleFile(file)
+  }
+
+  const handleParseText = async () => {
+    if (pastedText.trim().length < 5) {
+      setParseError('Paste at least a few lines from an order confirmation or invoice.')
+      return
+    }
+    setParseError(null)
+    setParsing(true)
+    try {
+      const res = await api.parseInvoiceText(pastedText)
+      applyExtraction(
+        res.document.id,
+        res.extraction?.extraction ?? null,
+        res.document.duplicate_of_existing,
+      )
+    } catch (err) {
+      setParseError(err instanceof ApiError ? err.message : 'Could not parse text.')
+    } finally {
+      setParsing(false)
+    }
+  }
+
+  const addCoverageRow = () => {
+    setCoverages((prev) => [
+      ...prev,
+      {
+        part_name: '',
+        coverage_start_date: purchaseDate || todayIso(),
+        duration_months: '',
+        expires_on: '',
+        source_type: 'user_entered',
+        source_excerpt: '',
+      },
+    ])
+  }
+
+  const handleSubmit = async (e: FormEvent) => {
+    e.preventDefault()
+    const nextErrors: Array<{ fieldId?: string; message: string }> = []
+    if (!name.trim()) nextErrors.push({ fieldId: 'item-name', message: 'Enter a product name' })
+    if (!purchaseDate) nextErrors.push({ fieldId: 'item-date', message: 'Choose a purchase date' })
+
+    const parsedPaise = priceRupees.trim() ? rupeesInputToPaise(priceRupees) : null
+    if (priceRupees.trim() && parsedPaise === null) {
+      nextErrors.push({ fieldId: 'item-price', message: 'Enter a valid amount (e.g. 12999 or 12999.50)' })
+    }
+    if (returnDeadline && returnDeadline < purchaseDate) {
+      nextErrors.push({
+        fieldId: 'item-return-deadline',
+        message: 'Return deadline cannot be earlier than the purchase date',
+      })
+    }
+
+    const activeCoverages = coverages.filter((c) => c.part_name.trim())
+    for (let i = 0; i < activeCoverages.length; i += 1) {
+      const c = activeCoverages[i]
+      if (!c.expires_on && (!c.duration_months || Number(c.duration_months) <= 0)) {
+        nextErrors.push({
+          fieldId: `cov-duration-${i}`,
+          message: `Warranty row ${i + 1} (${c.part_name}): enter duration months or an explicit expiry date`,
+        })
+      }
+    }
+
+    if (nextErrors.length > 0) {
+      setErrors(nextErrors)
+      return
+    }
+
+    setErrors([])
+    setSaving(true)
+    try {
+      const payload = {
+        name: name.trim(),
+        brand: brand.trim() || null,
+        merchant: merchant.trim() || null,
+        category: category.trim() || null,
+        purchase_date: purchaseDate,
+        date_basis: dateBasis,
+        price_paise: parsedPaise,
+        currency: 'INR',
+        invoice_number: invoiceNumber.trim() || null,
+        serial_number: serialNumber.trim() || null,
+        return_deadline_date: returnDeadline || null,
+        return_policy_type: returnDeadline ? returnPolicyType : null,
+        return_policy_source: returnPolicySource.trim() || null,
+        notes: notes.trim() || null,
+        document_id: documentId,
+        coverages: activeCoverages.map((c) => ({
+          part_name: c.part_name.trim(),
+          coverage_start_date: c.coverage_start_date || purchaseDate,
+          duration_months: c.duration_months ? Number(c.duration_months) : null,
+          expires_on: c.expires_on || null,
+          source_type: c.source_type,
+          source_excerpt: c.source_excerpt.trim() || null,
+        })),
+      }
+      const created = documentId
+        ? await api.confirmExtraction(documentId, payload)
+        : await api.createItem(payload, idempotencyKeyRef.current)
+      navigate(`/purchases/${created.id}`)
+    } catch (err) {
+      setErrors([
+        { message: err instanceof ApiError ? err.message : 'Could not save purchase. Your entered values are preserved.' },
+      ])
+    } finally {
+      setSaving(false)
+    }
+  }
+
+  return (
+    <div className="space-y-6">
+      <PageHeader
+        title="Add purchase"
+        subtitle="Upload an invoice to prefill fields, paste confirmation text, or enter everything manually. Nothing is saved until you confirm."
+      />
+
+      <div className="inline-flex rounded-lg border border-[var(--border-subtle)] bg-[var(--bg-subtle)] p-1" role="tablist" aria-label="Input method">
+        {[
+          { id: 'upload', label: 'Upload invoice' },
+          { id: 'paste', label: 'Paste text' },
+          { id: 'manual', label: 'Manual entry' },
+        ].map((t) => (
+          <button
+            key={t.id}
+            type="button"
+            role="tab"
+            aria-selected={tab === t.id}
+            onClick={() => setTab(t.id as 'upload' | 'paste' | 'manual')}
+            className={`rounded-md px-3.5 py-1.5 text-[13px] font-medium cursor-pointer transition-colors duration-150 ${
+              tab === t.id
+                ? 'bg-[var(--bg-surface)] text-[var(--ink-primary)] border border-[var(--border-subtle)]'
+                : 'text-[var(--ink-secondary)] hover:text-[var(--ink-primary)] border border-transparent'
+            }`}
+          >
+            {t.label}
+          </button>
+        ))}
+      </div>
+
+      {tab === 'upload' ? (
+        <Card className="p-5">
+          <div
+            onDragOver={(e) => {
+              e.preventDefault()
+              setDragActive(true)
+            }}
+            onDragLeave={() => setDragActive(false)}
+            onDrop={handleDrop}
+            className={`flex flex-col items-center justify-center rounded-xl border border-dashed px-6 py-10 text-center transition-colors duration-150 ${
+              dragActive
+                ? 'border-[var(--accent)] bg-[var(--accent-soft)]'
+                : 'border-[var(--border-strong)] bg-[var(--bg-subtle)]'
+            }`}
+          >
+            <FileUp className="h-7 w-7 text-[var(--ink-muted)]" strokeWidth={1.5} aria-hidden="true" />
+            <p className="mt-3 text-[14px] font-medium text-[var(--ink-primary)]">
+              Drop a PDF, JPG, PNG, or WEBP invoice here
+            </p>
+            <p className="mt-1 text-[12px] text-[var(--ink-muted)]">Maximum file size 10 MB. Files remain private to your account.</p>
+            <input
+              ref={fileInputRef}
+              type="file"
+              accept=".pdf,.jpg,.jpeg,.png,.webp,application/pdf,image/jpeg,image/png,image/webp"
+              className="sr-only"
+              onChange={(e) => {
+                const file = e.target.files?.[0]
+                if (file) void handleFile(file)
+                e.target.value = ''
+              }}
+            />
+            <Button
+              variant="secondary"
+              loading={parsing}
+              className="mt-4"
+              onClick={() => fileInputRef.current?.click()}
+            >
+              Choose file
+            </Button>
+          </div>
+          {parseError ? (
+            <div className="mt-4">
+              <NoticeBanner tone="warn">{parseError}</NoticeBanner>
+            </div>
+          ) : null}
+        </Card>
+      ) : null}
+
+      {tab === 'paste' ? (
+        <Card className="p-5 space-y-3">
+          <Field id="paste-order-text" label="Order confirmation or invoice text">
+            <Textarea
+              id="paste-order-text"
+              rows={6}
+              value={pastedText}
+              onChange={(e) => setPastedText(e.target.value)}
+              placeholder="Paste invoice text including merchant, invoice number, date, total amount, and warranty lines."
+            />
+          </Field>
+          <div className="flex items-center gap-3">
+            <Button loading={parsing} onClick={handleParseText}>
+              Extract fields
+            </Button>
+            {parseError ? <span className="text-[13px] text-[var(--crit-ink)]">{parseError}</span> : null}
+          </div>
+        </Card>
+      ) : null}
+
+      {duplicateNotice ? (
+        <NoticeBanner tone="warn">
+          This exact file was already uploaded to your vault (matched by SHA-256 hash). Reviewing the existing extraction below.
+        </NoticeBanner>
+      ) : null}
+
+      {extraction?.warnings?.length ? (
+        <NoticeBanner tone="warn">
+          <ul className="list-disc space-y-1 pl-4">
+            {extraction.warnings.map((w, i) => (
+              <li key={i}>{w}</li>
+            ))}
+          </ul>
+        </NoticeBanner>
+      ) : null}
+
+      <div className={`grid grid-cols-1 gap-6 ${extraction ? 'lg:grid-cols-12' : ''}`}>
+        <form
+          onSubmit={handleSubmit}
+          noValidate
+          className={extraction ? 'space-y-6 lg:col-span-8' : 'space-y-6 max-w-3xl'}
+        >
+          <ErrorSummary items={errors} />
+
+          <Card className="p-5 space-y-4">
+            <h2 className="text-[16px] font-medium text-[var(--ink-primary)]">Purchase details</h2>
+            <div className="grid grid-cols-1 gap-4 sm:grid-cols-2">
+              <div className="sm:col-span-2">
+                <Field id="item-name" label="Product name" required>
+                  <Input
+                    id="item-name"
+                    value={name}
+                    onChange={(e) => setName(e.target.value)}
+                    placeholder="e.g. ThinkPad E14 Gen 6"
+                  />
+                </Field>
+              </div>
+              <Field id="item-brand" label="Brand">
+                <Input id="item-brand" value={brand} onChange={(e) => setBrand(e.target.value)} />
+              </Field>
+              <Field id="item-merchant" label="Merchant / seller">
+                <Input id="item-merchant" value={merchant} onChange={(e) => setMerchant(e.target.value)} />
+              </Field>
+              <Field id="item-date" label="Purchase date" required>
+                <Input
+                  id="item-date"
+                  type="date"
+                  value={purchaseDate}
+                  onChange={(e) => setPurchaseDate(e.target.value)}
+                />
+              </Field>
+              <Field id="item-basis" label="Date basis">
+                <Select
+                  id="item-basis"
+                  value={dateBasis}
+                  onChange={(e) => setDateBasis(e.target.value as DateBasis)}
+                >
+                  <option value="purchase_date">Purchase / invoice date</option>
+                  <option value="delivery_date">Delivery date</option>
+                  <option value="activation_date">Activation date</option>
+                  <option value="manual">Manual start date</option>
+                </Select>
+              </Field>
+              <Field id="item-price" label="Amount paid (INR)" hint="Stored precisely as integer paise.">
+                <Input
+                  id="item-price"
+                  inputMode="decimal"
+                  value={priceRupees}
+                  onChange={(e) => setPriceRupees(e.target.value)}
+                  placeholder="78490"
+                  className="font-mono-data"
+                />
+              </Field>
+              <Field id="item-category" label="Category">
+                <Input
+                  id="item-category"
+                  value={category}
+                  onChange={(e) => setCategory(e.target.value)}
+                  placeholder="Electronics, Appliances, Footwear"
+                />
+              </Field>
+              <Field id="item-invoice" label="Invoice / order number">
+                <Input
+                  id="item-invoice"
+                  value={invoiceNumber}
+                  onChange={(e) => setInvoiceNumber(e.target.value)}
+                  className="font-mono-data"
+                />
+              </Field>
+              <Field id="item-serial" label="Serial number / IMEI">
+                <Input
+                  id="item-serial"
+                  value={serialNumber}
+                  onChange={(e) => setSerialNumber(e.target.value)}
+                  className="font-mono-data"
+                />
+              </Field>
+            </div>
+          </Card>
+
+          <Card className="p-5 space-y-4">
+            <h2 className="text-[16px] font-medium text-[var(--ink-primary)]">Return or replacement window</h2>
+            <div className="grid grid-cols-1 gap-4 sm:grid-cols-2">
+              <Field id="item-return-deadline" label="Return deadline date">
+                <Input
+                  id="item-return-deadline"
+                  type="date"
+                  value={returnDeadline}
+                  onChange={(e) => setReturnDeadline(e.target.value)}
+                />
+              </Field>
+              <Field id="item-return-type" label="Policy type">
+                <Select
+                  id="item-return-type"
+                  value={returnPolicyType}
+                  onChange={(e) => setReturnPolicyType(e.target.value as ReturnPolicyType)}
+                >
+                  <option value="unknown">Unknown / unverified</option>
+                  <option value="return">Return</option>
+                  <option value="replacement">Replacement</option>
+                  <option value="exchange">Exchange</option>
+                </Select>
+              </Field>
+              <div className="sm:col-span-2">
+                <Field id="item-return-source" label="Policy source / excerpt">
+                  <Input
+                    id="item-return-source"
+                    value={returnPolicySource}
+                    onChange={(e) => setReturnPolicySource(e.target.value)}
+                    placeholder="e.g. Order page: 7-day replacement for transit damage"
+                  />
+                </Field>
+              </div>
+            </div>
+          </Card>
+
+          <Card className="p-5 space-y-4">
+            <div className="flex items-center justify-between gap-2">
+              <h2 className="text-[16px] font-medium text-[var(--ink-primary)]">Component warranties</h2>
+              <Button size="sm" variant="secondary" onClick={addCoverageRow}>
+                <Plus className="h-3.5 w-3.5" aria-hidden="true" />
+                Add part
+              </Button>
+            </div>
+
+            <div className="space-y-4">
+              {coverages.map((cov, idx) => (
+                <div
+                  key={idx}
+                  className="rounded-lg border border-[var(--border-subtle)] bg-[var(--bg-subtle)] p-4 space-y-3"
+                >
+                  <div className="flex items-center justify-between">
+                    <span className="text-[12px] font-medium text-[var(--ink-secondary)]">
+                      Coverage {idx + 1}
+                    </span>
+                    {coverages.length > 1 ? (
+                      <button
+                        type="button"
+                        onClick={() => setCoverages((p) => p.filter((_, i) => i !== idx))}
+                        aria-label={`Remove coverage ${idx + 1}`}
+                        className="rounded-md p-1 text-[var(--ink-muted)] hover:bg-[var(--bg-hover)] hover:text-[var(--crit-ink)] cursor-pointer"
+                      >
+                        <Trash2 className="h-4 w-4" strokeWidth={1.5} />
+                      </button>
+                    ) : null}
+                  </div>
+                  <div className="grid grid-cols-1 gap-3 sm:grid-cols-4">
+                    <div className="sm:col-span-2">
+                      <Field id={`cov-part-${idx}`} label="Component">
+                        <Input
+                          id={`cov-part-${idx}`}
+                          value={cov.part_name}
+                          onChange={(e) =>
+                            setCoverages((p) =>
+                              p.map((r, i) => (i === idx ? { ...r, part_name: e.target.value } : r)),
+                            )
+                          }
+                          placeholder="Battery, Display, Charger"
+                        />
+                      </Field>
+                    </div>
+                    <Field id={`cov-duration-${idx}`} label="Months">
+                      <Input
+                        id={`cov-duration-${idx}`}
+                        type="number"
+                        min={1}
+                        max={240}
+                        value={cov.duration_months}
+                        onChange={(e) =>
+                          setCoverages((p) =>
+                            p.map((r, i) => (i === idx ? { ...r, duration_months: e.target.value } : r)),
+                          )
+                        }
+                        placeholder="12"
+                        className="font-mono-data"
+                      />
+                    </Field>
+                    <Field id={`cov-expiry-${idx}`} label="Or expiry date">
+                      <Input
+                        id={`cov-expiry-${idx}`}
+                        type="date"
+                        value={cov.expires_on}
+                        onChange={(e) =>
+                          setCoverages((p) =>
+                            p.map((r, i) => (i === idx ? { ...r, expires_on: e.target.value } : r)),
+                          )
+                        }
+                      />
+                    </Field>
+                  </div>
+                </div>
+              ))}
+            </div>
+          </Card>
+
+          <Card className="p-5">
+            <Field id="item-notes" label="Notes">
+              <Textarea
+                id="item-notes"
+                rows={3}
+                value={notes}
+                onChange={(e) => setNotes(e.target.value)}
+                placeholder="Any extra context, seller support URL, or purchase remarks."
+              />
+            </Field>
+          </Card>
+
+          <div className="flex flex-wrap items-center gap-3">
+            <Button type="submit" loading={saving}>
+              Confirm and save purchase
+            </Button>
+            <Button variant="secondary" onClick={() => navigate('/purchases')}>
+              Cancel
+            </Button>
+          </div>
+        </form>
+
+        {extraction ? (
+          <aside className="lg:col-span-4 space-y-3">
+            <Card className="p-4 space-y-3 lg:sticky lg:top-6">
+              <div>
+                <h2 className="text-[15px] font-medium text-[var(--ink-primary)]">Source evidence</h2>
+                <p className="mt-0.5 text-[12px] text-[var(--ink-muted)]">
+                  Confidence estimates are not proof of correctness. Compare against your original document.
+                </p>
+              </div>
+              <div className="space-y-2">
+                <EvidenceNote label="Product" field={extraction.product_name} />
+                <EvidenceNote label="Brand" field={extraction.brand} />
+                <EvidenceNote label="Merchant" field={extraction.merchant} />
+                <EvidenceNote label="Invoice number" field={extraction.invoice_number} />
+                <EvidenceNote label="Purchase date" field={extraction.purchase_date} />
+                <EvidenceNote label="Total amount" field={extraction.total_amount} />
+                <EvidenceNote label="Serial number" field={extraction.serial_number} />
+                <EvidenceNote label="Warranty clause" field={extraction.warranty_text} />
+                <EvidenceNote label="Return policy" field={extraction.return_policy_text} />
+              </div>
+            </Card>
+          </aside>
+        ) : null}
+      </div>
+    </div>
+  )
+}
