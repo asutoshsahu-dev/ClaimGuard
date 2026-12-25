@@ -117,3 +117,17 @@ export function normalizeExtractedDate(raw: string | null | undefined): string {
   }
   return ''
 }
+
+export function addCalendarMonthsIso(startIso: string, months: number): string | null {
+  const m = /^(\d{4})-(\d{2})-(\d{2})$/.exec(startIso.trim())
+  if (!m || !Number.isInteger(months) || months <= 0 || months > 240) return null
+  const year = Number(m[1])
+  const monthIdx = Number(m[2]) - 1
+  const day = Number(m[3])
+  const totalMonths = monthIdx + months
+  const outYear = year + Math.floor(totalMonths / 12)
+  const outMonthIdx = totalMonths % 12
+  const lastDay = new Date(Date.UTC(outYear, outMonthIdx + 1, 0)).getUTCDate()
+  const outDay = Math.min(day, lastDay)
+  return `${outYear}-${String(outMonthIdx + 1).padStart(2, '0')}-${String(outDay).padStart(2, '0')}`
+}

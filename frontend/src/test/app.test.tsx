@@ -2,7 +2,7 @@ import { describe, expect, it, vi, beforeEach } from 'vitest'
 import { render, screen, waitFor } from '@testing-library/react'
 import userEvent from '@testing-library/user-event'
 import { App } from '../app/App'
-import { formatPaise, normalizeExtractedDate, rupeesInputToPaise } from '../lib/format'
+import { addCalendarMonthsIso, formatPaise, normalizeExtractedDate, rupeesInputToPaise } from '../lib/format'
 import {
   humanizeExtractionWarning,
   summarizeExtractionWarnings,
@@ -15,6 +15,9 @@ describe('currency and date helpers', () => {
     expect(rupeesInputToPaise('1,299.50')).toBe(129950)
     expect(rupeesInputToPaise('invalid')).toBeNull()
     expect(normalizeExtractedDate('31/01/2026')).toBe('2026-01-31')
+    expect(addCalendarMonthsIso('2026-01-31', 1)).toBe('2026-02-28')
+    expect(addCalendarMonthsIso('2024-01-31', 1)).toBe('2024-02-29')
+    expect(addCalendarMonthsIso('2026-12-25', 12)).toBe('2027-12-25')
   })
 
   it('turns raw technical extraction warnings into human-friendly copy', () => {
@@ -1055,6 +1058,126 @@ describe('ClaimGuard UI', () => {
     expect(screen.getByRole('button', { name: /export json/i })).toBeInTheDocument()
     expect(screen.getByRole('button', { name: /clear all data/i })).toBeInTheDocument()
     expect(screen.getByRole('button', { name: /delete account/i })).toBeInTheDocument()
+    window.history.pushState({}, '', '/')
+  })
+
+  it('uses progressive disclosure on Add Purchase and auto-expands sections when populated by extraction', async () => {
+    const user = userEvent.setup()
+    localStorage.setItem('claimguard_access_token', 'tok-add')
+    vi.stubGlobal(
+      'fetch',
+      vi.fn(async (input: RequestInfo | URL) => {
+        const url = String(input)
+        if (url.endsWith('/api/v1/auth/me')) {
+          return new Response(
+            JSON.stringify({
+              id: 'u-add',
+              name: 'Add User',
+              email: 'add@example.com',
+              timezone: 'Asia/Kolkata',
+              default_currency: 'INR',
+              in_app_notifications_enabled: true,
+              email_notifications_enabled: false,
+              reminder_days_json: [30, 7, 3, 1, 0],
+              created_at: '2026-12-25T00:00:00Z',
+            }),
+            { status: 200, headers: { 'Content-Type': 'application/json' } },
+          )
+        }
+        if (url.endsWith('/api/v1/parse-invoice-text')) {
+          return new Response(
+            JSON.stringify({
+              document: {
+                id: 'doc-paste',
+                item_id: null,
+                item_name: null,
+                original_filename: 'pasted-order.txt',
+                mime_type: 'text/plain',
+                file_size_bytes: 120,
+                document_type: 'invoice',
+                classification_confidence: 0.9,
+                classification_source: 'heuristic',
+                sha256: 'abc123',
+                processing_status: 'needs_review',
+                processing_error: null,
+                uploaded_at: '2026-12-25T00:00:00Z',
+                processed_at: '2026-12-25T00:00:00Z',
+                duplicate_of_existing: false,
+                has_text: true,
+                has_extraction: true,
+                extraction_provider: 'heuristic',
+                extraction_model: 'regex-v1',
+              },
+              extraction: {
+                document_id: 'doc-paste',
+                schema_version: '1.0',
+                model_provider: 'heuristic',
+                model_name: 'regex-v1',
+                created_at: '2026-12-25T00:00:00Z',
+                extraction: {
+                  merchant: { value: 'Croma', confidence: 0.9, evidence: 'Croma', page_number: 1 },
+                  invoice_number: { value: 'CR-77', confidence: 0.9, evidence: 'CR-77', page_number: 1 },
+                  purchase_date: { value: '2026-12-01', confidence: 0.9, evidence: '2026-12-01', page_number: 1 },
+                  product_name: { value: 'Studio Monitor', confidence: 0.9, evidence: 'Studio Monitor', page_number: 1 },
+                  brand: { value: null, confidence: null, evidence: null, page_number: null },
+                  category: { value: null, confidence: null, evidence: null, page_number: null },
+                  total_amount: { value: '19999', confidence: 0.9, evidence: '19999', page_number: 1 },
+                  currency: { value: 'INR', confidence: 0.9, evidence: 'INR', page_number: 1 },
+                  serial_number: { value: null, confidence: null, evidence: null, page_number: null },
+                  warranty_text: { value: '12 months', confidence: 0.85, evidence: '12 months', page_number: 1 },
+                  return_policy_text: { value: '7-day replacement', confidence: 0.85, evidence: '7-day replacement', page_number: 1 },
+                  warnings: [],
+                },
+              },
+            }),
+            { status: 200, headers: { 'Content-Type': 'application/json' } },
+          )
+        }
+        if (url.endsWith('/api/v1/dashboard/summary')) {
+          return new Response(
+            JSON.stringify({
+              returns_closing_soon: 0,
+              warranties_active: 0,
+              trials_charging_soon: 0,
+              trial_amount_at_risk_paise: 0,
+              unread_notifications: 0,
+              total_purchases: 0,
+              total_documents: 0,
+              onboarding: { has_purchase: false, has_document: false, has_warranty: false, has_subscription: false },
+              ai_status: { llm_enabled: false, llm_provider: 'heuristic', embeddings_enabled: false, ocr_available: false, email_enabled: false },
+            }),
+            { status: 200, headers: { 'Content-Type': 'application/json' } },
+          )
+        }
+        return new Response(JSON.stringify({}), { status: 200, headers: { 'Content-Type': 'application/json' } })
+      }),
+    )
+
+    window.history.pushState({}, '', '/purchases/new')
+    render(<App />)
+
+    expect(await screen.findByLabelText(/product name/i)).toBeInTheDocument()
+    expect(screen.queryByText(/stored precisely as integer paise/i)).not.toBeInTheDocument()
+    expect(screen.queryByLabelText(/date basis/i)).not.toBeInTheDocument()
+    expect(screen.queryByLabelText(/policy source/i)).not.toBeInTheDocument()
+    expect(screen.queryByLabelText(/return deadline date/i)).not.toBeInTheDocument()
+    expect(screen.queryByLabelText(/invoice \/ order number/i)).not.toBeInTheDocument()
+    expect(screen.getByText(/expires /i)).toBeInTheDocument()
+    expect(screen.getByRole('button', { name: /^save purchase$/i })).toBeInTheDocument()
+
+    // Manual toggle opens return deadline (without policy source excerpt)
+    await user.click(screen.getByRole('button', { name: /add return deadline/i }))
+    expect(screen.getByLabelText(/return deadline date/i)).toBeInTheDocument()
+    expect(screen.queryByLabelText(/policy excerpt/i)).not.toBeInTheDocument()
+    await user.click(screen.getByRole('button', { name: /add return deadline/i }))
+
+    // Pasting order text auto-expands sections with populated extracted fields
+    await user.click(screen.getByRole('tab', { name: /paste text/i }))
+    await user.type(screen.getByLabelText(/order confirmation/i), 'Croma CR-77 Studio Monitor INR 19999')
+    await user.click(screen.getByRole('button', { name: /extract fields/i }))
+
+    expect(await screen.findByDisplayValue('CR-77')).toBeInTheDocument()
+    expect(screen.getByDisplayValue('7-day replacement')).toBeInTheDocument()
     window.history.pushState({}, '', '/')
   })
 })
