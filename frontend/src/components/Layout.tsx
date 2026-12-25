@@ -160,10 +160,10 @@ export function Layout() {
       </nav>
 
       {/* Compact bottom user row with theme toggle and sign out */}
-      <div className="mt-3 flex items-center gap-2 border-t border-[var(--border-subtle)] px-1 pt-3">
+      <div className="mt-3 flex items-center gap-2 border-t border-[var(--border-subtle)] pt-3">
         <span
           aria-hidden="true"
-          className="flex h-8 w-8 shrink-0 items-center justify-center rounded-full border border-[var(--border-strong)] bg-[var(--bg-subtle)] text-[11px] font-semibold uppercase text-[var(--ink-primary)]"
+          className="flex h-7 w-7 shrink-0 items-center justify-center rounded-full border border-[var(--border-strong)] bg-[var(--bg-subtle)] text-[10px] font-semibold uppercase text-[var(--ink-primary)]"
         >
           {(user?.name || user?.email || '?')
             .trim()
@@ -176,32 +176,37 @@ export function Layout() {
           <p className="truncate text-[12px] font-medium leading-tight text-[var(--ink-primary)]">
             {user?.name}
           </p>
-          <p className="truncate text-[11px] leading-tight text-[var(--ink-muted)]">
+          <p
+            title={user?.email || undefined}
+            className="truncate text-[11px] leading-tight text-[var(--ink-muted)]"
+          >
             {user?.email}
           </p>
         </div>
-        <button
-          type="button"
-          onClick={() => setTheme((prev) => (prev === 'dark' ? 'light' : 'dark'))}
-          aria-label={theme === 'dark' ? 'Switch to light mode' : 'Switch to dark mode'}
-          title={theme === 'dark' ? 'Light mode' : 'Dark mode'}
-          className="flex h-7 w-7 shrink-0 items-center justify-center rounded-md text-[var(--ink-muted)] transition-colors duration-150 hover:bg-[var(--bg-hover)] hover:text-[var(--ink-primary)] cursor-pointer"
-        >
-          {theme === 'dark' ? (
-            <Sun className="h-3.5 w-3.5" strokeWidth={1.7} aria-hidden="true" />
-          ) : (
-            <Moon className="h-3.5 w-3.5" strokeWidth={1.7} aria-hidden="true" />
-          )}
-        </button>
-        <button
-          type="button"
-          onClick={handleLogout}
-          aria-label="Sign out"
-          title="Sign out"
-          className="flex h-7 w-7 shrink-0 items-center justify-center rounded-md text-[var(--ink-muted)] transition-colors duration-150 hover:bg-[var(--bg-hover)] hover:text-[var(--ink-primary)] cursor-pointer"
-        >
-          <LogOut className="h-3.5 w-3.5" strokeWidth={1.7} aria-hidden="true" />
-        </button>
+        <div className="flex shrink-0 items-center gap-0.5">
+          <button
+            type="button"
+            onClick={() => setTheme((prev) => (prev === 'dark' ? 'light' : 'dark'))}
+            aria-label={theme === 'dark' ? 'Switch to light mode' : 'Switch to dark mode'}
+            title={theme === 'dark' ? 'Light mode' : 'Dark mode'}
+            className="flex h-7 w-7 shrink-0 items-center justify-center rounded-md text-[var(--ink-muted)] transition-colors duration-150 hover:bg-[var(--bg-hover)] hover:text-[var(--ink-primary)] cursor-pointer"
+          >
+            {theme === 'dark' ? (
+              <Sun className="h-3.5 w-3.5" strokeWidth={1.7} aria-hidden="true" />
+            ) : (
+              <Moon className="h-3.5 w-3.5" strokeWidth={1.7} aria-hidden="true" />
+            )}
+          </button>
+          <button
+            type="button"
+            onClick={handleLogout}
+            aria-label="Sign out"
+            title="Sign out"
+            className="flex h-7 w-7 shrink-0 items-center justify-center rounded-md text-[var(--ink-muted)] transition-colors duration-150 hover:bg-[var(--bg-hover)] hover:text-[var(--ink-primary)] cursor-pointer"
+          >
+            <LogOut className="h-3.5 w-3.5" strokeWidth={1.7} aria-hidden="true" />
+          </button>
+        </div>
       </div>
     </div>
   )

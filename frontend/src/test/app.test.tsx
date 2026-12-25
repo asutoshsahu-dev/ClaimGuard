@@ -782,6 +782,12 @@ describe('ClaimGuard UI', () => {
 
     expect(await screen.findByText(/your document vault is empty/i)).toBeInTheDocument()
     expect(screen.getByText('PN')).toBeInTheDocument()
+    const footerEmail = screen.getByText('priya@example.com')
+    expect(footerEmail).toHaveAttribute('title', 'priya@example.com')
+    expect(footerEmail).toHaveClass('truncate', 'text-[11px]')
+    expect(footerEmail.parentElement).toHaveClass('min-w-0', 'flex-1')
+    expect(screen.getByRole('button', { name: /switch to dark mode/i })).toHaveClass('h-7', 'w-7')
+    expect(screen.getByRole('button', { name: /sign out/i })).toHaveClass('h-7', 'w-7')
 
     const fileInput = document.querySelector('input[type="file"]') as HTMLInputElement
 
