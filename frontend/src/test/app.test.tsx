@@ -456,8 +456,10 @@ describe('ClaimGuard UI', () => {
     render(<App />)
 
     expect(await screen.findByText(/set up your protection score/i)).toBeInTheDocument()
-    expect(screen.getByText(/no records in this 7-day window yet/i)).toBeInTheDocument()
+    expect(screen.getByText(/no activity this week/i)).toBeInTheDocument()
+    expect(screen.getByText(/track your first purchase to calculate your score\./i)).toBeInTheDocument()
     expect(screen.getAllByText('N/A').length).toBeGreaterThanOrEqual(2)
+    expect(screen.getAllByText('0').length).toBeGreaterThanOrEqual(4)
     expect(screen.queryByText('₹0')).not.toBeInTheDocument()
     expect(screen.queryByText('100')).not.toBeInTheDocument()
     expect(screen.queryByText('Find my laptop invoice')).not.toBeInTheDocument()
@@ -518,7 +520,7 @@ describe('ClaimGuard UI', () => {
     expect(input).toBeDisabled()
     expect(screen.getByRole('button', { name: /submit question/i })).toBeDisabled()
     expect(screen.queryByText(/battery pack warranty/i)).not.toBeInTheDocument()
-    expect(screen.getByText(/upload a document to enable q&a/i)).toBeInTheDocument()
+    expect(screen.getByText(/upload a document to start asking questions\./i)).toBeInTheDocument()
     window.history.pushState({}, '', '/')
   })
 
@@ -666,6 +668,105 @@ describe('ClaimGuard UI', () => {
     await user.click(screen.getByRole('tab', { name: /extracted details/i }))
     expect(await screen.findByText('TechMart')).toBeInTheDocument()
     expect(screen.getByText('INV-42')).toBeInTheDocument()
+    window.history.pushState({}, '', '/')
+  })
+
+  it('shows upload progress, success toast, and error retry state on Documents page', async () => {
+    const user = userEvent.setup({ applyAccept: false })
+    localStorage.setItem('claimguard_access_token', 'tok-upload')
+    let uploadCalls = 0
+    vi.stubGlobal(
+      'fetch',
+      vi.fn(async (input: RequestInfo | URL, init?: RequestInit) => {
+        const url = String(input)
+        if (url.endsWith('/api/v1/auth/me')) {
+          return new Response(
+            JSON.stringify({
+              id: 'u-up',
+              name: 'Priya Nair',
+              email: 'priya@example.com',
+              timezone: 'Asia/Kolkata',
+              email_notifications_enabled: false,
+              reminder_days_json: [30, 7, 3, 1, 0],
+              is_demo: false,
+              created_at: '2026-12-25T00:00:00Z',
+            }),
+            { status: 200, headers: { 'Content-Type': 'application/json' } },
+          )
+        }
+        if (url.endsWith('/api/v1/dashboard/summary')) {
+          return new Response(
+            JSON.stringify({
+              returns_closing_soon: 0,
+              warranties_active: 0,
+              trials_charging_soon: 0,
+              trial_amount_at_risk_paise: 0,
+              unread_notifications: 0,
+              total_purchases: 0,
+              total_documents: 0,
+              onboarding: { has_purchase: false, has_document: false, has_warranty: false, has_subscription: false },
+              ai_status: { llm_enabled: false, llm_provider: 'heuristic', embeddings_enabled: false, ocr_available: false, email_enabled: false },
+            }),
+            { status: 200, headers: { 'Content-Type': 'application/json' } },
+          )
+        }
+        if (url.endsWith('/api/v1/documents') && init?.method === 'POST') {
+          uploadCalls += 1
+          await new Promise((r) => setTimeout(r, 80))
+          return new Response(
+            JSON.stringify({
+              id: 'd-new',
+              item_id: null,
+              item_name: null,
+              original_filename: 'invoice.pdf',
+              mime_type: 'application/pdf',
+              file_size_bytes: 1200,
+              document_type: 'invoice',
+              classification_confidence: 0.9,
+              classification_source: 'heuristic',
+              sha256: '1111222233334444',
+              processing_status: 'needs_review',
+              processing_error: null,
+              uploaded_at: '2026-12-25T00:00:00Z',
+              processed_at: '2026-12-25T00:00:00Z',
+              duplicate_of_existing: false,
+              has_text: true,
+              has_extraction: true,
+              extraction_provider: 'heuristic',
+              extraction_model: 'regex-v1',
+            }),
+            { status: 201, headers: { 'Content-Type': 'application/json' } },
+          )
+        }
+        if (url.includes('/api/v1/documents')) {
+          return new Response(JSON.stringify([]), {
+            status: 200,
+            headers: { 'Content-Type': 'application/json' },
+          })
+        }
+        return new Response(JSON.stringify({}), { status: 200, headers: { 'Content-Type': 'application/json' } })
+      }),
+    )
+
+    window.history.pushState({}, '', '/documents')
+    render(<App />)
+
+    expect(await screen.findByText(/your document vault is empty/i)).toBeInTheDocument()
+    expect(screen.getByText('PN')).toBeInTheDocument()
+
+    const fileInput = document.querySelector('input[type="file"]') as HTMLInputElement
+
+    // Unsupported file triggers inline error + Retry button
+    await user.upload(fileInput, new File(['hello'], 'notes.exe', { type: 'application/x-msdownload' }))
+    expect(await screen.findAllByText(/unsupported file type/i)).toHaveLength(2)
+    expect(screen.getByRole('button', { name: /^retry$/i })).toBeInTheDocument()
+    expect(uploadCalls).toBe(0)
+
+    // Valid PDF shows Uploading... then success toast
+    await user.upload(fileInput, new File(['%PDF-1.4\n'], 'invoice.pdf', { type: 'application/pdf' }))
+    expect(await screen.findByText(/uploading\.\.\./i)).toBeInTheDocument()
+    expect(await screen.findByText(/document uploaded — ready for review\./i)).toBeInTheDocument()
+    expect(uploadCalls).toBe(1)
     window.history.pushState({}, '', '/')
   })
 })

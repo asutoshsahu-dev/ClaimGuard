@@ -190,9 +190,22 @@ export function Layout() {
           <LogOut className="h-4 w-4 shrink-0 text-[var(--ink-muted)]" strokeWidth={1.6} aria-hidden="true" />
           <span>Sign out</span>
         </button>
-        <div className="px-2.5 pt-2">
-          <p className="truncate text-[12px] font-medium text-[var(--ink-primary)]">{user?.name}</p>
-          <p className="truncate text-[11px] text-[var(--ink-muted)]">{user?.email}</p>
+        <div className="flex items-center gap-2.5 px-2.5 pt-2">
+          <span
+            aria-hidden="true"
+            className="flex h-8 w-8 shrink-0 items-center justify-center rounded-full border border-[var(--accent-border)] bg-[var(--accent-soft)] text-[11px] font-semibold uppercase text-[var(--accent-ink)]"
+          >
+            {(user?.name || user?.email || '?')
+              .trim()
+              .split(/\s+/)
+              .slice(0, 2)
+              .map((part) => part[0] || '')
+              .join('')}
+          </span>
+          <div className="min-w-0">
+            <p className="truncate text-[12px] font-medium text-[var(--ink-primary)]">{user?.name}</p>
+            <p className="truncate text-[11px] text-[var(--ink-muted)]">{user?.email}</p>
+          </div>
         </div>
       </div>
     </div>

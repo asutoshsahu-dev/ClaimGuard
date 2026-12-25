@@ -21,6 +21,13 @@ import {
   Tag,
   Textarea,
 } from '../components/ui'
+import {
+  friendlyUploadError,
+  UploadProgressCard,
+  UploadToast,
+  useUploadFeedback,
+  validateUploadFile,
+} from '../components/UploadFeedback'
 import { normalizeExtractedDate, rupeesInputToPaise } from '../lib/format'
 
 interface CoverageDraft {
@@ -63,6 +70,8 @@ export function AddPurchasePage() {
   const [tab, setTab] = useState<'upload' | 'paste' | 'manual'>(initialTab)
 
   const fileInputRef = useRef<HTMLInputElement>(null)
+  const lastFileRef = useRef<File | null>(null)
+  const upload = useUploadFeedback()
   const idempotencyKeyRef = useRef<string>(
     typeof crypto !== 'undefined' && 'randomUUID' in crypto
       ? crypto.randomUUID()
@@ -138,12 +147,17 @@ export function AddPurchasePage() {
   }
 
   const handleFile = async (file: File) => {
+    if (upload.isBusy || parsing) return
+    lastFileRef.current = file
     setParseError(null)
-    if (file.size > 10 * 1024 * 1024) {
-      setParseError('File exceeds the 10 MB upload limit.')
+    const validationErr = validateUploadFile(file)
+    if (validationErr) {
+      upload.fail(validationErr, file.name)
+      setParseError(validationErr)
       return
     }
     setParsing(true)
+    upload.start(file.name)
     try {
       const res = await api.parseInvoiceFile(file)
       applyExtraction(
@@ -153,9 +167,14 @@ export function AddPurchasePage() {
       )
       if (res.document.processing_status === 'failed' && res.document.processing_error) {
         setParseError(res.document.processing_error)
+        upload.fail(res.document.processing_error, res.document.original_filename)
+      } else {
+        upload.succeed('Document uploaded — ready for review.')
       }
     } catch (err) {
-      setParseError(err instanceof ApiError ? err.message : 'Could not parse invoice.')
+      const msg = friendlyUploadError(err, 'Upload failed. Please try again.')
+      setParseError(msg)
+      upload.fail(msg, file.name)
     } finally {
       setParsing(false)
     }
@@ -331,6 +350,7 @@ export function AddPurchasePage() {
               ref={fileInputRef}
               type="file"
               accept=".pdf,.jpg,.jpeg,.png,.webp,application/pdf,image/jpeg,image/png,image/webp"
+              disabled={upload.isBusy || parsing}
               className="sr-only"
               onChange={(e) => {
                 const file = e.target.files?.[0]
@@ -340,18 +360,30 @@ export function AddPurchasePage() {
             />
             <Button
               variant="secondary"
-              loading={parsing}
+              loading={upload.isBusy || parsing}
+              disabled={upload.isBusy || parsing}
               className="mt-4"
               onClick={() => fileInputRef.current?.click()}
             >
               Choose file
             </Button>
           </div>
-          {parseError ? (
+          {upload.phase !== 'idle' ? (
+            <div className="mt-4">
+              <UploadProgressCard
+                phase={upload.phase}
+                fileName={upload.fileName}
+                errorMessage={upload.errorMessage}
+                onRetry={lastFileRef.current ? () => void handleFile(lastFileRef.current!) : undefined}
+                onDismiss={upload.reset}
+              />
+            </div>
+          ) : parseError ? (
             <div className="mt-4">
               <NoticeBanner tone="warn">{parseError}</NoticeBanner>
             </div>
           ) : null}
+          <UploadToast toast={upload.toast} onDismiss={upload.dismissToast} />
         </Card>
       ) : null}
 

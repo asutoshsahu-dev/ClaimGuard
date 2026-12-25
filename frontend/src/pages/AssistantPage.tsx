@@ -133,7 +133,7 @@ export function AssistantPage() {
     <div className="space-y-6">
       <PageHeader
         title="AI Assistant"
-        subtitle="Ask grounded questions about your purchases, warranties, return windows, subscriptions, and uploaded documents."
+        subtitle="Ask about your purchases, warranties, renewals, and documents."
         actions={
           <Button
             variant="secondary"
@@ -196,10 +196,10 @@ export function AssistantPage() {
               <div className="flex h-full flex-col items-center justify-center py-8 text-center">
                 <MessageSquare className="h-8 w-8 text-[var(--ink-muted)]" strokeWidth={1.4} aria-hidden="true" />
                 <h2 className="mt-3 text-[16px] font-medium text-[var(--ink-primary)]">
-                  Ask ClaimGuard about your records
+                  Ask ClaimGuard
                 </h2>
                 <p className="mt-1 max-w-md text-[13px] text-[var(--ink-secondary)]">
-                  Answers use only your authenticated data and uploaded documents. Off-topic tasks and prompt overrides are blocked.
+                  Answers are based only on your saved records and uploaded documents.
                 </p>
                 <div className="mt-5 grid w-full max-w-xl grid-cols-1 gap-2 sm:grid-cols-2">
                   {suggestedPrompts.map((p) => (

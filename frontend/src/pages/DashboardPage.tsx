@@ -165,7 +165,7 @@ export function DashboardPage() {
       {/* 1. Header bar */}
       <PageHeader
         title="Dashboard"
-        subtitle="Purchase coverage, return deadlines, and upcoming renewals in one view."
+        subtitle="Coverage, return deadlines, and renewals at a glance."
         actions={
           <>
             <Link
@@ -229,8 +229,8 @@ export function DashboardPage() {
             <span className="text-[13px] text-[var(--ink-secondary)]">Active Warranties</span>
             <ShieldCheck className="h-4 w-4 text-[var(--accent)]" strokeWidth={1.6} aria-hidden="true" />
           </div>
-          <p className="font-mono-data mt-2.5 text-[26px] font-semibold leading-none text-[var(--accent-ink)]">
-            {kpis ? (kpis.purchases_tracked === 0 ? 'None' : kpis.active_warranties) : '—'}
+          <p className="font-mono-data mt-2.5 text-[26px] font-semibold leading-none text-[var(--ink-primary)]">
+            {kpis ? kpis.active_warranties : '—'}
           </p>
           <p className="mt-2 text-[12px] text-[var(--ink-muted)]">
             {kpis
@@ -255,12 +255,8 @@ export function DashboardPage() {
               aria-hidden="true"
             />
           </div>
-          <p
-            className={`font-mono-data mt-2.5 text-[26px] font-semibold leading-none ${
-              kpis && kpis.returns_closing_soon > 0 ? 'text-[var(--crit-ink)]' : 'text-[var(--ink-primary)]'
-            }`}
-          >
-            {kpis ? (kpis.purchases_tracked === 0 ? 'None' : kpis.returns_closing_soon) : '—'}
+          <p className="font-mono-data mt-2.5 text-[26px] font-semibold leading-none text-[var(--ink-primary)]">
+            {kpis ? kpis.returns_closing_soon : '—'}
           </p>
           <p className="mt-2 text-[12px] text-[var(--ink-muted)]">
             {kpis
@@ -285,13 +281,11 @@ export function DashboardPage() {
               aria-hidden="true"
             />
           </div>
-          <p className="font-mono-data mt-2.5 text-[24px] font-semibold leading-none text-[var(--ink-primary)]">
+          <p className="font-mono-data mt-2.5 text-[26px] font-semibold leading-none text-[var(--ink-primary)]">
             {kpis
-              ? kpis.active_subscriptions_count === 0
-                ? 'None'
-                : kpis.upcoming_subscription_30d_paise > 0
-                  ? formatPaise(kpis.upcoming_subscription_30d_paise)
-                  : 'Clear'
+              ? kpis.active_subscriptions_count === 0 || kpis.upcoming_subscription_30d_paise === 0
+                ? '0'
+                : formatPaise(kpis.upcoming_subscription_30d_paise)
               : '—'}
           </p>
           <p className="mt-2 text-[12px] text-[var(--ink-muted)]">
@@ -391,7 +385,7 @@ export function DashboardPage() {
                     Set up your protection score
                   </h3>
                   <p className="mx-auto mt-1 max-w-md text-[13px] text-[var(--ink-secondary)]">
-                    ClaimGuard does not show a numerical score until you track at least one purchase. Components without verified records stay N/A.
+                    Track your first purchase to calculate your score.
                   </p>
                   <div className="mt-4 flex flex-wrap justify-center gap-2">
                     <Link
@@ -540,10 +534,10 @@ export function DashboardPage() {
                   aria-hidden="true"
                 />
                 <h3 className="mt-2.5 text-[14px] font-semibold text-[var(--ink-primary)]">
-                  No records in this 7-day window yet
+                  No activity this week
                 </h3>
                 <p className="mt-1 text-[12px] leading-relaxed text-[var(--ink-secondary)]">
-                  Upload an invoice or track an active trial to generate weekly deadline totals, value at risk, expiring warranties, and renewal alerts.
+                  Upload an invoice or add a subscription to see weekly alerts.
                 </p>
                 <div className="mt-4 flex flex-wrap justify-center gap-2">
                   <Link

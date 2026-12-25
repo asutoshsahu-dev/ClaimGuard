@@ -17,6 +17,13 @@ import { api, ApiError } from '../api/client'
 import type { AskResponse, DocumentRecord } from '../api/types'
 import { DocumentPreviewModal } from '../components/DocumentPreviewModal'
 import {
+  friendlyUploadError,
+  UploadProgressCard,
+  UploadToast,
+  useUploadFeedback,
+  validateUploadFile,
+} from '../components/UploadFeedback'
+import {
   Button,
   Card,
   ConfirmDialog,
@@ -68,12 +75,13 @@ function docIcon(mime: string) {
 
 export function DocumentsPage() {
   const fileRef = useRef<HTMLInputElement>(null)
+  const lastFileRef = useRef<File | null>(null)
+  const upload = useUploadFeedback()
   const [allDocs, setAllDocs] = useState<DocumentRecord[]>([])
   const [q, setQ] = useState('')
   const [typeFilter, setTypeFilter] = useState('')
   const [statusFilter, setStatusFilter] = useState('')
   const [loading, setLoading] = useState(true)
-  const [uploading, setUploading] = useState(false)
   const [retryingId, setRetryingId] = useState<string | null>(null)
   const [error, setError] = useState<string | null>(null)
   const [previewDoc, setPreviewDoc] = useState<DocumentRecord | null>(null)
@@ -140,18 +148,25 @@ export function DocumentsPage() {
   }, [processedDocs, selectedDocId])
 
   const handleUpload = async (file: File) => {
-    setUploading(true)
+    if (upload.isBusy) return
+    lastFileRef.current = file
     setError(null)
+    const validationErr = validateUploadFile(file)
+    if (validationErr) {
+      upload.fail(validationErr, file.name)
+      return
+    }
+    upload.start(file.name)
     try {
       const uploaded = await api.uploadDocument(file)
       await load()
       if (uploaded.processing_status === 'failed' && uploaded.processing_error) {
-        setError(`${uploaded.original_filename}: ${uploaded.processing_error}`)
+        upload.fail(uploaded.processing_error, uploaded.original_filename)
+      } else {
+        upload.succeed('Document uploaded — ready for review.')
       }
     } catch (err) {
-      setError(err instanceof ApiError ? err.message : 'Could not upload document.')
-    } finally {
-      setUploading(false)
+      upload.fail(friendlyUploadError(err, 'Upload failed. Please try again.'), file.name)
     }
   }
 
@@ -209,13 +224,14 @@ export function DocumentsPage() {
     <div className="space-y-6">
       <PageHeader
         title="Documents"
-        subtitle="Private invoice vault with preview, extracted details, and document-grounded Q&A."
+        subtitle="Store invoices, receipts, and warranty cards securely."
         actions={
           <>
             <input
               ref={fileRef}
               type="file"
               accept=".pdf,.jpg,.jpeg,.png,.webp"
+              disabled={upload.isBusy}
               className="sr-only"
               onChange={(e) => {
                 const file = e.target.files?.[0]
@@ -223,12 +239,24 @@ export function DocumentsPage() {
                 e.target.value = ''
               }}
             />
-            <Button loading={uploading} onClick={() => fileRef.current?.click()}>
+            <Button
+              loading={upload.isBusy}
+              disabled={upload.isBusy}
+              onClick={() => fileRef.current?.click()}
+            >
               <Upload className="h-4 w-4" aria-hidden="true" />
               <span>Upload document</span>
             </Button>
           </>
         }
+      />
+
+      <UploadProgressCard
+        phase={upload.phase}
+        fileName={upload.fileName}
+        errorMessage={upload.errorMessage}
+        onRetry={lastFileRef.current ? () => void handleUpload(lastFileRef.current!) : undefined}
+        onDismiss={upload.reset}
       />
 
       {error ? <NoticeBanner tone="danger">{error}</NoticeBanner> : null}
@@ -345,9 +373,9 @@ export function DocumentsPage() {
             <EmptyState
               icon={<FileText className="h-9 w-9" strokeWidth={1.3} />}
               title="Your document vault is empty"
-              description="Upload PDF invoices, scanned receipts, or warranty cards (PDF, JPG, PNG, WebP). Files stay private to your account and are processed for extraction and Q&A."
+              description="Upload invoices, receipts, or warranty cards (PDF, JPG, PNG, WebP)."
               action={
-                <Button onClick={() => fileRef.current?.click()}>
+                <Button disabled={upload.isBusy} loading={upload.isBusy} onClick={() => fileRef.current?.click()}>
                   <Upload className="h-4 w-4" aria-hidden="true" />
                   <span>Upload your first document</span>
                 </Button>
@@ -513,7 +541,7 @@ export function DocumentsPage() {
           </h2>
           <Card className="space-y-4 p-5">
             <p className="text-[13px] text-[var(--ink-secondary)]">
-              Answers draw strictly from your processed files with document name and page citations.
+              Answers cite your uploaded files directly.
             </p>
 
             {!loading && !assistantEnabled ? (
@@ -524,15 +552,15 @@ export function DocumentsPage() {
                   aria-hidden="true"
                 />
                 <h3 className="mt-2.5 text-[14px] font-medium text-[var(--ink-primary)]">
-                  {failedCount > 0 ? 'No readable documents available yet' : 'Upload a document to enable Q&A'}
+                  Upload a document to start asking questions.
                 </h3>
-                <p className="mt-1 text-[12px] leading-relaxed text-[var(--ink-secondary)]">
-                  {failedCount > 0
-                    ? `${failedCount} uploaded file(s) failed text extraction. Retry processing a readable PDF or upload another invoice.`
-                    : 'Once at least one PDF, receipt, or warranty document is processed, you can ask questions grounded directly in its text.'}
-                </p>
+                {failedCount > 0 ? (
+                  <p className="mt-1 text-[12px] text-[var(--ink-secondary)]">
+                    {failedCount} file(s) failed extraction — retry or upload a readable PDF.
+                  </p>
+                ) : null}
                 <div className="mt-3.5">
-                  <Button size="sm" onClick={() => fileRef.current?.click()}>
+                  <Button size="sm" disabled={upload.isBusy} loading={upload.isBusy} onClick={() => fileRef.current?.click()}>
                     <Upload className="h-3.5 w-3.5" aria-hidden="true" />
                     <span>Upload document</span>
                   </Button>
@@ -663,6 +691,8 @@ export function DocumentsPage() {
         onConfirm={handleDelete}
         onCancel={() => setDeleteTarget(null)}
       />
+
+      <UploadToast toast={upload.toast} onDismiss={upload.dismissToast} />
     </div>
   )
 }
