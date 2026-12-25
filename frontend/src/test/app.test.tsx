@@ -1180,4 +1180,102 @@ describe('ClaimGuard UI', () => {
     expect(screen.getByDisplayValue('7-day replacement')).toBeInTheDocument()
     window.history.pushState({}, '', '/')
   })
+
+  it('shows smart empty states and custom status filtering on Returns & Warranties', async () => {
+    const user = userEvent.setup()
+    localStorage.setItem('claimguard_access_token', 'tok-cov')
+    let returnRecords = false
+    vi.stubGlobal(
+      'fetch',
+      vi.fn(async (input: RequestInfo | URL) => {
+        const url = String(input)
+        if (url.endsWith('/api/v1/auth/me')) {
+          return new Response(
+            JSON.stringify({
+              id: 'u-cov',
+              name: 'Cov User',
+              email: 'cov@example.com',
+              timezone: 'Asia/Kolkata',
+              default_currency: 'INR',
+              in_app_notifications_enabled: true,
+              email_notifications_enabled: false,
+              reminder_days_json: [30, 7, 3, 1, 0],
+              created_at: '2026-12-25T00:00:00Z',
+            }),
+            { status: 200, headers: { 'Content-Type': 'application/json' } },
+          )
+        }
+        if (url.includes('/api/v1/warranties')) {
+          return new Response(
+            JSON.stringify(
+              returnRecords
+                ? [
+                    {
+                      id: 'w-1',
+                      item_id: 'i-1',
+                      item_name: 'ThinkPad E14',
+                      part_name: 'Battery',
+                      coverage_type: 'component',
+                      provider: 'Lenovo',
+                      coverage_start_date: '2026-01-01',
+                      expires_on: '2027-01-01',
+                      days_remaining: 7,
+                      status: 'expiring_soon',
+                      source_type: 'document',
+                    },
+                  ]
+                : [],
+            ),
+            { status: 200, headers: { 'Content-Type': 'application/json' } },
+          )
+        }
+        if (url.includes('/api/v1/returns')) {
+          return new Response(JSON.stringify([]), {
+            status: 200,
+            headers: { 'Content-Type': 'application/json' },
+          })
+        }
+        if (url.endsWith('/api/v1/dashboard/summary')) {
+          return new Response(
+            JSON.stringify({
+              returns_closing_soon: 0,
+              warranties_active: 0,
+              trials_charging_soon: 0,
+              trial_amount_at_risk_paise: 0,
+              unread_notifications: 0,
+              total_purchases: 0,
+              total_documents: 0,
+              onboarding: { has_purchase: false, has_document: false, has_warranty: false, has_subscription: false },
+              ai_status: { llm_enabled: false, llm_provider: 'heuristic', embeddings_enabled: false, ocr_available: false, email_enabled: false },
+            }),
+            { status: 200, headers: { 'Content-Type': 'application/json' } },
+          )
+        }
+        return new Response(JSON.stringify({}), { status: 200, headers: { 'Content-Type': 'application/json' } })
+      }),
+    )
+
+    window.history.pushState({}, '', '/coverage')
+    const { unmount } = render(<App />)
+
+    expect(await screen.findByText('Track component warranties and return deadlines.')).toBeInTheDocument()
+    expect(screen.getByText('No warranties tracked yet')).toBeInTheDocument()
+    expect(screen.getByText('Add a purchase to track component warranties and expiry dates.')).toBeInTheDocument()
+    await user.click(screen.getByRole('tab', { name: /return windows \(0\)/i }))
+    expect(screen.getByText('No return deadlines yet')).toBeInTheDocument()
+    expect(screen.getByText('Add a return deadline on any purchase to track it here.')).toBeInTheDocument()
+    unmount()
+
+    // With records present, active filter shows "No warranties match" + "Clear filters"
+    returnRecords = true
+    window.history.pushState({}, '', '/coverage')
+    render(<App />)
+    expect(await screen.findByText(/ThinkPad E14 — Battery/)).toBeInTheDocument()
+    await user.click(screen.getByRole('button', { name: /filter warranties by status/i }))
+    await user.click(screen.getByRole('option', { name: 'Expired' }))
+    expect(await screen.findByText('No warranties match')).toBeInTheDocument()
+    await user.click(screen.getByRole('button', { name: /clear filters/i }))
+    expect(await screen.findByText(/ThinkPad E14 — Battery/)).toBeInTheDocument()
+    window.history.pushState({}, '', '/')
+  })
 })

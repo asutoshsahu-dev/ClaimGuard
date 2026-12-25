@@ -1,6 +1,6 @@
-import { useCallback, useEffect, useState } from 'react'
+import { useCallback, useEffect, useMemo, useRef, useState } from 'react'
 import { Link } from 'react-router-dom'
-import { ShieldCheck } from 'lucide-react'
+import { Check, ChevronDown, Plus, RotateCcw, Search, ShieldCheck } from 'lucide-react'
 import { api, ApiError } from '../api/client'
 import type { ReturnEntry, WarrantyListEntry } from '../api/types'
 import {
@@ -22,6 +22,15 @@ function covUrgency(days: number, status: string) {
   return 'SAFE' as const
 }
 
+const WARRANTY_STATUS_OPTIONS = [
+  { value: '', label: 'All statuses' },
+  { value: 'active', label: 'Active' },
+  { value: 'expiring_soon', label: 'Expiring soon' },
+  { value: 'expired', label: 'Expired' },
+  { value: 'claimed', label: 'Claimed' },
+  { value: 'void', label: 'Void' },
+]
+
 const RETURN_STATUS_OPTIONS = [
   { value: 'not_started', label: 'Not started' },
   { value: 'eligible', label: 'Eligible per policy' },
@@ -32,11 +41,113 @@ const RETURN_STATUS_OPTIONS = [
   { value: 'needs_verification', label: 'Needs verification' },
 ]
 
+const RETURN_FILTER_OPTIONS = [
+  { value: '', label: 'All statuses' },
+  ...RETURN_STATUS_OPTIONS,
+]
+
+function StatusDropdown({
+  label,
+  value,
+  options,
+  onChange,
+}: {
+  label: string
+  value: string
+  options: Array<{ value: string; label: string }>
+  onChange: (next: string) => void
+}) {
+  const [open, setOpen] = useState(false)
+  const rootRef = useRef<HTMLDivElement>(null)
+  const activeOption = options.find((o) => o.value === value) || options[0]
+
+  useEffect(() => {
+    if (!open) return
+    const onPointerDown = (e: MouseEvent) => {
+      if (rootRef.current && !rootRef.current.contains(e.target as Node)) {
+        setOpen(false)
+      }
+    }
+    const onKeyDown = (e: KeyboardEvent) => {
+      if (e.key === 'Escape') setOpen(false)
+    }
+    document.addEventListener('mousedown', onPointerDown)
+    document.addEventListener('keydown', onKeyDown)
+    return () => {
+      document.removeEventListener('mousedown', onPointerDown)
+      document.removeEventListener('keydown', onKeyDown)
+    }
+  }, [open])
+
+  return (
+    <div ref={rootRef} className="relative w-[176px] shrink-0">
+      <button
+        type="button"
+        aria-haspopup="listbox"
+        aria-expanded={open}
+        aria-label={label}
+        onClick={() => setOpen((v) => !v)}
+        className="flex h-9 w-full items-center justify-between gap-2 rounded-lg border border-[var(--border-strong)] bg-[var(--bg-input)] px-3 text-[13px] text-[var(--ink-primary)] transition-colors duration-150 hover:bg-[var(--bg-subtle)] cursor-pointer"
+      >
+        <span className="truncate">{activeOption.label}</span>
+        <ChevronDown
+          className={`h-3.5 w-3.5 shrink-0 text-[var(--ink-muted)] transition-transform duration-150 ${
+            open ? 'rotate-180' : ''
+          }`}
+          strokeWidth={1.7}
+          aria-hidden="true"
+        />
+      </button>
+
+      {open ? (
+        <ul
+          role="listbox"
+          aria-label={label}
+          className="cg-fade-up absolute right-0 z-30 mt-1.5 w-full overflow-hidden rounded-lg border border-[var(--border-strong)] bg-[var(--bg-surface)] py-1 shadow-lg"
+        >
+          {options.map((opt) => {
+            const selected = opt.value === value
+            return (
+              <li key={opt.value || 'all'} role="presentation">
+                <button
+                  type="button"
+                  role="option"
+                  aria-selected={selected}
+                  onClick={() => {
+                    onChange(opt.value)
+                    setOpen(false)
+                  }}
+                  className={`flex w-full items-center justify-between gap-2 px-3 py-1.5 text-left text-[13px] transition-colors duration-100 cursor-pointer ${
+                    selected
+                      ? 'bg-[var(--bg-subtle)] font-medium text-[var(--ink-primary)]'
+                      : 'text-[var(--ink-secondary)] hover:bg-[var(--bg-subtle)] hover:text-[var(--ink-primary)]'
+                  }`}
+                >
+                  <span className="truncate">{opt.label}</span>
+                  {selected ? (
+                    <Check
+                      className="h-3.5 w-3.5 shrink-0 text-[var(--accent)]"
+                      strokeWidth={2}
+                      aria-hidden="true"
+                    />
+                  ) : null}
+                </button>
+              </li>
+            )
+          })}
+        </ul>
+      ) : null}
+    </div>
+  )
+}
+
 export function ReturnsWarrantiesPage() {
   const [tab, setTab] = useState<'warranties' | 'returns'>('warranties')
-  const [statusFilter, setStatusFilter] = useState('')
-  const [warranties, setWarranties] = useState<WarrantyListEntry[]>([])
-  const [returns, setReturns] = useState<ReturnEntry[]>([])
+  const [warrantyStatus, setWarrantyStatus] = useState('')
+  const [returnStatus, setReturnStatus] = useState('')
+  const [query, setQuery] = useState('')
+  const [allWarranties, setAllWarranties] = useState<WarrantyListEntry[]>([])
+  const [allReturns, setAllReturns] = useState<ReturnEntry[]>([])
   const [loading, setLoading] = useState(true)
   const [error, setError] = useState<string | null>(null)
 
@@ -44,22 +155,54 @@ export function ReturnsWarrantiesPage() {
     setLoading(true)
     setError(null)
     try {
-      const [w, r] = await Promise.all([
-        api.listWarranties(statusFilter || undefined),
-        api.listReturns(),
-      ])
-      setWarranties(w)
-      setReturns(r)
+      const [w, r] = await Promise.all([api.listWarranties(), api.listReturns()])
+      setAllWarranties(w)
+      setAllReturns(r)
     } catch (err) {
       setError(err instanceof ApiError ? err.message : 'Could not load coverage records.')
     } finally {
       setLoading(false)
     }
-  }, [statusFilter])
+  }, [])
 
   useEffect(() => {
     void load()
   }, [load])
+
+  const normalizedQuery = query.trim().toLowerCase()
+
+  const filteredWarranties = useMemo(() => {
+    return allWarranties.filter((w) => {
+      if (warrantyStatus && w.status !== warrantyStatus) return false
+      if (normalizedQuery) {
+        const hay = `${w.item_name} ${w.part_name} ${w.coverage_type} ${w.provider || ''}`.toLowerCase()
+        if (!hay.includes(normalizedQuery)) return false
+      }
+      return true
+    })
+  }, [allWarranties, warrantyStatus, normalizedQuery])
+
+  const filteredReturns = useMemo(() => {
+    return allReturns.filter((r) => {
+      if (returnStatus && r.return_status !== returnStatus) return false
+      if (normalizedQuery) {
+        const hay = `${r.item_name} ${r.merchant || ''} ${r.return_policy_type}`.toLowerCase()
+        if (!hay.includes(normalizedQuery)) return false
+      }
+      return true
+    })
+  }, [allReturns, returnStatus, normalizedQuery])
+
+  const hasActiveFilter =
+    tab === 'warranties'
+      ? Boolean(warrantyStatus || normalizedQuery)
+      : Boolean(returnStatus || normalizedQuery)
+
+  const clearFilters = () => {
+    setQuery('')
+    if (tab === 'warranties') setWarrantyStatus('')
+    else setReturnStatus('')
+  }
 
   const handleReturnStatus = async (itemId: string, newStatus: string) => {
     try {
@@ -71,12 +214,22 @@ export function ReturnsWarrantiesPage() {
   }
 
   return (
-    <div className="space-y-6">
+    <div className="space-y-5">
       <PageHeader
         title="Returns & Warranties"
-        subtitle="Review every component warranty and active retailer return window in one place."
+        subtitle="Track component warranties and return deadlines."
+        actions={
+          <Link
+            to="/purchases/new"
+            className="inline-flex h-9 items-center gap-2 rounded-lg bg-[var(--btn-primary-bg)] px-3.5 text-[13px] font-medium text-[var(--btn-primary-ink)] transition-colors duration-150 hover:bg-[var(--btn-primary-hover)]"
+          >
+            <Plus className="h-4 w-4" strokeWidth={1.8} aria-hidden="true" />
+            <span>Add purchase</span>
+          </Link>
+        }
       />
 
+      {/* Single horizontal toolbar */}
       <div className="flex flex-wrap items-center justify-between gap-3">
         <div
           className="inline-flex rounded-lg border border-[var(--border-subtle)] bg-[var(--bg-subtle)] p-1"
@@ -88,44 +241,64 @@ export function ReturnsWarrantiesPage() {
             role="tab"
             aria-selected={tab === 'warranties'}
             onClick={() => setTab('warranties')}
-            className={`rounded-md px-3.5 py-1.5 text-[13px] font-medium cursor-pointer transition-colors duration-150 ${
+            className={`rounded-md px-3.5 py-1.5 text-[13px] font-medium whitespace-nowrap cursor-pointer transition-colors duration-150 ${
               tab === 'warranties'
-                ? 'bg-[var(--bg-surface)] text-[var(--ink-primary)] border border-[var(--border-subtle)]'
-                : 'text-[var(--ink-secondary)] hover:text-[var(--ink-primary)] border border-transparent'
+                ? 'border border-[var(--border-subtle)] bg-[var(--bg-surface)] text-[var(--ink-primary)]'
+                : 'border border-transparent text-[var(--ink-secondary)] hover:text-[var(--ink-primary)]'
             }`}
           >
-            Warranties ({warranties.length})
+            Warranties ({allWarranties.length})
           </button>
           <button
             type="button"
             role="tab"
             aria-selected={tab === 'returns'}
             onClick={() => setTab('returns')}
-            className={`rounded-md px-3.5 py-1.5 text-[13px] font-medium cursor-pointer transition-colors duration-150 ${
+            className={`rounded-md px-3.5 py-1.5 text-[13px] font-medium whitespace-nowrap cursor-pointer transition-colors duration-150 ${
               tab === 'returns'
-                ? 'bg-[var(--bg-surface)] text-[var(--ink-primary)] border border-[var(--border-subtle)]'
-                : 'text-[var(--ink-secondary)] hover:text-[var(--ink-primary)] border border-transparent'
+                ? 'border border-[var(--border-subtle)] bg-[var(--bg-surface)] text-[var(--ink-primary)]'
+                : 'border border-transparent text-[var(--ink-secondary)] hover:text-[var(--ink-primary)]'
             }`}
           >
-            Return windows ({returns.length})
+            Return windows ({allReturns.length})
           </button>
         </div>
 
-        {tab === 'warranties' ? (
-          <Select
-            aria-label="Filter warranties by status"
-            value={statusFilter}
-            onChange={(e) => setStatusFilter(e.target.value)}
-            className="h-9 w-auto min-w-[160px] text-[13px]"
-          >
-            <option value="">All statuses</option>
-            <option value="active">Active</option>
-            <option value="expiring_soon">Expiring soon</option>
-            <option value="expired">Expired</option>
-            <option value="claimed">Claimed</option>
-            <option value="void">Void</option>
-          </Select>
-        ) : null}
+        <div className="flex w-full flex-wrap items-center gap-2 sm:w-auto">
+          <div className="relative min-w-0 flex-1 sm:w-[210px] sm:flex-none">
+            <Search
+              className="pointer-events-none absolute left-2.5 top-1/2 h-3.5 w-3.5 -translate-y-1/2 text-[var(--ink-muted)]"
+              strokeWidth={1.7}
+              aria-hidden="true"
+            />
+            <input
+              type="search"
+              value={query}
+              onChange={(e) => setQuery(e.target.value)}
+              placeholder={
+                tab === 'warranties' ? 'Search product or part...' : 'Search product or seller...'
+              }
+              aria-label={tab === 'warranties' ? 'Search warranties' : 'Search return windows'}
+              className="h-9 w-full rounded-lg border border-[var(--border-strong)] bg-[var(--bg-input)] pl-8 pr-3 text-[13px] text-[var(--ink-primary)] placeholder:text-[var(--ink-muted)] transition-colors duration-150 focus:border-[var(--accent)] focus:outline-none"
+            />
+          </div>
+
+          {tab === 'warranties' ? (
+            <StatusDropdown
+              label="Filter warranties by status"
+              value={warrantyStatus}
+              options={WARRANTY_STATUS_OPTIONS}
+              onChange={setWarrantyStatus}
+            />
+          ) : (
+            <StatusDropdown
+              label="Filter return windows by status"
+              value={returnStatus}
+              options={RETURN_FILTER_OPTIONS}
+              onChange={setReturnStatus}
+            />
+          )}
+        </div>
       </div>
 
       {error ? <NoticeBanner tone="danger">{error}</NoticeBanner> : null}
@@ -133,16 +306,42 @@ export function ReturnsWarrantiesPage() {
       {loading ? (
         <SkeletonRows count={4} />
       ) : tab === 'warranties' ? (
-        warranties.length === 0 ? (
-          <EmptyState
-            icon={<ShieldCheck className="h-8 w-8" strokeWidth={1.3} />}
-            title="No warranties match"
-            description="Add component warranty coverage from any purchase detail page."
-          />
+        filteredWarranties.length === 0 ? (
+          allWarranties.length === 0 || !hasActiveFilter ? (
+            <EmptyState
+              icon={<ShieldCheck className="h-8 w-8" strokeWidth={1.3} />}
+              title="No warranties tracked yet"
+              description="Add a purchase to track component warranties and expiry dates."
+              action={
+                <Link
+                  to="/purchases/new"
+                  className="inline-flex h-9 items-center gap-1.5 rounded-lg border border-[var(--border-strong)] bg-[var(--bg-secondary-btn)] px-3.5 text-[13px] font-medium text-[var(--ink-primary)] transition-colors duration-150 hover:bg-[var(--bg-hover)]"
+                >
+                  <Plus className="h-3.5 w-3.5" strokeWidth={1.8} aria-hidden="true" />
+                  <span>Add purchase</span>
+                </Link>
+              }
+            />
+          ) : (
+            <EmptyState
+              icon={<ShieldCheck className="h-8 w-8" strokeWidth={1.3} />}
+              title="No warranties match"
+              description="Try adjusting your search or status filter."
+              action={
+                <button
+                  type="button"
+                  onClick={clearFilters}
+                  className="text-[13px] font-medium text-[var(--accent-ink)] hover:underline cursor-pointer"
+                >
+                  Clear filters
+                </button>
+              }
+            />
+          )
         ) : (
           <Card className="overflow-hidden">
             <ul className="divide-y divide-[var(--border-subtle)]" role="list">
-              {warranties.map((w) => (
+              {filteredWarranties.map((w) => (
                 <li
                   key={w.id}
                   className="flex flex-col gap-3 px-4 py-4 sm:flex-row sm:items-center sm:justify-between"
@@ -165,7 +364,7 @@ export function ReturnsWarrantiesPage() {
                         : `${Math.abs(w.days_remaining)}d ago`}
                     </p>
                   </div>
-                  <div className="flex items-center gap-2.5 shrink-0">
+                  <div className="flex shrink-0 items-center gap-2.5">
                     <UrgencyBadge urgency={covUrgency(w.days_remaining, w.status)} />
                     <Link
                       to={`/purchases/${w.item_id}/claim-pack`}
@@ -179,16 +378,42 @@ export function ReturnsWarrantiesPage() {
             </ul>
           </Card>
         )
-      ) : returns.length === 0 ? (
-        <EmptyState
-          icon={<ShieldCheck className="h-8 w-8" strokeWidth={1.3} />}
-          title="No return windows tracked"
-          description="Set a return deadline when adding or editing a purchase."
-        />
+      ) : filteredReturns.length === 0 ? (
+        allReturns.length === 0 || !hasActiveFilter ? (
+          <EmptyState
+            icon={<RotateCcw className="h-8 w-8" strokeWidth={1.3} />}
+            title="No return deadlines yet"
+            description="Add a return deadline on any purchase to track it here."
+            action={
+              <Link
+                to="/purchases/new"
+                className="inline-flex h-9 items-center gap-1.5 rounded-lg border border-[var(--border-strong)] bg-[var(--bg-secondary-btn)] px-3.5 text-[13px] font-medium text-[var(--ink-primary)] transition-colors duration-150 hover:bg-[var(--bg-hover)]"
+              >
+                <Plus className="h-3.5 w-3.5" strokeWidth={1.8} aria-hidden="true" />
+                <span>Add purchase</span>
+              </Link>
+            }
+          />
+        ) : (
+          <EmptyState
+            icon={<RotateCcw className="h-8 w-8" strokeWidth={1.3} />}
+            title="No return windows match"
+            description="Try adjusting your search or status filter."
+            action={
+              <button
+                type="button"
+                onClick={clearFilters}
+                className="text-[13px] font-medium text-[var(--accent-ink)] hover:underline cursor-pointer"
+              >
+                Clear filters
+              </button>
+            }
+          />
+        )
       ) : (
         <Card className="overflow-hidden">
           <ul className="divide-y divide-[var(--border-subtle)]" role="list">
-            {returns.map((r) => (
+            {filteredReturns.map((r) => (
               <li
                 key={r.item_id}
                 className="flex flex-col gap-3 px-4 py-4 sm:flex-row sm:items-center sm:justify-between"
@@ -209,7 +434,7 @@ export function ReturnsWarrantiesPage() {
                     {r.price_paise != null ? ` · ${formatPaise(r.price_paise, r.currency)}` : ''}
                   </p>
                 </div>
-                <div className="flex flex-wrap items-center gap-2 shrink-0">
+                <div className="flex shrink-0 flex-wrap items-center gap-2">
                   <UrgencyBadge
                     urgency={
                       r.return_status === 'returned' || r.return_status === 'refunded'
@@ -224,10 +449,11 @@ export function ReturnsWarrantiesPage() {
                     }
                   />
                   <Select
+                    compact
                     aria-label={`Return status for ${r.item_name}`}
                     value={r.return_status}
                     onChange={(e) => void handleReturnStatus(r.item_id, e.target.value)}
-                    className="h-8 text-[12px]"
+                    className="h-8 w-[160px]"
                   >
                     {RETURN_STATUS_OPTIONS.map((opt) => (
                       <option key={opt.value} value={opt.value}>
