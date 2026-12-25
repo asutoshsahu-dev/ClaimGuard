@@ -13,16 +13,11 @@ import {
   Tag,
 } from '../components/ui'
 
-const SUGGESTED_PROMPTS = [
-  'What should I take care of this week?',
-  'Which warranties expire in the next 30 days?',
-  'Find my latest laptop invoice.',
-  'Summarize my upcoming subscription renewals.',
-]
-
 export function AssistantPage() {
   const [params, setParams] = useSearchParams()
   const [conversations, setConversations] = useState<AIConversationSummary[]>([])
+  const [hasDocs, setHasDocs] = useState(false)
+  const [hasPurchases, setHasPurchases] = useState(false)
   const [activeId, setActiveId] = useState<string | null>(null)
   const [messages, setMessages] = useState<AIMessageItem[]>([])
   const [draft, setDraft] = useState(params.get('q') || '')
@@ -40,7 +35,33 @@ export function AssistantPage() {
 
   useEffect(() => {
     void loadConversations()
+    api
+      .summary()
+      .then((s) => {
+        setHasDocs(s.total_documents > 0)
+        setHasPurchases(s.total_purchases > 0)
+      })
+      .catch(() => {})
   }, [loadConversations])
+
+  const suggestedPrompts = hasDocs
+    ? [
+        'What should I take care of this week?',
+        'Which warranties expire in the next 30 days?',
+        'Find details from my uploaded invoices.',
+        'Summarize my upcoming subscription renewals.',
+      ]
+    : hasPurchases
+      ? [
+          'What should I take care of this week?',
+          'Which warranties expire in the next 30 days?',
+          'Which purchases are missing documents?',
+          'Summarize my upcoming subscription renewals.',
+        ]
+      : [
+          'What should I take care of this week?',
+          'Summarize my upcoming subscription renewals.',
+        ]
 
   useEffect(() => {
     const prefill = params.get('q')
@@ -181,7 +202,7 @@ export function AssistantPage() {
                   Answers use only your authenticated data and uploaded documents. Off-topic tasks and prompt overrides are blocked.
                 </p>
                 <div className="mt-5 grid w-full max-w-xl grid-cols-1 gap-2 sm:grid-cols-2">
-                  {SUGGESTED_PROMPTS.map((p) => (
+                  {suggestedPrompts.map((p) => (
                     <button
                       key={p}
                       type="button"

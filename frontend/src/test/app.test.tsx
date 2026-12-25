@@ -55,7 +55,9 @@ describe('ClaimGuard UI', () => {
                 expiring_warranties_30d: 1,
                 returns_closing_soon: 1,
                 nearest_return_days: 1,
+                active_subscriptions_count: 2,
                 upcoming_subscription_30d_paise: 89800,
+                upcoming_sub_count_30d: 2,
                 trials_charging_72h: 1,
               },
               alerts: [
@@ -68,20 +70,31 @@ describe('ClaimGuard UI', () => {
               ],
               alert_count: 1,
               protection_score: {
+                status: 'scored',
                 total_score: 72,
                 breakdown: [
-                  { key: 'warranty_coverage', label: 'Warranty Coverage', score: 67, detail: '2 of 3 purchases have active coverage' },
+                  { key: 'warranty_coverage', label: 'Warranty Coverage', weight: 28, score: 67, detail: '2 of 3 purchases have active coverage' },
                 ],
+                calculation_note: 'Weighted average of active components.',
+                factual_summary: '3 purchases tracked, 2 with active warranties.',
                 recommendations: 'Attach an invoice to your running shoes purchase.',
+                narrative_source: 'rules',
                 llm_used: false,
               },
               weekly_report: {
+                has_records: true,
                 range_label: '18 Dec – 25 Dec',
                 due_7d_count: 2,
                 at_risk_7d_paise: 1369800,
                 missing_docs_count: 1,
+                expiring_warranties_30d: 1,
+                upcoming_sub_7d_paise: 69900,
+                upcoming_sub_30d_paise: 89800,
+                upcoming_sub_count_30d: 2,
                 top_priority_title: 'Gel-Kayano 31 — Return window',
+                factual_summary: '2 deadlines due within 7 days.',
                 suggestion: 'Review your return window and trial renewal this week.',
+                narrative_source: 'rules',
                 llm_used: false,
               },
             }),
@@ -210,7 +223,9 @@ describe('ClaimGuard UI', () => {
                 expiring_warranties_30d: 1,
                 returns_closing_soon: 1,
                 nearest_return_days: 1,
+                active_subscriptions_count: 2,
                 upcoming_subscription_30d_paise: 89800,
+                upcoming_sub_count_30d: 2,
                 trials_charging_72h: 1,
               },
               alerts: [
@@ -223,20 +238,31 @@ describe('ClaimGuard UI', () => {
               ],
               alert_count: 1,
               protection_score: {
+                status: 'scored',
                 total_score: 72,
                 breakdown: [
-                  { key: 'warranty_coverage', label: 'Warranty Coverage', score: 67, detail: '2 of 3 purchases have active coverage' },
+                  { key: 'warranty_coverage', label: 'Warranty Coverage', weight: 28, score: 67, detail: '2 of 3 purchases have active coverage' },
                 ],
+                calculation_note: 'Weighted average of active components.',
+                factual_summary: '3 purchases tracked, 2 with active warranties.',
                 recommendations: 'Attach an invoice to your running shoes purchase.',
+                narrative_source: 'rules',
                 llm_used: false,
               },
               weekly_report: {
+                has_records: true,
                 range_label: '18 Dec – 25 Dec',
                 due_7d_count: 2,
                 at_risk_7d_paise: 1369800,
                 missing_docs_count: 1,
+                expiring_warranties_30d: 1,
+                upcoming_sub_7d_paise: 69900,
+                upcoming_sub_30d_paise: 89800,
+                upcoming_sub_count_30d: 2,
                 top_priority_title: 'Gel-Kayano 31 — Return window',
+                factual_summary: '2 deadlines due within 7 days.',
                 suggestion: 'Review your return window and trial renewal this week.',
+                narrative_source: 'rules',
                 llm_used: false,
               },
             }),
@@ -326,6 +352,320 @@ describe('ClaimGuard UI', () => {
     await waitFor(() => {
       expect(cancelledCalled).toBe(true)
     })
+    window.history.pushState({}, '', '/')
+  })
+
+  it('shows setup states and no bare ₹0 on an empty account dashboard', async () => {
+    localStorage.setItem('claimguard_access_token', 'tok-empty')
+    vi.stubGlobal(
+      'fetch',
+      vi.fn(async (input: RequestInfo | URL) => {
+        const url = String(input)
+        if (url.endsWith('/api/v1/auth/me')) {
+          return new Response(
+            JSON.stringify({
+              id: 'u-empty',
+              name: 'New User',
+              email: 'new@example.com',
+              timezone: 'Asia/Kolkata',
+              email_notifications_enabled: false,
+              reminder_days_json: [30, 7, 3, 1, 0],
+              is_demo: false,
+              created_at: '2026-12-25T00:00:00Z',
+            }),
+            { status: 200, headers: { 'Content-Type': 'application/json' } },
+          )
+        }
+        if (url.endsWith('/api/v1/dashboard/protection-overview')) {
+          return new Response(
+            JSON.stringify({
+              kpis: {
+                purchases_tracked: 0,
+                total_purchase_paise: 0,
+                active_warranties: 0,
+                expiring_warranties_30d: 0,
+                returns_closing_soon: 0,
+                nearest_return_days: null,
+                active_subscriptions_count: 0,
+                upcoming_subscription_30d_paise: 0,
+                upcoming_sub_count_30d: 0,
+                trials_charging_72h: 0,
+              },
+              alerts: [],
+              alert_count: 0,
+              protection_score: {
+                status: 'setup',
+                total_score: null,
+                breakdown: [
+                  { key: 'warranty_coverage', label: 'Warranty Coverage', weight: 28, score: null, detail: 'Insufficient data — add a purchase' },
+                  { key: 'deadline_readiness', label: 'Deadline Readiness', weight: 20, score: null, detail: 'No deadlines recorded yet' },
+                ],
+                calculation_note: 'Calculated only after at least one purchase is recorded.',
+                factual_summary: 'No purchases or subscriptions recorded yet.',
+                recommendations: 'Add your first purchase.',
+                narrative_source: 'rules',
+                llm_used: false,
+              },
+              weekly_report: {
+                has_records: false,
+                range_label: '18 Dec – 25 Dec',
+                due_7d_count: 0,
+                at_risk_7d_paise: 0,
+                missing_docs_count: 0,
+                expiring_warranties_30d: 0,
+                upcoming_sub_7d_paise: 0,
+                upcoming_sub_30d_paise: 0,
+                upcoming_sub_count_30d: 0,
+                top_priority_title: null,
+                factual_summary: 'No purchases or active subscriptions tracked.',
+                suggestion: 'Upload an invoice to start.',
+                narrative_source: 'rules',
+                llm_used: false,
+              },
+            }),
+            { status: 200, headers: { 'Content-Type': 'application/json' } },
+          )
+        }
+        if (url.endsWith('/api/v1/dashboard/summary')) {
+          return new Response(
+            JSON.stringify({
+              returns_closing_soon: 0,
+              warranties_active: 0,
+              trials_charging_soon: 0,
+              trial_amount_at_risk_paise: 0,
+              unread_notifications: 0,
+              total_purchases: 0,
+              total_documents: 0,
+              onboarding: { has_purchase: false, has_document: false, has_warranty: false, has_subscription: false },
+              ai_status: { llm_enabled: false, llm_provider: 'heuristic', embeddings_enabled: false, ocr_available: false, email_enabled: false },
+            }),
+            { status: 200, headers: { 'Content-Type': 'application/json' } },
+          )
+        }
+        if (url.includes('/api/v1/items')) {
+          return new Response(
+            JSON.stringify({ data: [], page: 1, page_size: 5, total: 0, total_pages: 1 }),
+            { status: 200, headers: { 'Content-Type': 'application/json' } },
+          )
+        }
+        return new Response(JSON.stringify([]), { status: 200, headers: { 'Content-Type': 'application/json' } })
+      }),
+    )
+
+    window.history.pushState({}, '', '/')
+    render(<App />)
+
+    expect(await screen.findByText(/set up your protection score/i)).toBeInTheDocument()
+    expect(screen.getByText(/no records in this 7-day window yet/i)).toBeInTheDocument()
+    expect(screen.getAllByText('N/A').length).toBeGreaterThanOrEqual(2)
+    expect(screen.queryByText('₹0')).not.toBeInTheDocument()
+    expect(screen.queryByText('100')).not.toBeInTheDocument()
+    expect(screen.queryByText('Find my laptop invoice')).not.toBeInTheDocument()
+  })
+
+  it('disables Document Q&A and hides battery suggestions when no processed documents exist', async () => {
+    localStorage.setItem('claimguard_access_token', 'tok-nodocs')
+    vi.stubGlobal(
+      'fetch',
+      vi.fn(async (input: RequestInfo | URL) => {
+        const url = String(input)
+        if (url.endsWith('/api/v1/auth/me')) {
+          return new Response(
+            JSON.stringify({
+              id: 'u-nd',
+              name: 'No Docs User',
+              email: 'nodocs@example.com',
+              timezone: 'Asia/Kolkata',
+              email_notifications_enabled: false,
+              reminder_days_json: [30, 7, 3, 1, 0],
+              is_demo: false,
+              created_at: '2026-12-25T00:00:00Z',
+            }),
+            { status: 200, headers: { 'Content-Type': 'application/json' } },
+          )
+        }
+        if (url.endsWith('/api/v1/dashboard/summary')) {
+          return new Response(
+            JSON.stringify({
+              returns_closing_soon: 0,
+              warranties_active: 0,
+              trials_charging_soon: 0,
+              trial_amount_at_risk_paise: 0,
+              unread_notifications: 0,
+              total_purchases: 0,
+              total_documents: 0,
+              onboarding: { has_purchase: false, has_document: false, has_warranty: false, has_subscription: false },
+              ai_status: { llm_enabled: false, llm_provider: 'heuristic', embeddings_enabled: false, ocr_available: false, email_enabled: false },
+            }),
+            { status: 200, headers: { 'Content-Type': 'application/json' } },
+          )
+        }
+        if (url.includes('/api/v1/documents')) {
+          return new Response(JSON.stringify([]), {
+            status: 200,
+            headers: { 'Content-Type': 'application/json' },
+          })
+        }
+        return new Response(JSON.stringify({}), { status: 200, headers: { 'Content-Type': 'application/json' } })
+      }),
+    )
+
+    window.history.pushState({}, '', '/documents')
+    render(<App />)
+
+    expect(await screen.findByText(/your document vault is empty/i)).toBeInTheDocument()
+    const input = screen.getByLabelText(/ask a question about your documents/i)
+    expect(input).toBeDisabled()
+    expect(screen.getByRole('button', { name: /submit question/i })).toBeDisabled()
+    expect(screen.queryByText(/battery pack warranty/i)).not.toBeInTheDocument()
+    expect(screen.getByText(/upload a document to enable q&a/i)).toBeInTheDocument()
+    window.history.pushState({}, '', '/')
+  })
+
+  it('opens preview modal with extracted fields and shows Retry on failed documents', async () => {
+    const user = userEvent.setup()
+    localStorage.setItem('claimguard_access_token', 'tok-docs')
+    if (!URL.createObjectURL) {
+      URL.createObjectURL = vi.fn(() => 'blob:mock-preview')
+    }
+    if (!URL.revokeObjectURL) {
+      URL.revokeObjectURL = vi.fn()
+    }
+    vi.stubGlobal(
+      'fetch',
+      vi.fn(async (input: RequestInfo | URL) => {
+        const url = String(input)
+        if (url.endsWith('/api/v1/auth/me')) {
+          return new Response(
+            JSON.stringify({
+              id: 'u-d',
+              name: 'Docs User',
+              email: 'docs@example.com',
+              timezone: 'Asia/Kolkata',
+              email_notifications_enabled: false,
+              reminder_days_json: [30, 7, 3, 1, 0],
+              is_demo: false,
+              created_at: '2026-12-25T00:00:00Z',
+            }),
+            { status: 200, headers: { 'Content-Type': 'application/json' } },
+          )
+        }
+        if (url.endsWith('/api/v1/dashboard/summary')) {
+          return new Response(
+            JSON.stringify({
+              returns_closing_soon: 0,
+              warranties_active: 1,
+              trials_charging_soon: 0,
+              trial_amount_at_risk_paise: 0,
+              unread_notifications: 0,
+              total_purchases: 1,
+              total_documents: 2,
+              onboarding: { has_purchase: true, has_document: true, has_warranty: true, has_subscription: false },
+              ai_status: { llm_enabled: true, llm_provider: 'groq', embeddings_enabled: false, ocr_available: false, email_enabled: false },
+            }),
+            { status: 200, headers: { 'Content-Type': 'application/json' } },
+          )
+        }
+        if (url.endsWith('/api/v1/documents/d-1/preview')) {
+          return new Response('Invoice text preview body', {
+            status: 200,
+            headers: { 'Content-Type': 'text/plain' },
+          })
+        }
+        if (url.endsWith('/api/v1/documents/d-1/extraction')) {
+          return new Response(
+            JSON.stringify({
+              document_id: 'd-1',
+              schema_version: '1.0',
+              model_provider: 'groq',
+              model_name: 'openai/gpt-oss-120b',
+              created_at: '2026-12-25T00:00:00Z',
+              extraction: {
+                merchant: { value: 'TechMart', confidence: 0.95, evidence: 'Sold by TechMart', page_number: 1 },
+                invoice_number: { value: 'INV-42', confidence: 0.9, evidence: 'INV-42', page_number: 1 },
+                purchase_date: { value: '2026-12-01', confidence: 0.9, evidence: '2026-12-01', page_number: 1 },
+                product_name: { value: 'ThinkPad X1', confidence: 0.92, evidence: 'ThinkPad X1', page_number: 1 },
+                brand: { value: 'Lenovo', confidence: 0.9, evidence: 'Lenovo', page_number: 1 },
+                category: { value: 'Laptop', confidence: 0.85, evidence: null, page_number: 1 },
+                total_amount: { value: '78490', confidence: 0.9, evidence: '78,490', page_number: 1 },
+                currency: { value: 'INR', confidence: 0.99, evidence: 'INR', page_number: 1 },
+                serial_number: { value: null, confidence: null, evidence: null, page_number: null },
+                warranty_text: { value: '12 months', confidence: 0.88, evidence: '12 months warranty', page_number: 2 },
+                return_policy_text: { value: null, confidence: null, evidence: null, page_number: null },
+                warnings: [],
+              },
+            }),
+            { status: 200, headers: { 'Content-Type': 'application/json' } },
+          )
+        }
+        if (url.endsWith('/api/v1/documents')) {
+          return new Response(
+            JSON.stringify([
+              {
+                id: 'd-1',
+                item_id: 'item-1',
+                item_name: 'ThinkPad X1',
+                original_filename: 'thinkpad_invoice.txt',
+                mime_type: 'text/plain',
+                file_size_bytes: 2048,
+                document_type: 'invoice',
+                classification_confidence: 0.95,
+                classification_source: 'heuristic',
+                sha256: 'abcdef1234567890',
+                processing_status: 'completed',
+                processing_error: null,
+                uploaded_at: '2026-12-25T00:00:00Z',
+                processed_at: '2026-12-25T00:00:00Z',
+                duplicate_of_existing: false,
+                has_text: true,
+                has_extraction: true,
+                extraction_provider: 'groq',
+                extraction_model: 'openai/gpt-oss-120b',
+              },
+              {
+                id: 'd-2',
+                item_id: null,
+                item_name: null,
+                original_filename: 'scan_blurry.pdf',
+                mime_type: 'application/pdf',
+                file_size_bytes: 4096,
+                document_type: 'receipt',
+                classification_confidence: 0.5,
+                classification_source: 'heuristic',
+                sha256: '9999991234567890',
+                processing_status: 'failed',
+                processing_error: 'Scanned PDF has no selectable text layer.',
+                uploaded_at: '2026-12-24T00:00:00Z',
+                processed_at: null,
+                duplicate_of_existing: false,
+                has_text: false,
+                has_extraction: false,
+                extraction_provider: null,
+                extraction_model: null,
+              },
+            ]),
+            { status: 200, headers: { 'Content-Type': 'application/json' } },
+          )
+        }
+        return new Response(JSON.stringify({}), { status: 200, headers: { 'Content-Type': 'application/json' } })
+      }),
+    )
+
+    window.history.pushState({}, '', '/documents')
+    render(<App />)
+
+    expect(await screen.findByText('thinkpad_invoice.txt')).toBeInTheDocument()
+    expect(screen.getByText('ThinkPad X1')).toBeInTheDocument()
+    expect(screen.getByRole('button', { name: /retry processing/i })).toBeInTheDocument()
+    expect(screen.getByLabelText(/ask a question about your documents/i)).not.toBeDisabled()
+
+    await user.click(screen.getByRole('button', { name: /preview thinkpad_invoice\.txt/i }))
+    expect(await screen.findByRole('dialog')).toBeInTheDocument()
+    expect(await screen.findByText('Invoice text preview body')).toBeInTheDocument()
+
+    await user.click(screen.getByRole('tab', { name: /extracted details/i }))
+    expect(await screen.findByText('TechMart')).toBeInTheDocument()
+    expect(screen.getByText('INV-42')).toBeInTheDocument()
     window.history.pushState({}, '', '/')
   })
 })

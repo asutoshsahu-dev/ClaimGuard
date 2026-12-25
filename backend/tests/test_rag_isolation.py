@@ -42,6 +42,16 @@ def test_rag_isolation_citations_and_insufficient_evidence(client: TestClient) -
     assert alice_ask["citations"][0]["document_name"] == "alice_warranty.pdf"
     assert alice_ask["citations"][0]["page_number"] == 2
 
+    # Natural-language question with meta/filler terms still retrieves page-2 citation
+    alice_nl = client.post(
+        "/api/v1/assistant/ask",
+        headers=alice,
+        json={"question": "What warranty period is stated in my documents?"},
+    ).json()
+    assert alice_nl["insufficient_evidence"] is False
+    assert alice_nl["citations"][0]["document_name"] == "alice_warranty.pdf"
+    assert alice_nl["citations"][0]["page_number"] == 2
+
     # Unrelated question returns insufficient evidence
     missing = client.post(
         "/api/v1/assistant/ask",

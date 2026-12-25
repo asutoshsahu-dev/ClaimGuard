@@ -178,10 +178,11 @@ export const api = {
   deleteSubscription: (id: string) => request<void>(`/subscriptions/${id}`, { method: 'DELETE' }),
 
   // Documents & Parsing
-  listDocuments: (q?: string, status?: string) => {
+  listDocuments: (q?: string, status?: string, documentType?: string) => {
     const qs = new URLSearchParams()
     if (q) qs.set('q', q)
     if (status) qs.set('status', status)
+    if (documentType) qs.set('document_type', documentType)
     const s = qs.toString()
     return request<DocumentRecord[]>(`/documents${s ? `?${s}` : ''}`)
   },
@@ -211,6 +212,21 @@ export const api = {
     request<DocumentRecord>(`/documents/${docId}/process`, { method: 'POST' }),
   deleteDocument: (docId: string) =>
     request<void>(`/documents/${docId}`, { method: 'DELETE' }),
+  fetchDocumentPreview: async (
+    docId: string,
+  ): Promise<{ blob: Blob | null; text: string | null; contentType: string }> => {
+    const token = getStoredToken()
+    const res = await fetch(`${API_BASE}/api/v1/documents/${docId}/preview`, {
+      headers: token ? { Authorization: `Bearer ${token}` } : undefined,
+    })
+    if (!res.ok) throw new ApiError(res.status, 'PREVIEW_FAILED', 'Could not load document preview.')
+    const contentType = (res.headers.get('content-type') || 'application/octet-stream').toLowerCase()
+    if (contentType.startsWith('text/')) {
+      return { blob: null, text: await res.text(), contentType }
+    }
+    const blob = await res.blob()
+    return { blob, text: null, contentType: contentType || blob.type || 'application/octet-stream' }
+  },
   downloadDocument: async (doc: DocumentRecord) => {
     const token = getStoredToken()
     const res = await fetch(`${API_BASE}/api/v1/documents/${doc.id}/download`, {

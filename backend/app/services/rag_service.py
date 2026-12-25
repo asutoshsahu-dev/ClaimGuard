@@ -17,9 +17,13 @@ from app.models import Document, DocumentChunk, Item, User
 from app.schemas import AskResponse, Citation, SearchHit, SearchResponse
 
 _STOP_WORDS = {
-    "a", "an", "and", "are", "as", "at", "be", "by", "do", "does", "for", "from",
-    "how", "i", "in", "is", "it", "me", "my", "of", "on", "or", "say", "the",
-    "this", "to", "what", "when", "where", "which", "who", "with", "about",
+    "a", "an", "and", "any", "all", "are", "as", "at", "be", "been", "being", "by",
+    "can", "check", "could", "do", "does", "document", "documents", "duration", "file",
+    "files", "find", "for", "from", "give", "had", "has", "have", "how", "i", "in",
+    "into", "is", "it", "listed", "long", "many", "me", "mentioned", "much", "my",
+    "of", "on", "or", "period", "say", "says", "should", "show", "some", "stated",
+    "tell", "the", "there", "this", "to", "uploaded", "was", "were", "what", "when",
+    "where", "which", "who", "will", "with", "would", "written", "your", "about",
 }
 
 

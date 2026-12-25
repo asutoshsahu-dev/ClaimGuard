@@ -171,6 +171,7 @@ export interface InvoiceExtraction {
 export interface DocumentRecord {
   id: string
   item_id: string | null
+  item_name: string | null
   original_filename: string
   mime_type: string
   file_size_bytes: number
@@ -184,6 +185,9 @@ export interface DocumentRecord {
   processed_at: string | null
   duplicate_of_existing: boolean
   has_text: boolean
+  has_extraction: boolean
+  extraction_provider: string | null
+  extraction_model: string | null
 }
 
 export interface DocumentExtractionResponse {
@@ -452,7 +456,9 @@ export interface ProtectionOverview {
     expiring_warranties_30d: number
     returns_closing_soon: number
     nearest_return_days: number | null
+    active_subscriptions_count: number
     upcoming_subscription_30d_paise: number
+    upcoming_sub_count_30d: number
     trials_charging_72h: number
   }
   alerts: Array<{
@@ -463,23 +469,35 @@ export interface ProtectionOverview {
   }>
   alert_count: number
   protection_score: {
-    total_score: number
+    status: 'setup' | 'scored'
+    total_score: number | null
     breakdown: Array<{
       key: string
       label: string
-      score: number
+      weight: number
+      score: number | null
       detail: string
     }>
+    calculation_note: string
+    factual_summary: string
     recommendations: string
+    narrative_source: 'ai' | 'rules'
     llm_used: boolean
   }
   weekly_report: {
+    has_records: boolean
     range_label: string
     due_7d_count: number
     at_risk_7d_paise: number
     missing_docs_count: number
+    expiring_warranties_30d: number
+    upcoming_sub_7d_paise: number
+    upcoming_sub_30d_paise: number
+    upcoming_sub_count_30d: number
     top_priority_title: string | null
+    factual_summary: string
     suggestion: string
+    narrative_source: 'ai' | 'rules'
     llm_used: boolean
   }
 }

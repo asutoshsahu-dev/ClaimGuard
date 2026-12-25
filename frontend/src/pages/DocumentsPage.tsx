@@ -1,7 +1,21 @@
-import { useCallback, useEffect, useRef, useState, type FormEvent } from 'react'
-import { Download, FileText, RefreshCw, Search, Send, Trash2, Upload } from 'lucide-react'
+import { useCallback, useEffect, useMemo, useRef, useState, type FormEvent } from 'react'
+import { Link } from 'react-router-dom'
+import {
+  Download,
+  ExternalLink,
+  Eye,
+  FileImage,
+  FileText,
+  MessageSquare,
+  RefreshCw,
+  Search,
+  Send,
+  Trash2,
+  Upload,
+} from 'lucide-react'
 import { api, ApiError } from '../api/client'
 import type { AskResponse, DocumentRecord } from '../api/types'
+import { DocumentPreviewModal } from '../components/DocumentPreviewModal'
 import {
   Button,
   Card,
@@ -25,13 +39,44 @@ const STATUS_TONE: Record<string, 'neutral' | 'accent' | 'success' | 'warn' | 'd
   queued: 'neutral',
 }
 
+const STATUS_LABEL: Record<string, string> = {
+  completed: 'Processed',
+  needs_review: 'Needs review',
+  failed: 'Failed',
+  processing: 'Processing',
+  uploaded: 'Uploaded',
+  queued: 'Queued',
+}
+
+const DOC_TYPES: Array<{ value: string; label: string }> = [
+  { value: 'invoice', label: 'Invoice' },
+  { value: 'receipt', label: 'Receipt' },
+  { value: 'warranty_card', label: 'Warranty card' },
+  { value: 'user_manual', label: 'User manual' },
+  { value: 'service_record', label: 'Service record' },
+  { value: 'return_policy', label: 'Return policy' },
+  { value: 'subscription_receipt', label: 'Subscription receipt' },
+  { value: 'other', label: 'Other' },
+]
+
+function docIcon(mime: string) {
+  if (mime.startsWith('image/')) {
+    return <FileImage className="h-4 w-4 shrink-0 text-[var(--accent)]" strokeWidth={1.6} aria-hidden="true" />
+  }
+  return <FileText className="h-4 w-4 shrink-0 text-[var(--accent)]" strokeWidth={1.6} aria-hidden="true" />
+}
+
 export function DocumentsPage() {
   const fileRef = useRef<HTMLInputElement>(null)
-  const [docs, setDocs] = useState<DocumentRecord[]>([])
+  const [allDocs, setAllDocs] = useState<DocumentRecord[]>([])
   const [q, setQ] = useState('')
+  const [typeFilter, setTypeFilter] = useState('')
+  const [statusFilter, setStatusFilter] = useState('')
   const [loading, setLoading] = useState(true)
   const [uploading, setUploading] = useState(false)
+  const [retryingId, setRetryingId] = useState<string | null>(null)
   const [error, setError] = useState<string | null>(null)
+  const [previewDoc, setPreviewDoc] = useState<DocumentRecord | null>(null)
   const [deleteTarget, setDeleteTarget] = useState<DocumentRecord | null>(null)
   const [deleting, setDeleting] = useState(false)
 
@@ -46,25 +91,63 @@ export function DocumentsPage() {
     setLoading(true)
     setError(null)
     try {
-      setDocs(await api.listDocuments(q.trim() || undefined))
+      // Load full user document list so assistant gating and counts stay accurate while filtering locally
+      setAllDocs(await api.listDocuments())
     } catch (err) {
       setError(err instanceof ApiError ? err.message : 'Could not load documents.')
     } finally {
       setLoading(false)
     }
-  }, [q])
+  }, [])
 
   useEffect(() => {
-    const t = window.setTimeout(() => void load(), 150)
-    return () => window.clearTimeout(t)
+    void load()
   }, [load])
+
+  const processedDocs = useMemo(
+    () => allDocs.filter((d) => d.has_text && d.processing_status !== 'failed'),
+    [allDocs],
+  )
+  const failedCount = useMemo(
+    () => allDocs.filter((d) => d.processing_status === 'failed').length,
+    [allDocs],
+  )
+  const reviewCount = useMemo(
+    () => allDocs.filter((d) => d.processing_status === 'needs_review').length,
+    [allDocs],
+  )
+
+  const filteredDocs = useMemo(() => {
+    const query = q.trim().toLowerCase()
+    return allDocs.filter((doc) => {
+      if (typeFilter && doc.document_type !== typeFilter) return false
+      if (statusFilter && doc.processing_status !== statusFilter) return false
+      if (query) {
+        const hay = `${doc.original_filename} ${doc.item_name ?? ''} ${doc.document_type}`.toLowerCase()
+        if (!hay.includes(query)) return false
+      }
+      return true
+    })
+  }, [allDocs, q, typeFilter, statusFilter])
+
+  const hasActiveFilters = Boolean(q.trim() || typeFilter || statusFilter)
+  const assistantEnabled = processedDocs.length > 0
+
+  useEffect(() => {
+    if (selectedDocId && !processedDocs.some((d) => d.id === selectedDocId)) {
+      setSelectedDocId('')
+    }
+  }, [processedDocs, selectedDocId])
 
   const handleUpload = async (file: File) => {
     setUploading(true)
     setError(null)
     try {
-      await api.uploadDocument(file)
+      const uploaded = await api.uploadDocument(file)
       await load()
+      if (uploaded.processing_status === 'failed' && uploaded.processing_error) {
+        setError(`${uploaded.original_filename}: ${uploaded.processing_error}`)
+      }
     } catch (err) {
       setError(err instanceof ApiError ? err.message : 'Could not upload document.')
     } finally {
@@ -73,12 +156,15 @@ export function DocumentsPage() {
   }
 
   const handleReprocess = async (docId: string) => {
+    setRetryingId(docId)
     setError(null)
     try {
       await api.reprocessDocument(docId)
       await load()
     } catch (err) {
       setError(err instanceof ApiError ? err.message : 'Could not reprocess document.')
+    } finally {
+      setRetryingId(null)
     }
   }
 
@@ -88,6 +174,7 @@ export function DocumentsPage() {
     try {
       await api.deleteDocument(deleteTarget.id)
       if (selectedDocId === deleteTarget.id) setSelectedDocId('')
+      if (previewDoc?.id === deleteTarget.id) setPreviewDoc(null)
       setDeleteTarget(null)
       await load()
     } catch (err) {
@@ -99,7 +186,7 @@ export function DocumentsPage() {
 
   const handleAsk = async (e: FormEvent) => {
     e.preventDefault()
-    if (question.trim().length < 2) return
+    if (!assistantEnabled || question.trim().length < 2) return
     setAsking(true)
     setAskError(null)
     try {
@@ -111,11 +198,18 @@ export function DocumentsPage() {
     }
   }
 
+  const handleClosePreview = useCallback(() => setPreviewDoc(null), [])
+
+  const openCitationDoc = (docId: string) => {
+    const match = allDocs.find((d) => d.id === docId)
+    if (match) setPreviewDoc(match)
+  }
+
   return (
     <div className="space-y-6">
       <PageHeader
         title="Documents"
-        subtitle="Private invoice vault with page-aware search and grounded question answering."
+        subtitle="Private invoice vault with preview, extracted details, and document-grounded Q&A."
         actions={
           <>
             <input
@@ -139,146 +233,322 @@ export function DocumentsPage() {
 
       {error ? <NoticeBanner tone="danger">{error}</NoticeBanner> : null}
 
+      {/* Summary strip when files exist */}
+      {allDocs.length > 0 ? (
+        <section
+          aria-label="Document library summary"
+          className="grid grid-cols-2 gap-3 sm:grid-cols-4"
+        >
+          <Card className="p-3.5">
+            <p className="text-[12px] text-[var(--ink-muted)]">Total stored</p>
+            <p className="font-mono-data mt-1 text-[20px] font-semibold leading-none text-[var(--ink-primary)]">
+              {allDocs.length}
+            </p>
+          </Card>
+          <Card className="p-3.5">
+            <p className="text-[12px] text-[var(--ink-muted)]">Searchable</p>
+            <p className="font-mono-data mt-1 text-[20px] font-semibold leading-none text-[var(--accent-ink)]">
+              {processedDocs.length}
+            </p>
+          </Card>
+          <Card className="p-3.5">
+            <p className="text-[12px] text-[var(--ink-muted)]">Needs review</p>
+            <p className="font-mono-data mt-1 text-[20px] font-semibold leading-none text-[var(--soon-ink)]">
+              {reviewCount}
+            </p>
+          </Card>
+          <Card className="p-3.5">
+            <p className="text-[12px] text-[var(--ink-muted)]">Failed</p>
+            <p
+              className={`font-mono-data mt-1 text-[20px] font-semibold leading-none ${
+                failedCount > 0 ? 'text-[var(--crit-ink)]' : 'text-[var(--ink-primary)]'
+              }`}
+            >
+              {failedCount}
+            </p>
+          </Card>
+        </section>
+      ) : null}
+
       <div className="grid grid-cols-1 gap-6 lg:grid-cols-12">
-        {/* Document list */}
-        <section className="space-y-4 lg:col-span-7" aria-labelledby="vault-list-heading">
-          <div className="flex flex-col gap-2 sm:flex-row sm:items-center sm:justify-between">
-            <h2 id="vault-list-heading" className="text-[16px] font-medium text-[var(--ink-primary)]">
-              Stored files
-            </h2>
-            <div className="relative w-full sm:w-64">
-              <Search
-                className="pointer-events-none absolute left-3 top-1/2 h-4 w-4 -translate-y-1/2 text-[var(--ink-muted)]"
-                strokeWidth={1.5}
-                aria-hidden="true"
-              />
-              <Input
-                type="search"
-                aria-label="Filter documents by filename"
-                value={q}
-                onChange={(e) => setQ(e.target.value)}
-                placeholder="Filter files"
-                className="h-9 pl-9"
-              />
+        {/* Document library */}
+        <section className="min-w-0 space-y-4 lg:col-span-7" aria-labelledby="vault-list-heading">
+          <div className="space-y-3">
+            <div className="flex flex-wrap items-center justify-between gap-2">
+              <h2 id="vault-list-heading" className="text-[16px] font-semibold text-[var(--ink-primary)]">
+                Document library
+              </h2>
+              {hasActiveFilters ? (
+                <button
+                  type="button"
+                  onClick={() => {
+                    setQ('')
+                    setTypeFilter('')
+                    setStatusFilter('')
+                  }}
+                  className="text-[12px] font-medium text-[var(--accent-ink)] hover:underline cursor-pointer"
+                >
+                  Clear filters
+                </button>
+              ) : null}
             </div>
+
+            {allDocs.length > 0 ? (
+              <div className="grid grid-cols-1 gap-2 sm:grid-cols-12">
+                <div className="relative sm:col-span-6">
+                  <Search
+                    className="pointer-events-none absolute left-3 top-1/2 h-4 w-4 -translate-y-1/2 text-[var(--ink-muted)]"
+                    strokeWidth={1.5}
+                    aria-hidden="true"
+                  />
+                  <Input
+                    type="search"
+                    aria-label="Search documents by filename or purchase"
+                    value={q}
+                    onChange={(e) => setQ(e.target.value)}
+                    placeholder="Search filename or purchase"
+                    className="h-9 pl-9 text-[13px]"
+                  />
+                </div>
+                <Select
+                  aria-label="Filter by document type"
+                  value={typeFilter}
+                  onChange={(e) => setTypeFilter(e.target.value)}
+                  className="h-9 text-[13px] sm:col-span-3"
+                >
+                  <option value="">All types</option>
+                  {DOC_TYPES.map((t) => (
+                    <option key={t.value} value={t.value}>
+                      {t.label}
+                    </option>
+                  ))}
+                </Select>
+                <Select
+                  aria-label="Filter by processing status"
+                  value={statusFilter}
+                  onChange={(e) => setStatusFilter(e.target.value)}
+                  className="h-9 text-[13px] sm:col-span-3"
+                >
+                  <option value="">All statuses</option>
+                  <option value="completed">Processed</option>
+                  <option value="needs_review">Needs review</option>
+                  <option value="failed">Failed</option>
+                  <option value="processing">Processing</option>
+                </Select>
+              </div>
+            ) : null}
           </div>
 
           {loading ? (
             <SkeletonRows count={3} />
-          ) : docs.length === 0 ? (
+          ) : allDocs.length === 0 ? (
             <EmptyState
-              icon={<FileText className="h-8 w-8" strokeWidth={1.3} />}
-              title="No documents stored"
-              description="Upload a PDF invoice, receipt image, or order confirmation to make it searchable."
+              icon={<FileText className="h-9 w-9" strokeWidth={1.3} />}
+              title="Your document vault is empty"
+              description="Upload PDF invoices, scanned receipts, or warranty cards (PDF, JPG, PNG, WebP). Files stay private to your account and are processed for extraction and Q&A."
               action={
-                <Button variant="secondary" onClick={() => fileRef.current?.click()}>
-                  Upload document
+                <Button onClick={() => fileRef.current?.click()}>
+                  <Upload className="h-4 w-4" aria-hidden="true" />
+                  <span>Upload your first document</span>
+                </Button>
+              }
+            />
+          ) : filteredDocs.length === 0 ? (
+            <EmptyState
+              icon={<Search className="h-8 w-8" strokeWidth={1.3} />}
+              title="No documents match your filters"
+              description="Try clearing the search query or switching the type and status filters."
+              action={
+                <Button
+                  variant="secondary"
+                  onClick={() => {
+                    setQ('')
+                    setTypeFilter('')
+                    setStatusFilter('')
+                  }}
+                >
+                  Clear filters
                 </Button>
               }
             />
           ) : (
             <Card className="overflow-hidden">
               <ul className="divide-y divide-[var(--border-subtle)]" role="list">
-                {docs.map((doc) => (
-                  <li key={doc.id} className="p-4 space-y-2">
-                    <div className="flex flex-col gap-2 sm:flex-row sm:items-start sm:justify-between">
-                      <div className="min-w-0">
-                        <div className="flex flex-wrap items-center gap-2">
-                          <span className="truncate text-[14px] font-medium text-[var(--ink-primary)]">
-                            {doc.original_filename}
-                          </span>
-                          <Tag tone={STATUS_TONE[doc.processing_status] || 'neutral'}>
-                            {doc.processing_status.replace('_', ' ')}
-                          </Tag>
-                          <Select
-                            aria-label={`Document type for ${doc.original_filename}`}
-                            value={doc.document_type}
-                            onChange={(e) => {
-                              void api
-                                .updateDocumentType(doc.id, e.target.value)
-                                .then(() => load())
-                                .catch((err) =>
-                                  setError(err instanceof ApiError ? err.message : 'Could not update document type.'),
-                                )
-                            }}
-                            className="h-7 w-auto text-[12px] px-2"
-                          >
-                            <option value="invoice">Invoice</option>
-                            <option value="receipt">Receipt</option>
-                            <option value="warranty_card">Warranty card</option>
-                            <option value="user_manual">User manual</option>
-                            <option value="service_record">Service record</option>
-                            <option value="return_policy">Return policy</option>
-                            <option value="subscription_receipt">Subscription receipt</option>
-                            <option value="other">Other</option>
-                          </Select>
+                {filteredDocs.map((doc) => {
+                  const isProcessed = doc.has_text && doc.processing_status !== 'failed'
+                  const isFailed = doc.processing_status === 'failed'
+                  return (
+                    <li key={doc.id} className="space-y-2.5 p-4">
+                      <div className="flex flex-col gap-2.5 sm:flex-row sm:items-start sm:justify-between">
+                        <div className="min-w-0 flex-1 space-y-1.5">
+                          <div className="flex flex-wrap items-center gap-2">
+                            {docIcon(doc.mime_type)}
+                            <button
+                              type="button"
+                              onClick={() => setPreviewDoc(doc)}
+                              className="max-w-full truncate text-left text-[14px] font-medium text-[var(--ink-primary)] hover:text-[var(--accent-ink)] hover:underline cursor-pointer"
+                            >
+                              {doc.original_filename}
+                            </button>
+                            <Tag tone={STATUS_TONE[doc.processing_status] || 'neutral'}>
+                              {STATUS_LABEL[doc.processing_status] || doc.processing_status.replace('_', ' ')}
+                            </Tag>
+                            {doc.has_extraction ? (
+                              <Tag tone="accent">
+                                {doc.extraction_provider === 'groq' ? 'AI extracted' : 'Extracted'}
+                              </Tag>
+                            ) : null}
+                          </div>
+
+                          <div className="flex flex-wrap items-center gap-x-3 gap-y-1.5 text-[12px] text-[var(--ink-muted)]">
+                            <Select
+                              compact
+                              aria-label={`Document type for ${doc.original_filename}`}
+                              value={doc.document_type}
+                              onChange={(e) => {
+                                void api
+                                  .updateDocumentType(doc.id, e.target.value)
+                                  .then(() => load())
+                                  .catch((err) =>
+                                    setError(err instanceof ApiError ? err.message : 'Could not update document type.'),
+                                  )
+                              }}
+                            >
+                              {DOC_TYPES.map((t) => (
+                                <option key={t.value} value={t.value}>
+                                  {t.label}
+                                </option>
+                              ))}
+                            </Select>
+                            <span className="font-mono-data">
+                              {formatFileSize(doc.file_size_bytes)} · {formatDate(doc.uploaded_at)} · #{doc.sha256.slice(0, 8)}
+                            </span>
+                            {doc.item_id && doc.item_name ? (
+                              <Link
+                                to={`/purchases/${doc.item_id}`}
+                                className="inline-flex items-center gap-1 font-medium text-[var(--accent-ink)] hover:underline"
+                              >
+                                <span className="max-w-[180px] truncate">{doc.item_name}</span>
+                                <ExternalLink className="h-3 w-3 shrink-0" aria-hidden="true" />
+                              </Link>
+                            ) : null}
+                          </div>
                         </div>
-                        <p className="font-mono-data mt-1 text-[12px] text-[var(--ink-muted)]">
-                          {formatFileSize(doc.file_size_bytes)} · {formatDate(doc.uploaded_at)} · #{doc.sha256.slice(0, 8)}
-                        </p>
+
+                        <div className="flex flex-wrap items-center gap-1 shrink-0">
+                          <Button
+                            size="sm"
+                            variant="secondary"
+                            aria-label={`Preview ${doc.original_filename}`}
+                            onClick={() => setPreviewDoc(doc)}
+                          >
+                            <Eye className="h-3.5 w-3.5" aria-hidden="true" />
+                            <span>Preview</span>
+                          </Button>
+                          {isProcessed ? (
+                            <Button
+                              size="sm"
+                              variant="ghost"
+                              onClick={() => setSelectedDocId(doc.id === selectedDocId ? '' : doc.id)}
+                            >
+                              {selectedDocId === doc.id ? 'Selected' : 'Ask'}
+                            </Button>
+                          ) : null}
+                          <Button
+                            size="sm"
+                            variant="ghost"
+                            aria-label={`Download ${doc.original_filename}`}
+                            onClick={() => void api.downloadDocument(doc)}
+                          >
+                            <Download className="h-4 w-4" strokeWidth={1.5} />
+                          </Button>
+                          <Button
+                            size="sm"
+                            variant={isFailed ? 'secondary' : 'ghost'}
+                            loading={retryingId === doc.id}
+                            aria-label={isFailed ? `Retry ${doc.original_filename}` : `Reprocess ${doc.original_filename}`}
+                            onClick={() => void handleReprocess(doc.id)}
+                          >
+                            <RefreshCw className="h-3.5 w-3.5" strokeWidth={1.6} aria-hidden="true" />
+                            {isFailed ? <span>Retry</span> : null}
+                          </Button>
+                          <Button
+                            size="sm"
+                            variant="ghost"
+                            aria-label={`Delete ${doc.original_filename}`}
+                            onClick={() => setDeleteTarget(doc)}
+                          >
+                            <Trash2 className="h-4 w-4 text-[var(--crit-ink)]" strokeWidth={1.5} />
+                          </Button>
+                        </div>
                       </div>
-                      <div className="flex flex-wrap items-center gap-1.5 shrink-0">
-                        <Button
-                          size="sm"
-                          variant="ghost"
-                          onClick={() => setSelectedDocId(doc.id === selectedDocId ? '' : doc.id)}
-                        >
-                          {selectedDocId === doc.id ? 'Selected' : 'Ask'}
-                        </Button>
-                        <Button
-                          size="sm"
-                          variant="ghost"
-                          aria-label={`Download ${doc.original_filename}`}
-                          onClick={() => void api.downloadDocument(doc)}
-                        >
-                          <Download className="h-4 w-4" strokeWidth={1.5} />
-                        </Button>
-                        <Button
-                          size="sm"
-                          variant="ghost"
-                          aria-label={`Reprocess ${doc.original_filename}`}
-                          onClick={() => void handleReprocess(doc.id)}
-                        >
-                          <RefreshCw className="h-4 w-4" strokeWidth={1.5} />
-                        </Button>
-                        <Button
-                          size="sm"
-                          variant="ghost"
-                          aria-label={`Delete ${doc.original_filename}`}
-                          onClick={() => setDeleteTarget(doc)}
-                        >
-                          <Trash2 className="h-4 w-4 text-[var(--crit-ink)]" strokeWidth={1.5} />
-                        </Button>
-                      </div>
-                    </div>
-                    {doc.processing_error ? (
-                      <NoticeBanner tone="warn">{doc.processing_error}</NoticeBanner>
-                    ) : null}
-                  </li>
-                ))}
+
+                      {doc.processing_error ? (
+                        <NoticeBanner tone="warn">
+                          <div className="flex flex-wrap items-center justify-between gap-2">
+                            <span>{doc.processing_error}</span>
+                            <Button
+                              size="sm"
+                              variant="secondary"
+                              loading={retryingId === doc.id}
+                              onClick={() => void handleReprocess(doc.id)}
+                            >
+                              Retry processing
+                            </Button>
+                          </div>
+                        </NoticeBanner>
+                      ) : null}
+                    </li>
+                  )
+                })}
               </ul>
             </Card>
           )}
         </section>
 
-        {/* Grounded RAG Assistant */}
-        <section className="space-y-3 lg:col-span-5" aria-labelledby="ask-heading">
-          <h2 id="ask-heading" className="text-[16px] font-medium text-[var(--ink-primary)]">
+        {/* Grounded Document AI Assistant */}
+        <section className="min-w-0 space-y-3 lg:col-span-5" aria-labelledby="ask-heading">
+          <h2 id="ask-heading" className="text-[16px] font-semibold text-[var(--ink-primary)]">
             Ask my documents
           </h2>
-          <Card className="p-5 space-y-4">
+          <Card className="space-y-4 p-5">
             <p className="text-[13px] text-[var(--ink-secondary)]">
-              Answers draw only from your uploaded files with document and page citations.
+              Answers draw strictly from your processed files with document name and page citations.
             </p>
-            {selectedDocId ? (
+
+            {!loading && !assistantEnabled ? (
+              <div className="rounded-xl border border-dashed border-[var(--border-strong)] bg-[var(--bg-subtle)] p-4 text-center">
+                <MessageSquare
+                  className="mx-auto h-7 w-7 text-[var(--ink-muted)]"
+                  strokeWidth={1.4}
+                  aria-hidden="true"
+                />
+                <h3 className="mt-2.5 text-[14px] font-medium text-[var(--ink-primary)]">
+                  {failedCount > 0 ? 'No readable documents available yet' : 'Upload a document to enable Q&A'}
+                </h3>
+                <p className="mt-1 text-[12px] leading-relaxed text-[var(--ink-secondary)]">
+                  {failedCount > 0
+                    ? `${failedCount} uploaded file(s) failed text extraction. Retry processing a readable PDF or upload another invoice.`
+                    : 'Once at least one PDF, receipt, or warranty document is processed, you can ask questions grounded directly in its text.'}
+                </p>
+                <div className="mt-3.5">
+                  <Button size="sm" onClick={() => fileRef.current?.click()}>
+                    <Upload className="h-3.5 w-3.5" aria-hidden="true" />
+                    <span>Upload document</span>
+                  </Button>
+                </div>
+              </div>
+            ) : null}
+
+            {assistantEnabled && selectedDocId ? (
               <div className="flex items-center justify-between gap-2 rounded-lg bg-[var(--accent-soft)] px-3 py-2 text-[12px] text-[var(--accent-ink)]">
                 <span className="truncate">
-                  Scoped to: {docs.find((d) => d.id === selectedDocId)?.original_filename || 'document'}
+                  Scoped to: {processedDocs.find((d) => d.id === selectedDocId)?.original_filename || 'document'}
                 </span>
                 <button
                   type="button"
                   onClick={() => setSelectedDocId('')}
-                  className="font-medium underline cursor-pointer shrink-0"
+                  className="shrink-0 font-medium underline cursor-pointer"
                 >
                   All files
                 </button>
@@ -290,9 +560,19 @@ export function DocumentsPage() {
                 aria-label="Ask a question about your documents"
                 value={question}
                 onChange={(e) => setQuestion(e.target.value)}
-                placeholder="When does my battery warranty expire?"
+                disabled={!assistantEnabled || loading}
+                placeholder={
+                  assistantEnabled
+                    ? 'Ask about terms, serial numbers, or dates'
+                    : 'Upload a document first to ask questions'
+                }
               />
-              <Button type="submit" loading={asking} aria-label="Submit question">
+              <Button
+                type="submit"
+                disabled={!assistantEnabled || loading || question.trim().length < 2}
+                loading={asking}
+                aria-label="Submit question"
+              >
                 <Send className="h-4 w-4" aria-hidden="true" />
               </Button>
             </form>
@@ -320,9 +600,13 @@ export function DocumentsPage() {
                       >
                         <div className="flex flex-wrap items-center justify-between gap-2">
                           <div className="flex flex-wrap items-center gap-2">
-                            <span className="font-medium text-[var(--ink-primary)]">
+                            <button
+                              type="button"
+                              onClick={() => openCitationDoc(c.document_id)}
+                              className="font-medium text-[var(--accent-ink)] hover:underline cursor-pointer"
+                            >
                               {c.document_name}
-                            </span>
+                            </button>
                             {c.page_number ? <Tag mono>p.{c.page_number}</Tag> : null}
                           </div>
                           {selectedDocId !== c.document_id ? (
@@ -344,28 +628,30 @@ export function DocumentsPage() {
                   <p className="text-[12px] text-[var(--ink-muted)]">{askResult.notice}</p>
                 ) : null}
               </div>
-            ) : (
+            ) : assistantEnabled ? (
               <div className="space-y-1.5 text-[12px] text-[var(--ink-muted)]">
                 <p className="font-medium text-[var(--ink-secondary)]">Try asking:</p>
                 <button
                   type="button"
-                  onClick={() => setQuestion('What is the battery pack warranty period?')}
+                  onClick={() => setQuestion('What warranty terms are stated in my uploaded documents?')}
                   className="block text-left hover:text-[var(--accent-ink)] hover:underline cursor-pointer"
                 >
-                  “What is the battery pack warranty period?”
+                  “What warranty terms are stated in my uploaded documents?”
                 </button>
                 <button
                   type="button"
-                  onClick={() => setQuestion('What does my invoice say about replacement policy?')}
+                  onClick={() => setQuestion('What return or replacement policy is mentioned?')}
                   className="block text-left hover:text-[var(--accent-ink)] hover:underline cursor-pointer"
                 >
-                  “What does my invoice say about replacement policy?”
+                  “What return or replacement policy is mentioned?”
                 </button>
               </div>
-            )}
+            ) : null}
           </Card>
         </section>
       </div>
+
+      <DocumentPreviewModal doc={previewDoc} onClose={handleClosePreview} />
 
       <ConfirmDialog
         open={deleteTarget !== null}

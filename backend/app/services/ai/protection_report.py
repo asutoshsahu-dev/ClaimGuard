@@ -123,15 +123,20 @@ def build_protection_overview(
             )
 
     active_subs = [s for s in subs if s.status in {"trial_active", "paid_active"}]
+    active_subscriptions_count = len(active_subs)
     trials_72h = 0
     upcoming_sub_30d_paise = 0
+    upcoming_sub_7d_paise = 0
+    upcoming_sub_count_30d = 0
     for sub in active_subs:
         hrs = hours_remaining(sub.next_charge_at, ref_now)
         if 0 <= hrs <= 30 * 24:
             upcoming_sub_30d_paise += sub.renewal_amount_paise
+            upcoming_sub_count_30d += 1
         if 0 <= hrs <= 7 * 24:
             due_7d_count += 1
             at_risk_7d_paise += sub.renewal_amount_paise
+            upcoming_sub_7d_paise += sub.renewal_amount_paise
         if sub.status == "trial_active" and 0 <= hrs <= 72:
             trials_72h += 1
             alerts.append(
@@ -148,73 +153,148 @@ def build_protection_overview(
     alerts.sort(key=lambda a: sev_order.get(a["severity"], 9))
     visible_alerts = alerts[:4]
 
-    # Explainable 0..100 Purchase Protection Score
+    open_return_deadlines = sum(
+        1 for i in items if i.return_deadline_date and i.return_status not in {"returned", "refunded"}
+    )
+    tracked_deadlines_count = active_warranties + open_return_deadlines + active_subscriptions_count
+    critical_alert_count = sum(1 for a in alerts if a["severity"] == "critical")
+    soon_alert_count = sum(1 for a in alerts if a["severity"] == "soon")
+
+    # Explainable Protection Score — never award 100 when no data exists
     if total_items == 0:
-        warranty_score = 0
-        doc_score = 0
-        ref_score = 0
-        policy_score = 0
-        deadline_score = 100 if trials_72h == 0 else max(20, 100 - trials_72h * 35)
-        total_score = 0
+        score_status = "setup"
+        warranty_score: int | None = None
+        doc_score: int | None = None
+        ref_score: int | None = None
+        deadline_score: int | None = None
+        policy_score: int | None = None
+        total_score: int | None = None
+        deadline_detail = (
+            f"{active_subscriptions_count} active subscription deadline(s) tracked; add a purchase to enable scoring"
+            if active_subscriptions_count > 0
+            else "No deadlines recorded yet"
+        )
     else:
+        score_status = "scored"
         warranty_score = round((items_with_active_warranty / total_items) * 100)
         doc_score = round((items_with_doc / total_items) * 100)
         ref_score = round((items_with_refs / total_items) * 100)
         policy_score = round((items_with_return_policy / total_items) * 100)
-        urgent_penalties = (
-            sum(1 for a in alerts if a["severity"] == "critical") * 22
-            + sum(1 for a in alerts if a["severity"] == "soon") * 8
-        )
-        deadline_score = max(15, 100 - urgent_penalties)
-        total_score = round(
-            0.28 * warranty_score
-            + 0.24 * doc_score
-            + 0.16 * ref_score
-            + 0.20 * deadline_score
-            + 0.12 * policy_score
-        )
+        if tracked_deadlines_count == 0:
+            deadline_score = None
+            deadline_detail = "No active return, warranty, or subscription deadlines recorded"
+        else:
+            urgent_penalties = critical_alert_count * 22 + soon_alert_count * 8
+            deadline_score = max(15, 100 - urgent_penalties)
+            deadline_detail = (
+                f"{critical_alert_count} critical, {soon_alert_count} upcoming "
+                f"across {tracked_deadlines_count} tracked deadline(s)"
+            )
 
-    breakdown = [
+    breakdown: list[dict[str, object]] = [
         {
             "key": "warranty_coverage",
             "label": "Warranty Coverage",
+            "weight": 28,
             "score": warranty_score,
-            "detail": f"{items_with_active_warranty} of {total_items} purchases have active coverage" if total_items else "No purchases tracked yet",
+            "detail": (
+                f"{items_with_active_warranty} of {total_items} purchases have active coverage"
+                if total_items
+                else "Insufficient data — add a purchase"
+            ),
         },
         {
             "key": "document_backup",
             "label": "Document Backup",
+            "weight": 24,
             "score": doc_score,
-            "detail": f"{items_with_doc} of {total_items} purchases have an attached invoice" if total_items else "Upload your first invoice",
+            "detail": (
+                f"{items_with_doc} of {total_items} purchases have an attached invoice"
+                if total_items
+                else "Insufficient data — upload an invoice"
+            ),
         },
         {
             "key": "identifiers",
             "label": "Invoice & Serial Records",
+            "weight": 16,
             "score": ref_score,
-            "detail": f"{items_with_refs} of {total_items} purchases record invoice, order, or serial ID" if total_items else "Save invoice or serial numbers for claims",
+            "detail": (
+                f"{items_with_refs} of {total_items} purchases record invoice, order, or serial ID"
+                if total_items
+                else "Insufficient data — save invoice or serial IDs"
+            ),
         },
         {
             "key": "deadline_readiness",
             "label": "Deadline Readiness",
+            "weight": 20,
             "score": deadline_score,
-            "detail": f"{sum(1 for a in alerts if a['severity'] == 'critical')} critical, {sum(1 for a in alerts if a['severity'] == 'soon')} upcoming deadline(s)",
+            "detail": deadline_detail,
         },
         {
             "key": "policy_clarity",
             "label": "Return Policy Clarity",
+            "weight": 12,
             "score": policy_score,
-            "detail": f"{items_with_return_policy} of {total_items} purchases note a return deadline or policy" if total_items else "Record retailer return policies",
+            "detail": (
+                f"{items_with_return_policy} of {total_items} purchases note a return deadline or policy"
+                if total_items
+                else "Insufficient data — record return policies"
+            ),
         },
     ]
 
+    if score_status == "scored":
+        scored_components = [c for c in breakdown if c["score"] is not None]
+        weight_sum = sum(int(c["weight"]) for c in scored_components)
+        total_score = (
+            round(sum(int(c["score"]) * int(c["weight"]) for c in scored_components) / weight_sum)
+            if weight_sum > 0
+            else None
+        )
+        excluded = [str(c["label"]) for c in breakdown if c["score"] is None]
+        calculation_note = (
+            "Weighted average of active components: Warranty Coverage (28%), Document Backup (24%), "
+            "Deadline Readiness (20%), Invoice & Serial Records (16%), Return Policy Clarity (12%)."
+            + (
+                f" Insufficient-data components ({', '.join(excluded)}) are marked N/A and remaining weights are re-normalized."
+                if excluded
+                else ""
+            )
+        )
+    else:
+        calculation_note = (
+            "A score is calculated only after at least one purchase is recorded. "
+            "Components with insufficient data are marked N/A instead of awarding automatic points."
+        )
+
+    has_records = total_items > 0 or active_subscriptions_count > 0
     top_event = prioritized[0].title if prioritized else None
 
-    # Deterministic baseline narratives (always safe and accurate)
-    if total_items == 0 and len(active_subs) == 0:
+    # Deterministic factual summaries derived strictly from DB records
+    if not has_records:
+        score_factual_summary = "No purchases or subscriptions recorded yet."
+        weekly_factual_summary = "No purchases or active subscriptions are tracked for this 7-day window."
         default_recs = "Add your first purchase and upload its invoice to unlock your personalized protection score and deadline tracking."
         default_suggestion = "Start by uploading an invoice or adding an active free trial so ClaimGuard can monitor your upcoming deadlines."
     else:
+        score_factual_summary = (
+            f"{total_items} purchase(s) tracked, {items_with_active_warranty} with active warranties, "
+            f"{items_with_doc} with attached documents, and {items_missing_doc} missing backup files."
+            if total_items > 0
+            else f"0 purchases tracked and {active_subscriptions_count} active subscription(s) monitored."
+        )
+        weekly_factual_summary = (
+            f"{due_7d_count} deadline(s) due within 7 days"
+            + (f" ({format_inr(at_risk_7d_paise)} associated value)." if at_risk_7d_paise > 0 else ".")
+            + f" {expiring_warranties_30d} warranty coverage(s) expiring within 30 days, "
+            f"{items_missing_doc} purchase(s) missing documents, and {upcoming_sub_count_30d} subscription renewal(s) in 30 days"
+            + (f" ({format_inr(upcoming_sub_30d_paise)})." if upcoming_sub_30d_paise > 0 else ".")
+        )
         rec_parts = []
+        if total_items == 0:
+            rec_parts.append("Add a purchase record to calculate your Purchase Protection Score.")
         if items_missing_doc > 0:
             rec_parts.append(f"Attach invoices to the {items_missing_doc} purchase(s) missing backup files so claim details are ready.")
         if trials_72h > 0:
@@ -226,11 +306,26 @@ def build_protection_overview(
         default_recs = " ".join(rec_parts)
 
         if top_event:
-            default_suggestion = f"Prioritize {top_event} this week. {format_inr(at_risk_7d_paise)} in purchase value or upcoming renewals falls within the next 7 days."
+            default_suggestion = (
+                f"Prioritize {top_event} this week."
+                + (
+                    f" {format_inr(at_risk_7d_paise)} in purchase value or upcoming renewals falls within the next 7 days."
+                    if at_risk_7d_paise > 0
+                    else ""
+                )
+            )
         else:
-            default_suggestion = f"No urgent deadlines in the next 7 days. Estimated upcoming subscription charges over 30 days: {format_inr(upcoming_sub_30d_paise)}."
+            default_suggestion = (
+                f"No urgent deadlines in the next 7 days. Estimated upcoming subscription charges over 30 days: {format_inr(upcoming_sub_30d_paise)}."
+                if upcoming_sub_30d_paise > 0
+                else "No urgent deadlines in the next 7 days and no subscription charges scheduled over the next 30 days."
+            )
 
-    sig_raw = f"{total_items}:{items_missing_doc}:{active_warranties}:{expiring_warranties_30d}:{returns_closing_15d}:{trials_72h}:{at_risk_7d_paise}:{top_event}"
+    sig_raw = (
+        f"{total_items}:{total_score}:{items_missing_doc}:{active_warranties}:{expiring_warranties_30d}:"
+        f"{returns_closing_15d}:{active_subscriptions_count}:{trials_72h}:{due_7d_count}:{at_risk_7d_paise}:"
+        f"{upcoming_sub_30d_paise}:{top_event}"
+    )
     cache_key = f"{user.id}:{hashlib.sha256(sig_raw.encode('utf-8')).hexdigest()[:16]}"
     cached = _REPORT_CACHE.get(cache_key)
     recommendations = default_recs
@@ -241,21 +336,22 @@ def build_protection_overview(
         recommendations = str(cached[1]["recommendations"])
         weekly_suggestion = str(cached[1]["weekly_suggestion"])
         llm_used = bool(cached[1]["llm_used"])
-    elif (total_items > 0 or active_subs) and now is None:
+    elif has_records and now is None:
         client = GroqClient(settings)
         if client.enabled:
             nonce = secrets.token_hex(6)
             facts = {
-                "protection_score": total_score,
+                "protection_score": total_score if total_score is not None else "N/A (no purchases yet)",
                 "purchases_tracked": total_items,
                 "missing_invoices": items_missing_doc,
                 "active_warranties": active_warranties,
                 "warranties_expiring_30d": expiring_warranties_30d,
                 "returns_closing_15d": returns_closing_15d,
+                "active_subscriptions": active_subscriptions_count,
                 "trials_charging_72h": trials_72h,
                 "due_7d_count": due_7d_count,
-                "at_risk_7d": format_inr(at_risk_7d_paise),
-                "upcoming_sub_30d": format_inr(upcoming_sub_30d_paise),
+                "at_risk_7d": format_inr(at_risk_7d_paise) if at_risk_7d_paise > 0 else "None",
+                "upcoming_sub_30d": format_inr(upcoming_sub_30d_paise) if upcoming_sub_30d_paise > 0 else "None",
                 "top_priority": sanitize_untrusted_text(top_event or "None"),
             }
             system = (
@@ -287,6 +383,7 @@ def build_protection_overview(
             except Exception:
                 pass
 
+    narrative_source = "ai" if llm_used else "rules"
     return {
         "kpis": {
             "purchases_tracked": total_items,
@@ -295,24 +392,37 @@ def build_protection_overview(
             "expiring_warranties_30d": expiring_warranties_30d,
             "returns_closing_soon": returns_closing_15d,
             "nearest_return_days": nearest_return_days,
+            "active_subscriptions_count": active_subscriptions_count,
             "upcoming_subscription_30d_paise": upcoming_sub_30d_paise,
+            "upcoming_sub_count_30d": upcoming_sub_count_30d,
             "trials_charging_72h": trials_72h,
         },
         "alerts": visible_alerts,
         "alert_count": len(alerts),
         "protection_score": {
+            "status": score_status,
             "total_score": total_score,
             "breakdown": breakdown,
+            "calculation_note": calculation_note,
+            "factual_summary": score_factual_summary,
             "recommendations": recommendations,
+            "narrative_source": narrative_source,
             "llm_used": llm_used,
         },
         "weekly_report": {
+            "has_records": has_records,
             "range_label": f"{week_start.strftime('%d %b')} – {today.strftime('%d %b')}",
             "due_7d_count": due_7d_count,
             "at_risk_7d_paise": at_risk_7d_paise,
             "missing_docs_count": items_missing_doc,
+            "expiring_warranties_30d": expiring_warranties_30d,
+            "upcoming_sub_7d_paise": upcoming_sub_7d_paise,
+            "upcoming_sub_30d_paise": upcoming_sub_30d_paise,
+            "upcoming_sub_count_30d": upcoming_sub_count_30d,
             "top_priority_title": top_event,
+            "factual_summary": weekly_factual_summary,
             "suggestion": weekly_suggestion,
+            "narrative_source": narrative_source,
             "llm_used": llm_used,
         },
     }

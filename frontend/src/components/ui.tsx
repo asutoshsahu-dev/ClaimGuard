@@ -207,9 +207,19 @@ export function Input({ className = '', ...props }: InputHTMLAttributes<HTMLInpu
   return <input className={`h-10 ${controlBase} ${className}`} {...props} />
 }
 
-export function Select({ className = '', children, ...props }: SelectHTMLAttributes<HTMLSelectElement>) {
+export function Select({
+  className = '',
+  compact = false,
+  children,
+  ...props
+}: SelectHTMLAttributes<HTMLSelectElement> & { compact?: boolean }) {
+  const sizing = compact
+    ? 'h-7 w-auto rounded-md px-2 text-[12px]'
+    : 'h-10 w-full rounded-lg px-3 text-[14px]'
+  const shared =
+    'border border-[var(--border-strong)] bg-[var(--bg-surface)] text-[var(--ink-primary)] placeholder:text-[var(--ink-muted)] transition-colors duration-150 focus:border-[var(--accent)] focus:outline-none disabled:bg-[var(--bg-subtle)] disabled:opacity-70'
   return (
-    <select className={`h-10 ${controlBase} ${className}`} {...props}>
+    <select className={`${sizing} ${shared} ${className}`} {...props}>
       {children}
     </select>
   )
@@ -394,7 +404,7 @@ export function PageHeader({
   return (
     <div className="flex flex-col gap-3 sm:flex-row sm:items-end sm:justify-between">
       <div className="min-w-0">
-        <h1 className="text-[24px] font-medium leading-tight tracking-[-0.02em] text-[var(--ink-primary)]">
+        <h1 className="text-[24px] font-semibold leading-tight tracking-[-0.02em] text-[var(--ink-primary)]">
           {title}
         </h1>
         {subtitle ? (

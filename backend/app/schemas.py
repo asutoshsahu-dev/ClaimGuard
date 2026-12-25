@@ -359,6 +359,7 @@ class DocumentOut(BaseModel):
 
     id: UUID
     item_id: UUID | None
+    item_name: str | None = None
     original_filename: str
     mime_type: str
     file_size_bytes: int
@@ -372,6 +373,9 @@ class DocumentOut(BaseModel):
     processed_at: datetime | None
     duplicate_of_existing: bool = False
     has_text: bool = False
+    has_extraction: bool = False
+    extraction_provider: str | None = None
+    extraction_model: str | None = None
 
 
 class DocumentExtractionOut(BaseModel):

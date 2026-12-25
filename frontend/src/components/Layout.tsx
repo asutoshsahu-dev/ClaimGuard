@@ -101,7 +101,7 @@ export function Layout() {
         </button>
       </div>
 
-      <nav aria-label="Main navigation" className="flex-1 space-y-1">
+      <nav aria-label="Main navigation" className="flex-1 overflow-y-auto space-y-1">
         {PRIMARY_NAV.map(({ to, label, icon: Icon, end }) => (
           <NavLink
             key={to}

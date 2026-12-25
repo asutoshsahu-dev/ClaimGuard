@@ -44,14 +44,47 @@ def test_upload_security_duplicates_and_deletion(client: TestClient) -> None:
     assert up2.json()["duplicate_of_existing"] is True
     assert up2.json()["id"] == doc_id
 
-    # Cross-user download and deletion blocked
+    # Cross-user download, preview, and deletion blocked
     assert client.get(f"/api/v1/documents/{doc_id}/download", headers=bob).status_code == 404
+    assert client.get(f"/api/v1/documents/{doc_id}/preview", headers=bob).status_code == 404
     assert client.delete(f"/api/v1/documents/{doc_id}", headers=bob).status_code == 404
 
-    # Owner download works with nosniff header
+    # Owner download works with nosniff header; preview serves inline
     dl = client.get(f"/api/v1/documents/{doc_id}/download", headers=alice)
     assert dl.status_code == 200
     assert dl.headers["x-content-type-options"] == "nosniff"
+    assert "attachment" in dl.headers["content-disposition"]
+
+    pv = client.get(f"/api/v1/documents/{doc_id}/preview", headers=alice)
+    assert pv.status_code == 200
+    assert pv.headers["x-content-type-options"] == "nosniff"
+    assert pv.headers["content-disposition"].startswith("inline;")
+
+    # Link to purchase and confirm item_name + document_type filter
+    item = client.post(
+        "/api/v1/items",
+        headers=alice,
+        json={
+            "name": "Latitude Laptop",
+            "purchase_date": "2026-01-10",
+            "document_id": doc_id,
+        },
+    )
+    assert item.status_code == 201
+    retype = client.patch(
+        f"/api/v1/documents/{doc_id}",
+        headers=alice,
+        json={"document_type": "warranty_card"},
+    )
+    assert retype.status_code == 200
+    assert retype.json()["item_name"] == "Latitude Laptop"
+    assert retype.json()["has_extraction"] is True
+
+    filtered_match = client.get("/api/v1/documents?document_type=warranty_card", headers=alice).json()
+    assert len(filtered_match) == 1
+    assert filtered_match[0]["item_name"] == "Latitude Laptop"
+    filtered_miss = client.get("/api/v1/documents?document_type=service_record", headers=alice).json()
+    assert filtered_miss == []
 
     # Deleting document cascades chunks and removes search hit
     assert client.get("/api/v1/search?q=DUP-1", headers=alice).json()["hits"]
