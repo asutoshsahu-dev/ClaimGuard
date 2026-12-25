@@ -1278,4 +1278,105 @@ describe('ClaimGuard UI', () => {
     expect(await screen.findByText(/ThinkPad E14 — Battery/)).toBeInTheDocument()
     window.history.pushState({}, '', '/')
   })
+
+  it('hides Analyze plans and empty state when creating a subscription, and derives status from billing cycle', async () => {
+    const user = userEvent.setup()
+    localStorage.setItem('claimguard_access_token', 'tok-sub-create')
+    const captured: { body: Record<string, unknown> | null } = { body: null }
+    vi.stubGlobal(
+      'fetch',
+      vi.fn(async (input: RequestInfo | URL, init?: RequestInit) => {
+        const url = String(input)
+        if (url.endsWith('/api/v1/auth/me')) {
+          return new Response(
+            JSON.stringify({
+              id: 'u-sc',
+              name: 'Sub User',
+              email: 'sub@example.com',
+              timezone: 'Asia/Kolkata',
+              default_currency: 'INR',
+              in_app_notifications_enabled: true,
+              email_notifications_enabled: false,
+              reminder_days_json: [30, 7, 3, 1, 0],
+              created_at: '2026-12-25T00:00:00Z',
+            }),
+            { status: 200, headers: { 'Content-Type': 'application/json' } },
+          )
+        }
+        if (url.endsWith('/api/v1/subscriptions') && init?.method === 'POST') {
+          captured.body = JSON.parse(String(init.body || '{}'))
+          return new Response(
+            JSON.stringify({
+              id: 's-new',
+              service_name: 'Music Pro',
+              payment_method: 'UPI Autopay',
+              billing_cycle: 'monthly',
+              start_date: null,
+              trial_ends_at: null,
+              next_charge_at: '2027-01-10T10:00:00Z',
+              renewal_amount_paise: 19900,
+              currency: 'INR',
+              cancel_url: null,
+              status: 'paid_active',
+              notes: null,
+              hours_until_charge: 300,
+              high_risk_trial: false,
+              urgency: 'SAFE',
+              created_at: '2026-12-25T00:00:00Z',
+              updated_at: '2026-12-25T00:00:00Z',
+            }),
+            { status: 201, headers: { 'Content-Type': 'application/json' } },
+          )
+        }
+        if (url.endsWith('/api/v1/subscriptions')) {
+          return new Response(JSON.stringify([]), {
+            status: 200,
+            headers: { 'Content-Type': 'application/json' },
+          })
+        }
+        if (url.endsWith('/api/v1/dashboard/summary')) {
+          return new Response(
+            JSON.stringify({
+              returns_closing_soon: 0,
+              warranties_active: 0,
+              trials_charging_soon: 0,
+              trial_amount_at_risk_paise: 0,
+              unread_notifications: 0,
+              total_purchases: 0,
+              total_documents: 0,
+              onboarding: { has_purchase: false, has_document: false, has_warranty: false, has_subscription: false },
+              ai_status: { llm_enabled: false, llm_provider: 'heuristic', embeddings_enabled: false, ocr_available: false, email_enabled: false },
+            }),
+            { status: 200, headers: { 'Content-Type': 'application/json' } },
+          )
+        }
+        return new Response(JSON.stringify({}), { status: 200, headers: { 'Content-Type': 'application/json' } })
+      }),
+    )
+
+    window.history.pushState({}, '', '/subscriptions')
+    render(<App />)
+
+    expect(await screen.findByText('Track free trials, UPI Autopay, and recurring renewals.')).toBeInTheDocument()
+    expect(screen.queryByRole('button', { name: /analyze plans/i })).not.toBeInTheDocument()
+    expect(screen.getByText('No subscriptions tracked')).toBeInTheDocument()
+
+    await user.click(screen.getAllByRole('button', { name: /add trial or plan/i })[0])
+    expect(screen.getByRole('button', { name: /close form/i })).toBeInTheDocument()
+    expect(screen.queryByText('No subscriptions tracked')).not.toBeInTheDocument()
+    expect(screen.queryByLabelText(/^status$/i)).not.toBeInTheDocument()
+    expect(screen.getByText("Opens in a new tab when you're ready to cancel.")).toBeInTheDocument()
+
+    await user.type(screen.getByLabelText(/service name/i), 'Music Pro')
+    await user.type(screen.getByLabelText(/estimated renewal/i), '199')
+    await user.type(screen.getByLabelText(/next charge date & time/i), '2027-01-10T10:00')
+    await user.selectOptions(screen.getByLabelText(/billing cycle/i), 'monthly')
+    await user.click(screen.getByRole('button', { name: /save subscription/i }))
+
+    await waitFor(() => {
+      expect(captured.body?.status).toBe('paid_active')
+    })
+    expect(captured.body?.payment_method).toBe('UPI Autopay')
+    window.history.pushState({}, '', '/')
+  })
 })

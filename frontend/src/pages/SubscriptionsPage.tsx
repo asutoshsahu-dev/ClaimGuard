@@ -1,7 +1,7 @@
 import { useCallback, useEffect, useState, type FormEvent } from 'react'
-import { ExternalLink, Plus, Repeat, Trash2 } from 'lucide-react'
+import { ExternalLink, Plus, Repeat, Trash2, X } from 'lucide-react'
 import { api, ApiError } from '../api/client'
-import type { BillingCycle, Subscription, SubscriptionAnalysis, SubscriptionStatus } from '../api/types'
+import type { BillingCycle, Subscription, SubscriptionAnalysis } from '../api/types'
 import { useAuth } from '../app/AuthContext'
 import {
   Button,
@@ -20,9 +20,25 @@ import {
 } from '../components/ui'
 import { formatDateTime, formatPaise, rupeesInputToPaise } from '../lib/format'
 
+const PAYMENT_METHODS = [
+  'UPI Autopay',
+  'Credit Card',
+  'Debit Card',
+  'App Store / Play Store',
+  'Other',
+] as const
+
+const CURRENCY_SYMBOLS: Record<string, string> = {
+  INR: '₹',
+  USD: '$',
+  EUR: '€',
+  GBP: '£',
+}
+
 export function SubscriptionsPage() {
   const { user } = useAuth()
-  const currency = user?.default_currency || 'INR'
+  const currency = (user?.default_currency || 'INR').toUpperCase()
+  const currencySymbol = CURRENCY_SYMBOLS[currency] || '₹'
   const [subs, setSubs] = useState<Subscription[]>([])
   const [loading, setLoading] = useState(true)
   const [error, setError] = useState<string | null>(null)
@@ -35,14 +51,18 @@ export function SubscriptionsPage() {
 
   // Add subscription form
   const [serviceName, setServiceName] = useState('')
-  const [paymentMethod, setPaymentMethod] = useState('UPI Autopay')
+  const [paymentMethod, setPaymentMethod] = useState<string>('UPI Autopay')
   const [billingCycle, setBillingCycle] = useState<BillingCycle>('trial')
   const [nextChargeLocal, setNextChargeLocal] = useState('')
   const [amountRupees, setAmountRupees] = useState('')
   const [cancelUrl, setCancelUrl] = useState('')
-  const [statusVal, setStatusVal] = useState<SubscriptionStatus>('trial_active')
   const [formErrors, setFormErrors] = useState<Array<{ fieldId?: string; message: string }>>([])
   const [saving, setSaving] = useState(false)
+
+  const closeForm = () => {
+    setShowForm(false)
+    setFormErrors([])
+  }
 
   const load = useCallback(async () => {
     setLoading(true)
@@ -79,14 +99,16 @@ export function SubscriptionsPage() {
     try {
       await api.createSubscription({
         service_name: serviceName.trim(),
-        payment_method: paymentMethod.trim() || 'Unknown',
+        payment_method: paymentMethod || 'UPI Autopay',
         billing_cycle: billingCycle,
         next_charge_at: new Date(nextChargeLocal).toISOString(),
         renewal_amount_paise: paise!,
         cancel_url: cancelUrl.trim() || null,
-        status: statusVal,
+        status: billingCycle === 'trial' ? 'trial_active' : 'paid_active',
       })
       setServiceName('')
+      setPaymentMethod('UPI Autopay')
+      setBillingCycle('trial')
       setAmountRupees('')
       setCancelUrl('')
       setNextChargeLocal('')
@@ -146,14 +168,23 @@ export function SubscriptionsPage() {
     <div className="space-y-6">
       <PageHeader
         title="Subscriptions"
-        subtitle="Track free trials and recurring renewals. ClaimGuard sends reminders and links; it never cancels or charges on your behalf."
+        subtitle="Track free trials, UPI Autopay, and recurring renewals."
         actions={
           <div className="flex flex-wrap gap-2">
-            <Button variant="secondary" loading={analyzing} onClick={handleAnalyze}>
-              Analyze plans
-            </Button>
-            <Button onClick={() => setShowForm((v) => !v)}>
-              <Plus className="h-4 w-4" aria-hidden="true" />
+            {subs.length > 0 ? (
+              <Button variant="secondary" loading={analyzing} onClick={handleAnalyze}>
+                Analyze plans
+              </Button>
+            ) : null}
+            <Button
+              variant={showForm ? 'secondary' : 'primary'}
+              onClick={() => (showForm ? closeForm() : setShowForm(true))}
+            >
+              {showForm ? (
+                <X className="h-4 w-4" strokeWidth={1.8} aria-hidden="true" />
+              ) : (
+                <Plus className="h-4 w-4" strokeWidth={1.8} aria-hidden="true" />
+              )}
               <span>{showForm ? 'Close form' : 'Add trial or plan'}</span>
             </Button>
           </div>
@@ -199,11 +230,13 @@ export function SubscriptionsPage() {
       {error ? <NoticeBanner tone="danger">{error}</NoticeBanner> : null}
 
       {showForm ? (
-        <Card className="p-5">
+        <Card className="cg-fade-up max-w-[760px] p-5 sm:p-6">
           <form onSubmit={handleCreate} noValidate className="space-y-4">
-            <h2 className="text-[16px] font-medium text-[var(--ink-primary)]">Track a trial or subscription</h2>
+            <h2 className="text-[16px] font-medium text-[var(--ink-primary)]">
+              Track a trial or subscription
+            </h2>
             <ErrorSummary items={formErrors} />
-            <div className="grid grid-cols-1 gap-4 sm:grid-cols-2 lg:grid-cols-3">
+            <div className="grid grid-cols-1 items-start gap-4 sm:grid-cols-2">
               <Field id="sub-name" label="Service name" required>
                 <Input
                   id="sub-name"
@@ -213,22 +246,35 @@ export function SubscriptionsPage() {
                 />
               </Field>
               <Field id="sub-method" label="Payment method" required>
-                <Input
+                <Select
                   id="sub-method"
                   value={paymentMethod}
                   onChange={(e) => setPaymentMethod(e.target.value)}
-                  placeholder="UPI Autopay, HDFC Card"
-                />
+                >
+                  {PAYMENT_METHODS.map((method) => (
+                    <option key={method} value={method}>
+                      {method}
+                    </option>
+                  ))}
+                </Select>
               </Field>
-              <Field id="sub-amount" label="Estimated renewal (INR)" required>
-                <Input
-                  id="sub-amount"
-                  inputMode="decimal"
-                  value={amountRupees}
-                  onChange={(e) => setAmountRupees(e.target.value)}
-                  placeholder="699"
-                  className="font-mono-data"
-                />
+              <Field id="sub-amount" label="Estimated renewal" required>
+                <div className="relative">
+                  <span
+                    aria-hidden="true"
+                    className="pointer-events-none absolute left-3 top-1/2 -translate-y-1/2 text-[14px] text-[var(--ink-muted)]"
+                  >
+                    {currencySymbol}
+                  </span>
+                  <Input
+                    id="sub-amount"
+                    inputMode="decimal"
+                    value={amountRupees}
+                    onChange={(e) => setAmountRupees(e.target.value)}
+                    placeholder="699"
+                    className="font-mono-data pl-7"
+                  />
+                </div>
               </Field>
               <Field id="sub-date" label="Next charge date & time" required>
                 <Input
@@ -250,34 +296,25 @@ export function SubscriptionsPage() {
                   <option value="other">Other</option>
                 </Select>
               </Field>
-              <Field id="sub-status" label="Status">
-                <Select
-                  id="sub-status"
-                  value={statusVal}
-                  onChange={(e) => setStatusVal(e.target.value as SubscriptionStatus)}
-                >
-                  <option value="trial_active">Trial active</option>
-                  <option value="paid_active">Paid active</option>
-                  <option value="inactive">Inactive</option>
-                </Select>
+              <Field
+                id="sub-url"
+                label="Cancellation link (optional)"
+                hint="Opens in a new tab when you're ready to cancel."
+              >
+                <Input
+                  id="sub-url"
+                  type="url"
+                  value={cancelUrl}
+                  onChange={(e) => setCancelUrl(e.target.value)}
+                  placeholder="https://provider.example.com/cancel"
+                />
               </Field>
-              <div className="sm:col-span-2 lg:col-span-3">
-                <Field id="sub-url" label="Cancellation link (optional)" hint="Opened in a new tab so you can cancel directly with the provider.">
-                  <Input
-                    id="sub-url"
-                    type="url"
-                    value={cancelUrl}
-                    onChange={(e) => setCancelUrl(e.target.value)}
-                    placeholder="https://provider.example.com/account/cancel"
-                  />
-                </Field>
-              </div>
             </div>
-            <div className="flex gap-2">
+            <div className="flex flex-wrap gap-2 pt-1">
               <Button type="submit" loading={saving}>
                 Save subscription
               </Button>
-              <Button variant="secondary" onClick={() => setShowForm(false)}>
+              <Button variant="secondary" onClick={closeForm}>
                 Cancel
               </Button>
             </div>
@@ -288,12 +325,19 @@ export function SubscriptionsPage() {
       {loading ? (
         <SkeletonRows count={4} />
       ) : subs.length === 0 ? (
-        <EmptyState
-          icon={<Repeat className="h-8 w-8" strokeWidth={1.3} />}
-          title="No subscriptions tracked"
-          description="Record free trials or UPI Autopay mandates to get reminded before renewal."
-          action={<Button onClick={() => setShowForm(true)}>Add trial or plan</Button>}
-        />
+        !showForm ? (
+          <EmptyState
+            icon={<Repeat className="h-8 w-8" strokeWidth={1.3} />}
+            title="No subscriptions tracked"
+            description="Record free trials or UPI Autopay mandates to get reminded before renewal."
+            action={
+              <Button variant="secondary" onClick={() => setShowForm(true)}>
+                <Plus className="h-3.5 w-3.5" strokeWidth={1.8} aria-hidden="true" />
+                <span>Add trial or plan</span>
+              </Button>
+            }
+          />
+        ) : null
       ) : (
         <div className="space-y-6">
           <section aria-labelledby="active-subs-heading" className="space-y-3">
