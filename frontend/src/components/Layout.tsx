@@ -86,7 +86,7 @@ export function Layout() {
           to="/"
           className="flex items-center gap-2.5 text-[16px] font-semibold tracking-[-0.015em] text-[var(--ink-primary)]"
         >
-          <span className="flex h-7 w-7 items-center justify-center rounded-lg bg-[var(--accent)] text-white">
+          <span className="flex h-7 w-7 items-center justify-center rounded-lg bg-[var(--accent)] text-[var(--brand-mark-ink)]">
             <BrandMark className="h-4 w-4" />
           </span>
           <span>ClaimGuard</span>
@@ -125,7 +125,7 @@ export function Layout() {
                 <span className="flex-1 truncate">{label}</span>
                 {label === 'Notifications' && unreadCount > 0 ? (
                   <span
-                    className="font-mono-data rounded-md bg-[var(--accent)] px-1.5 py-0.5 text-[11px] font-medium text-white"
+                    className="font-mono-data rounded-md bg-[var(--btn-primary-bg)] px-1.5 py-0.5 text-[11px] font-medium text-[var(--btn-primary-ink)]"
                     aria-label={`${unreadCount} unread notifications`}
                   >
                     {unreadCount}
@@ -247,7 +247,7 @@ export function Layout() {
             <Menu className="h-5 w-5" strokeWidth={1.6} />
           </button>
           <NavLink to="/" className="flex items-center gap-2 text-[15px] font-semibold text-[var(--ink-primary)]">
-            <span className="flex h-6 w-6 items-center justify-center rounded-md bg-[var(--accent)] text-white">
+            <span className="flex h-6 w-6 items-center justify-center rounded-md bg-[var(--accent)] text-[var(--brand-mark-ink)]">
               <BrandMark className="h-3.5 w-3.5" />
             </span>
             <span>ClaimGuard</span>
@@ -259,7 +259,7 @@ export function Layout() {
           >
             <Bell className="h-5 w-5" strokeWidth={1.6} />
             {unreadCount > 0 ? (
-              <span className="font-mono-data absolute right-0.5 top-0.5 flex h-4 min-w-4 items-center justify-center rounded bg-[var(--accent)] px-1 text-[10px] font-medium text-white ring-2 ring-[var(--bg-surface)]">
+              <span className="font-mono-data absolute right-0.5 top-0.5 flex h-4 min-w-4 items-center justify-center rounded bg-[var(--btn-primary-bg)] px-1 text-[10px] font-medium text-[var(--btn-primary-ink)] ring-2 ring-[var(--bg-surface)]">
                 {unreadCount}
               </span>
             ) : null}

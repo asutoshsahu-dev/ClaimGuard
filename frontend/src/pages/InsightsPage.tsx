@@ -115,18 +115,21 @@ export function InsightsPage() {
                 {spending && spending.monthly_spending.length > 0 ? (
                   <ResponsiveContainer width="100%" height="100%">
                     <BarChart data={spending.monthly_spending}>
-                      <CartesianGrid strokeDasharray="3 3" stroke="rgba(15,23,42,0.08)" vertical={false} />
-                      <XAxis dataKey="month" tick={{ fontSize: 12, fill: '#576376' }} axisLine={false} tickLine={false} />
-                      <YAxis tick={{ fontSize: 12, fill: '#576376' }} axisLine={false} tickLine={false} />
+                      <CartesianGrid strokeDasharray="3 3" stroke="var(--border-subtle)" vertical={false} />
+                      <XAxis dataKey="month" tick={{ fontSize: 12, fill: 'var(--ink-muted)' }} axisLine={false} tickLine={false} />
+                      <YAxis tick={{ fontSize: 12, fill: 'var(--ink-muted)' }} axisLine={false} tickLine={false} />
                       <Tooltip
+                        cursor={{ fill: 'var(--bg-subtle)' }}
                         formatter={(value) => [`₹${Number(value ?? 0).toLocaleString('en-IN')}`, 'Spending']}
                         contentStyle={{
                           borderRadius: 8,
-                          border: '1px solid rgba(15,23,42,0.12)',
+                          border: '1px solid var(--border-strong)',
+                          backgroundColor: 'var(--bg-surface)',
+                          color: 'var(--ink-primary)',
                           fontSize: 13,
                         }}
                       />
-                      <Bar dataKey="amount_rupees" fill="#1e3a8a" radius={[4, 4, 0, 0]} maxBarSize={44} />
+                      <Bar dataKey="amount_rupees" fill="var(--accent)" radius={[4, 4, 0, 0]} maxBarSize={44} />
                     </BarChart>
                   </ResponsiveContainer>
                 ) : (

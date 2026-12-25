@@ -223,7 +223,7 @@ export function AssistantPage() {
                   <div
                     className={`max-w-[85%] rounded-xl px-4 py-3 text-[13px] leading-relaxed ${
                       m.role === 'user'
-                        ? 'bg-[var(--accent)] text-white'
+                        ? 'bg-[var(--btn-primary-bg)] text-[var(--btn-primary-ink)]'
                         : 'border border-[var(--border-subtle)] bg-[var(--bg-subtle)] text-[var(--ink-primary)]'
                     }`}
                   >
