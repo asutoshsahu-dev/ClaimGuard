@@ -60,7 +60,7 @@ export function PurchasesPage() {
         actions={
           <Link
             to="/purchases/new"
-            className="inline-flex h-9 items-center gap-2 rounded-lg bg-[var(--accent)] px-3.5 text-[14px] font-medium text-white transition-colors duration-150 hover:bg-[var(--accent-hover)]"
+            className="inline-flex h-9 items-center gap-2 rounded-lg bg-[var(--btn-primary-bg)] px-3.5 text-[14px] font-medium text-[var(--btn-primary-ink)] transition-colors duration-150 hover:bg-[var(--btn-primary-hover)]"
           >
             <Plus className="h-4 w-4" strokeWidth={1.7} aria-hidden="true" />
             <span>Add purchase</span>
@@ -118,7 +118,7 @@ export function PurchasesPage() {
             !q ? (
               <Link
                 to="/purchases/new"
-                className="inline-flex h-9 items-center rounded-lg bg-[var(--accent)] px-4 text-[14px] font-medium text-white hover:bg-[var(--accent-hover)]"
+                className="inline-flex h-9 items-center rounded-lg bg-[var(--btn-primary-bg)] px-4 text-[14px] font-medium text-[var(--btn-primary-ink)] hover:bg-[var(--btn-primary-hover)]"
               >
                 Add purchase
               </Link>

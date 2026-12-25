@@ -64,7 +64,8 @@ export const Button = forwardRef<HTMLButtonElement, ButtonProps>(function Button
     md: 'h-9 px-4 text-[14px]',
   }
   const variants: Record<ButtonVariant, string> = {
-    primary: 'bg-[var(--accent)] text-white hover:bg-[var(--accent-hover)]',
+    primary:
+      'bg-[var(--btn-primary-bg)] text-[var(--btn-primary-ink)] hover:bg-[var(--btn-primary-hover)]',
     secondary:
       'bg-[var(--bg-secondary-btn)] text-[var(--ink-primary)] border border-[var(--border-strong)] hover:bg-[var(--bg-hover)]',
     ghost: 'text-[var(--ink-secondary)] hover:bg-[var(--bg-subtle)] hover:text-[var(--ink-primary)]',

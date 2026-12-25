@@ -1,7 +1,10 @@
 import hashlib
 import io
+import os
 import re
 import shutil
+import subprocess
+import tempfile
 import uuid
 from pathlib import Path
 
@@ -49,10 +52,16 @@ def sanitize_filename(filename: str | None) -> str:
     return (cleaned or "invoice")[:200]
 
 
+def _is_windows_ocr_available() -> bool:
+    return os.name == "nt" and shutil.which("powershell") is not None
+
+
 def is_ocr_available(settings: Settings) -> bool:
-    if settings.tesseract_cmd:
-        return Path(settings.tesseract_cmd).exists()
-    return shutil.which("tesseract") is not None
+    if settings.tesseract_cmd and Path(settings.tesseract_cmd).exists():
+        return True
+    if shutil.which("tesseract") is not None:
+        return True
+    return _is_windows_ocr_available()
 
 
 def _preprocess_for_ocr(img: Image.Image) -> Image.Image:
@@ -60,18 +69,98 @@ def _preprocess_for_ocr(img: Image.Image) -> Image.Image:
     return ImageOps.autocontrast(gray)
 
 
-def _run_ocr_on_image_bytes(data: bytes, settings: Settings) -> str:
-    if not is_ocr_available(settings):
-        raise RuntimeError(
-            "OCR engine (Tesseract) is not installed on this server. Upload a text-based PDF or enter purchase details manually."
+def _run_windows_ocr(png_bytes: bytes) -> str:
+    """Offline Windows built-in OCR fallback when Tesseract is not installed."""
+    script = (
+        "[Console]::OutputEncoding = [System.Text.Encoding]::UTF8; "
+        "$ErrorActionPreference = 'Stop'; "
+        "Add-Type -AssemblyName System.Runtime.WindowsRuntime; "
+        "$asTask = ([System.WindowsRuntimeSystemExtensions].GetMethods() | Where-Object { "
+        "$_.Name -eq 'AsTask' -and $_.GetParameters().Count -eq 1 -and "
+        "$_.GetParameters()[0].ParameterType.Name -eq 'IAsyncOperation`1' })[0]; "
+        "function Await($op, $t) { "
+        "$task = $asTask.MakeGenericMethod($t).Invoke($null, @($op)); "
+        "$task.Wait(); $task.Result }; "
+        "[Windows.Storage.Streams.InMemoryRandomAccessStream, Windows.Storage.Streams, ContentType=WindowsRuntime] | Out-Null; "
+        "[Windows.Storage.Streams.DataWriter, Windows.Storage.Streams, ContentType=WindowsRuntime] | Out-Null; "
+        "[Windows.Graphics.Imaging.BitmapDecoder, Windows.Graphics.Imaging, ContentType=WindowsRuntime] | Out-Null; "
+        "[Windows.Graphics.Imaging.SoftwareBitmap, Windows.Graphics.Imaging, ContentType=WindowsRuntime] | Out-Null; "
+        "[Windows.Media.Ocr.OcrEngine, Windows.Media.Ocr, ContentType=WindowsRuntime] | Out-Null; "
+        "$bytes = [System.IO.File]::ReadAllBytes($env:CG_OCR_PATH); "
+        "$stream = New-Object Windows.Storage.Streams.InMemoryRandomAccessStream; "
+        "$writer = New-Object Windows.Storage.Streams.DataWriter($stream); "
+        "$writer.WriteBytes($bytes); "
+        "$null = Await ($writer.StoreAsync()) ([UInt32]); "
+        "$null = $writer.DetachStream(); "
+        "$stream.Seek(0); "
+        "$decoder = Await ([Windows.Graphics.Imaging.BitmapDecoder]::CreateAsync($stream)) ([Windows.Graphics.Imaging.BitmapDecoder]); "
+        "$bmp = Await ($decoder.GetSoftwareBitmapAsync()) ([Windows.Graphics.Imaging.SoftwareBitmap]); "
+        "$bgra = [Windows.Graphics.Imaging.SoftwareBitmap]::Convert("
+        "$bmp, [Windows.Graphics.Imaging.BitmapPixelFormat]::Bgra8, "
+        "[Windows.Graphics.Imaging.BitmapAlphaMode]::Premultiplied); "
+        "$engine = [Windows.Media.Ocr.OcrEngine]::TryCreateFromUserProfileLanguages(); "
+        "if ($null -eq $engine) { "
+        "$lang = New-Object Windows.Globalization.Language('en-US'); "
+        "$engine = [Windows.Media.Ocr.OcrEngine]::TryCreateFromLanguage($lang) }; "
+        "$result = Await ($engine.RecognizeAsync($bgra)) ([Windows.Media.Ocr.OcrResult]); "
+        "foreach ($line in $result.Lines) { Write-Output $line.Text }"
+    )
+    tmp_path: str | None = None
+    try:
+        with tempfile.NamedTemporaryFile(suffix=".png", delete=False) as tmp:
+            tmp.write(png_bytes)
+            tmp_path = tmp.name
+        env = os.environ.copy()
+        env["CG_OCR_PATH"] = tmp_path
+        proc = subprocess.run(
+            ["powershell", "-NoProfile", "-NonInteractive", "-Command", script],
+            env=env,
+            capture_output=True,
+            text=True,
+            encoding="utf-8",
+            errors="replace",
+            timeout=20,
+            check=False,
         )
-    import pytesseract
+        if proc.returncode != 0:
+            raise RuntimeError(
+                "Could not read text from this image. Upload a text-based PDF, paste the text, or enter details manually."
+            )
+        return (proc.stdout or "").strip()
+    finally:
+        if tmp_path and os.path.exists(tmp_path):
+            try:
+                os.remove(tmp_path)
+            except OSError:
+                pass
 
-    if settings.tesseract_cmd:
-        pytesseract.pytesseract.tesseract_cmd = settings.tesseract_cmd
+
+def _run_ocr_on_image_bytes(data: bytes, settings: Settings) -> str:
+    has_tesseract = bool(
+        (settings.tesseract_cmd and Path(settings.tesseract_cmd).exists())
+        or shutil.which("tesseract") is not None
+    )
     with Image.open(io.BytesIO(data)) as raw_img:
         processed = _preprocess_for_ocr(raw_img)
-        return str(pytesseract.image_to_string(processed))
+        if has_tesseract:
+            import pytesseract
+
+            if settings.tesseract_cmd:
+                pytesseract.pytesseract.tesseract_cmd = settings.tesseract_cmd
+            text = str(pytesseract.image_to_string(processed)).strip()
+        elif _is_windows_ocr_available():
+            buf = io.BytesIO()
+            processed.save(buf, format="PNG")
+            text = _run_windows_ocr(buf.getvalue())
+        else:
+            raise RuntimeError(
+                "Image text reading isn't available right now. Upload a text-based PDF, paste the text, or enter details manually."
+            )
+    if not text:
+        raise RuntimeError(
+            "No readable text found in this image. Upload a clearer photo, paste the text, or enter details manually."
+        )
+    return text
 
 
 def extract_pages_from_bytes(data: bytes, mime_type: str, settings: Settings) -> list[dict[str, object]]:

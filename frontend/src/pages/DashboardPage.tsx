@@ -170,14 +170,14 @@ export function DashboardPage() {
           <>
             <Link
               to="/purchases/new?tab=upload"
-              className="inline-flex h-9 items-center gap-2 rounded-lg border border-[var(--border-strong)] bg-[var(--bg-surface)] px-3.5 text-[13px] font-medium text-[var(--ink-primary)] transition-colors duration-150 hover:bg-[var(--bg-subtle)]"
+              className="inline-flex h-9 items-center gap-2 rounded-lg border border-[var(--border-strong)] bg-[var(--bg-secondary-btn)] px-3.5 text-[13px] font-medium text-[var(--ink-primary)] transition-colors duration-150 hover:bg-[var(--bg-hover)]"
             >
               <Upload className="h-4 w-4 text-[var(--ink-muted)]" strokeWidth={1.6} aria-hidden="true" />
               <span>Upload invoice</span>
             </Link>
             <Link
               to="/purchases/new"
-              className="inline-flex h-9 items-center gap-2 rounded-lg bg-[var(--accent)] px-3.5 text-[13px] font-medium text-white transition-colors duration-150 hover:bg-[var(--accent-hover)]"
+              className="inline-flex h-9 items-center gap-2 rounded-lg bg-[var(--btn-primary-bg)] px-3.5 text-[13px] font-medium text-[var(--btn-primary-ink)] transition-colors duration-150 hover:bg-[var(--btn-primary-hover)]"
             >
               <Plus className="h-4 w-4" strokeWidth={1.8} aria-hidden="true" />
               <span>Add purchase</span>
@@ -205,7 +205,7 @@ export function DashboardPage() {
         >
           <div className="flex items-center justify-between gap-2">
             <span className="text-[13px] text-[var(--ink-secondary)]">Purchases Tracked</span>
-            <Package className="h-4 w-4 text-[var(--accent)]" strokeWidth={1.6} aria-hidden="true" />
+            <Package className="h-4 w-4 text-[var(--ink-muted)]" strokeWidth={1.6} aria-hidden="true" />
           </div>
           <p className="font-mono-data mt-2.5 text-[26px] font-semibold leading-none text-[var(--ink-primary)]">
             {kpis ? kpis.purchases_tracked : '—'}
@@ -227,7 +227,7 @@ export function DashboardPage() {
         >
           <div className="flex items-center justify-between gap-2">
             <span className="text-[13px] text-[var(--ink-secondary)]">Active Warranties</span>
-            <ShieldCheck className="h-4 w-4 text-[var(--accent)]" strokeWidth={1.6} aria-hidden="true" />
+            <ShieldCheck className="h-4 w-4 text-[var(--ink-muted)]" strokeWidth={1.6} aria-hidden="true" />
           </div>
           <p className="font-mono-data mt-2.5 text-[26px] font-semibold leading-none text-[var(--ink-primary)]">
             {kpis ? kpis.active_warranties : '—'}
@@ -249,11 +249,7 @@ export function DashboardPage() {
         >
           <div className="flex items-center justify-between gap-2">
             <span className="text-[13px] text-[var(--ink-secondary)]">Returns Closing Soon</span>
-            <RotateCcw
-              className={`h-4 w-4 ${kpis && kpis.returns_closing_soon > 0 ? 'text-[var(--crit-ink)]' : 'text-[var(--ink-muted)]'}`}
-              strokeWidth={1.6}
-              aria-hidden="true"
-            />
+            <RotateCcw className="h-4 w-4 text-[var(--ink-muted)]" strokeWidth={1.6} aria-hidden="true" />
           </div>
           <p className="font-mono-data mt-2.5 text-[26px] font-semibold leading-none text-[var(--ink-primary)]">
             {kpis ? kpis.returns_closing_soon : '—'}
@@ -275,11 +271,7 @@ export function DashboardPage() {
         >
           <div className="flex items-center justify-between gap-2">
             <span className="text-[13px] text-[var(--ink-secondary)]">Upcoming Subscriptions</span>
-            <Repeat
-              className={`h-4 w-4 ${kpis && kpis.trials_charging_72h > 0 ? 'text-[var(--soon-ink)]' : 'text-[var(--accent)]'}`}
-              strokeWidth={1.6}
-              aria-hidden="true"
-            />
+            <Repeat className="h-4 w-4 text-[var(--ink-muted)]" strokeWidth={1.6} aria-hidden="true" />
           </div>
           <p className="font-mono-data mt-2.5 text-[26px] font-semibold leading-none text-[var(--ink-primary)]">
             {kpis
@@ -358,14 +350,16 @@ export function DashboardPage() {
                 Purchase Protection Score
               </h2>
               {score ? (
-                <span className="inline-flex items-center gap-1 rounded-md bg-[var(--accent-soft)] px-2 py-0.5 text-[11px] font-medium text-[var(--accent-ink)]">
-                  <Sparkles className="h-3 w-3" strokeWidth={1.7} aria-hidden="true" />
-                  {score.status === 'setup'
-                    ? 'Setup'
-                    : score.narrative_source === 'ai'
-                      ? 'Verified data + AI note'
-                      : 'Verified data'}
-                </span>
+                score.status === 'setup' ? (
+                  <span className="inline-flex items-center rounded-md border border-[var(--border-subtle)] bg-[var(--bg-subtle)] px-2 py-0.5 text-[11px] font-medium text-[var(--ink-muted)]">
+                    Setup
+                  </span>
+                ) : (
+                  <span className="inline-flex items-center gap-1 rounded-md bg-[var(--accent-soft)] px-2 py-0.5 text-[11px] font-medium text-[var(--accent-ink)]">
+                    <Sparkles className="h-3 w-3" strokeWidth={1.7} aria-hidden="true" />
+                    {score.narrative_source === 'ai' ? 'Verified data + AI note' : 'Verified data'}
+                  </span>
+                )
               ) : null}
             </div>
 
@@ -377,7 +371,7 @@ export function DashboardPage() {
               <div className="mt-5 space-y-5">
                 <div className="rounded-xl border border-dashed border-[var(--border-strong)] bg-[var(--bg-subtle)] p-5 text-center">
                   <ShieldCheck
-                    className="mx-auto h-8 w-8 text-[var(--accent)]"
+                    className="mx-auto h-8 w-8 text-[var(--ink-muted)]"
                     strokeWidth={1.5}
                     aria-hidden="true"
                   />
@@ -390,14 +384,14 @@ export function DashboardPage() {
                   <div className="mt-4 flex flex-wrap justify-center gap-2">
                     <Link
                       to="/purchases/new?tab=upload"
-                      className="inline-flex h-9 items-center gap-2 rounded-lg bg-[var(--accent)] px-3.5 text-[13px] font-medium text-white hover:bg-[var(--accent-hover)]"
+                      className="inline-flex h-9 items-center gap-2 rounded-lg border border-[var(--border-strong)] bg-[var(--bg-secondary-btn)] px-3.5 text-[13px] font-medium text-[var(--ink-primary)] hover:bg-[var(--bg-hover)]"
                     >
-                      <Upload className="h-3.5 w-3.5" aria-hidden="true" />
+                      <Upload className="h-3.5 w-3.5 text-[var(--ink-muted)]" aria-hidden="true" />
                       Upload invoice
                     </Link>
                     <Link
                       to="/purchases/new"
-                      className="inline-flex h-9 items-center gap-2 rounded-lg border border-[var(--border-strong)] bg-[var(--bg-surface)] px-3.5 text-[13px] font-medium text-[var(--ink-primary)] hover:bg-[var(--bg-hover)]"
+                      className="inline-flex h-9 items-center gap-2 rounded-lg border border-[var(--border-subtle)] bg-transparent px-3.5 text-[13px] font-medium text-[var(--ink-secondary)] hover:bg-[var(--bg-hover)] hover:text-[var(--ink-primary)]"
                     >
                       <Plus className="h-3.5 w-3.5" aria-hidden="true" />
                       Add purchase
@@ -513,14 +507,16 @@ export function DashboardPage() {
                 ) : null}
               </div>
               {report ? (
-                <span className="inline-flex shrink-0 items-center gap-1 rounded-md bg-[var(--accent-soft)] px-2 py-0.5 text-[11px] font-medium text-[var(--accent-ink)]">
-                  <Sparkles className="h-3 w-3" strokeWidth={1.7} aria-hidden="true" />
-                  {!report.has_records
-                    ? 'Onboarding'
-                    : report.narrative_source === 'ai'
-                      ? 'AI'
-                      : 'Summary'}
-                </span>
+                !report.has_records ? (
+                  <span className="inline-flex shrink-0 items-center rounded-md border border-[var(--border-subtle)] bg-[var(--bg-subtle)] px-2 py-0.5 text-[11px] font-medium text-[var(--ink-muted)]">
+                    Onboarding
+                  </span>
+                ) : (
+                  <span className="inline-flex shrink-0 items-center gap-1 rounded-md bg-[var(--accent-soft)] px-2 py-0.5 text-[11px] font-medium text-[var(--accent-ink)]">
+                    <Sparkles className="h-3 w-3" strokeWidth={1.7} aria-hidden="true" />
+                    {report.narrative_source === 'ai' ? 'AI' : 'Summary'}
+                  </span>
+                )
               ) : null}
             </div>
 
@@ -542,13 +538,13 @@ export function DashboardPage() {
                 <div className="mt-4 flex flex-wrap justify-center gap-2">
                   <Link
                     to="/purchases/new?tab=upload"
-                    className="inline-flex h-8 items-center gap-1.5 rounded-lg bg-[var(--accent)] px-3 text-[12px] font-medium text-white hover:bg-[var(--accent-hover)]"
+                    className="inline-flex h-8 items-center gap-1.5 rounded-lg border border-[var(--border-strong)] bg-[var(--bg-secondary-btn)] px-3 text-[12px] font-medium text-[var(--ink-primary)] hover:bg-[var(--bg-hover)]"
                   >
                     Upload invoice
                   </Link>
                   <Link
                     to="/subscriptions"
-                    className="inline-flex h-8 items-center gap-1.5 rounded-lg border border-[var(--border-strong)] bg-[var(--bg-surface)] px-3 text-[12px] font-medium text-[var(--ink-primary)] hover:bg-[var(--bg-hover)]"
+                    className="inline-flex h-8 items-center gap-1.5 rounded-lg border border-[var(--border-subtle)] bg-transparent px-3 text-[12px] font-medium text-[var(--ink-secondary)] hover:bg-[var(--bg-hover)] hover:text-[var(--ink-primary)]"
                   >
                     Add subscription
                   </Link>
@@ -677,7 +673,7 @@ export function DashboardPage() {
               action={
                 <Link
                   to="/purchases/new"
-                  className="inline-flex h-9 items-center gap-2 rounded-lg bg-[var(--accent)] px-4 text-[13px] font-medium text-white hover:bg-[var(--accent-hover)]"
+                  className="inline-flex h-9 items-center gap-2 rounded-lg border border-[var(--border-strong)] bg-[var(--bg-secondary-btn)] px-4 text-[13px] font-medium text-[var(--ink-primary)] hover:bg-[var(--bg-hover)]"
                 >
                   Add purchase
                 </Link>

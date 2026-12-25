@@ -165,7 +165,7 @@ export function PurchaseDetailPage() {
           <>
             <Link
               to={`/purchases/${item.id}/claim-pack`}
-              className="inline-flex h-9 items-center gap-2 rounded-lg bg-[var(--accent)] px-3.5 text-[14px] font-medium text-white transition-colors duration-150 hover:bg-[var(--accent-hover)]"
+              className="inline-flex h-9 items-center gap-2 rounded-lg bg-[var(--btn-primary-bg)] px-3.5 text-[14px] font-medium text-[var(--btn-primary-ink)] transition-colors duration-150 hover:bg-[var(--btn-primary-hover)]"
             >
               <FileText className="h-4 w-4" strokeWidth={1.6} aria-hidden="true" />
               <span>Generate claim pack</span>

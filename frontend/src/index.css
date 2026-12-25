@@ -14,6 +14,9 @@
   --bg-hover: #e8e9ed;
   --bg-input: #ffffff;
   --bg-secondary-btn: #ffffff;
+  --btn-primary-bg: #1e3a8a;
+  --btn-primary-hover: #172e6e;
+  --btn-primary-ink: #ffffff;
   --bg-nav-active: #eef3fb;
   --ink-nav-active: #1e3a8a;
   --icon-nav-active: #1e3a8a;
@@ -74,6 +77,9 @@ html[data-theme="dark"] {
   --bg-hover: #222226;
   --bg-input: #18181b;
   --bg-secondary-btn: #18181b;
+  --btn-primary-bg: #f4f4f5;
+  --btn-primary-hover: #e4e4e7;
+  --btn-primary-ink: #09090b;
   --bg-nav-active: #1c1c20;
   --ink-nav-active: #f4f4f5;
   --icon-nav-active: #f4f4f5;
