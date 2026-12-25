@@ -7,7 +7,12 @@ from sqlalchemy.orm import Session
 
 from app.config import Settings
 from app.integrations.embeddings import get_embedding_provider
-from app.integrations.llm import get_rag_answerer
+from app.integrations.llm import (
+    _SAFE_INJECTION_REFUSAL,
+    detect_prompt_injection,
+    get_rag_answerer,
+    is_off_topic_question,
+)
 from app.models import Document, DocumentChunk, Item, User
 from app.schemas import AskResponse, Citation, SearchHit, SearchResponse
 
@@ -130,9 +135,15 @@ def retrieve_user_chunks(
     for chunk, doc in candidates:
         kw = _keyword_score(chunk.content, query, terms)
         vec = vector_scores.get(chunk.id, 0.0)
-        combined = (0.55 * vec + 0.45 * kw) if retrieval_mode == "hybrid" else kw
-        if combined > 0.0:
-            ranked.append((chunk, doc, round(combined, 4)))
+        # Require substantive lexical relevance when using keyword mode so stray common words do not drag unrelated docs in
+        min_kw = 0.4 if len(terms) >= 3 else 0.5
+        if retrieval_mode == "keyword":
+            if kw >= min_kw:
+                ranked.append((chunk, doc, round(kw, 4)))
+        else:
+            combined = 0.55 * vec + 0.45 * kw
+            if combined >= 0.35 or kw >= min_kw:
+                ranked.append((chunk, doc, round(combined, 4)))
 
     ranked.sort(key=lambda item: item[2], reverse=True)
     return ranked[:limit], retrieval_mode
@@ -224,6 +235,16 @@ def ask_documents(
     *,
     document_id: uuid.UUID | None = None,
 ) -> AskResponse:
+    if detect_prompt_injection(question) or is_off_topic_question(question):
+        return AskResponse(
+            answer=_SAFE_INJECTION_REFUSAL,
+            citations=[],
+            insufficient_evidence=True,
+            retrieval_mode="keyword",
+            llm_used=False,
+            notice="ClaimGuard only answers questions grounded in your own uploaded documents.",
+        )
+
     terms = _tokenize(question)
     results, mode = retrieve_user_chunks(db, user, question, settings, document_id=document_id, limit=5)
 
@@ -260,12 +281,35 @@ def ask_documents(
                 )
                 for idx in res.cited_chunk_indexes
             ]
+            if res.blocked_reason == "ungrounded_number_blocked":
+                # Fall back to verbatim excerpts instead of returning unverified numbers
+                citations = [
+                    Citation(
+                        document_id=excerpts[idx - 1]["document_id"],
+                        document_name=str(excerpts[idx - 1]["document_name"]),
+                        page_number=excerpts[idx - 1]["page_number"],
+                        excerpt=_best_snippet(str(excerpts[idx - 1]["content"]), terms, 260),
+                    )
+                    for idx in res.cited_chunk_indexes
+                ]
+                return AskResponse(
+                    answer="A generated claim could not be verified verbatim against the cited page, so here are the exact source excerpts:\n"
+                    + "\n".join(
+                        f"- {c.document_name} (p.{c.page_number or '?'}): \"{c.excerpt}\""
+                        for c in citations
+                    ),
+                    citations=citations,
+                    insufficient_evidence=False,
+                    retrieval_mode=mode,
+                    llm_used=True,
+                    notice="Verify dates and policy terms directly on the cited source page before filing a claim.",
+                )
             return AskResponse(
                 answer=res.answer,
                 citations=citations,
                 insufficient_evidence=res.insufficient_evidence or not citations,
                 retrieval_mode=mode,
-                llm_used=True,
+                llm_used=res.blocked_reason != "input_guard_blocked",
                 notice="Verify dates and policy terms directly on the cited source page before filing a claim.",
             )
         except Exception:
