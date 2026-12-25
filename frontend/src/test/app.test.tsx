@@ -208,8 +208,16 @@ describe('ClaimGuard UI', () => {
       expect(screen.getByRole('heading', { name: 'Dashboard' })).toBeInTheDocument()
     })
     expect(screen.queryByText(/demo mode/i)).not.toBeInTheDocument()
-    expect(screen.getByText('Purchase Protection Score')).toBeInTheDocument()
-    expect(screen.getByText('Weekly Protection Report')).toBeInTheDocument()
+    expect(screen.getByText('Returns Closing Soon')).toBeInTheDocument()
+    expect(screen.getByText('Active Warranties')).toBeInTheDocument()
+    expect(screen.getByText('Trials Charging Soon')).toBeInTheDocument()
+    expect(screen.getByText('Trial Amount at Risk')).toBeInTheDocument()
+    expect(screen.getByRole('heading', { name: 'Deadline Timeline' })).toBeInTheDocument()
+    expect(screen.getByRole('heading', { name: 'Recent Purchases' })).toBeInTheDocument()
+    expect(screen.getByRole('heading', { name: 'Charging within 72 hours' })).toBeInTheDocument()
+    expect(screen.queryByText('Purchase Protection Score')).not.toBeInTheDocument()
+    expect(screen.queryByText('Weekly Protection Report')).not.toBeInTheDocument()
+    expect(screen.queryByText('AI Copilot')).not.toBeInTheDocument()
     expect(screen.getAllByText('Gel-Kayano 31 — Return window').length).toBeGreaterThanOrEqual(1)
     expect(screen.getByText('Critical')).toBeInTheDocument()
   })
@@ -484,14 +492,140 @@ describe('ClaimGuard UI', () => {
     window.history.pushState({}, '', '/')
     render(<App />)
 
+    expect(await screen.findByText(/no upcoming deadlines yet\./i)).toBeInTheDocument()
+    expect(screen.getByText('0 of 4 completed')).toBeInTheDocument()
+    expect(screen.getByText(/no charges due in the next 72 hours\./i)).toBeInTheDocument()
+    expect(screen.getByText('₹0')).toBeInTheDocument()
+    expect(screen.getAllByText('0').length).toBeGreaterThanOrEqual(3)
+    expect(screen.queryByText('Purchase Protection Score')).not.toBeInTheDocument()
+    expect(screen.queryByText('Weekly Protection Report')).not.toBeInTheDocument()
+    expect(screen.queryByText('AI Copilot')).not.toBeInTheDocument()
+  })
+
+  it('shows Purchase Protection Score and Weekly Protection Report setup states on Insights', async () => {
+    localStorage.setItem('claimguard_access_token', 'tok-insights')
+    vi.stubGlobal(
+      'fetch',
+      vi.fn(async (input: RequestInfo | URL) => {
+        const url = String(input)
+        if (url.endsWith('/api/v1/auth/me')) {
+          return new Response(
+            JSON.stringify({
+              id: 'u-ins',
+              name: 'New User',
+              email: 'new@example.com',
+              timezone: 'Asia/Kolkata',
+              email_notifications_enabled: false,
+              reminder_days_json: [30, 7, 3, 1, 0],
+              created_at: '2026-12-25T00:00:00Z',
+            }),
+            { status: 200, headers: { 'Content-Type': 'application/json' } },
+          )
+        }
+        if (url.endsWith('/api/v1/insights/overview')) {
+          return new Response(
+            JSON.stringify({
+              total_purchases: 0,
+              total_purchase_paise: 0,
+              monthly_purchase_paise: 0,
+              annual_purchase_paise: 0,
+              active_warranties: 0,
+              expiring_warranties_30d: 0,
+              returns_closing_soon: 0,
+              active_subscriptions: 0,
+              upcoming_subscription_30d_paise: 0,
+              annual_subscription_paise: 0,
+            }),
+            { status: 200, headers: { 'Content-Type': 'application/json' } },
+          )
+        }
+        if (url.endsWith('/api/v1/insights/spending')) {
+          return new Response(
+            JSON.stringify({ monthly_spending: [], by_category: [], subscriptions: [] }),
+            { status: 200, headers: { 'Content-Type': 'application/json' } },
+          )
+        }
+        if (url.endsWith('/api/v1/insights/warranties')) {
+          return new Response(
+            JSON.stringify({ status_counts: {}, by_type: {} }),
+            { status: 200, headers: { 'Content-Type': 'application/json' } },
+          )
+        }
+        if (url.endsWith('/api/v1/dashboard/protection-overview')) {
+          return new Response(
+            JSON.stringify({
+              kpis: {
+                purchases_tracked: 0,
+                total_purchase_paise: 0,
+                active_warranties: 0,
+                expiring_warranties_30d: 0,
+                returns_closing_soon: 0,
+                nearest_return_days: null,
+                active_subscriptions_count: 0,
+                upcoming_subscription_30d_paise: 0,
+                upcoming_sub_count_30d: 0,
+                trials_charging_72h: 0,
+              },
+              alerts: [],
+              alert_count: 0,
+              protection_score: {
+                status: 'setup',
+                total_score: null,
+                breakdown: [
+                  { key: 'warranty_coverage', label: 'Warranty Coverage', weight: 28, score: null, detail: 'Insufficient data — add a purchase' },
+                  { key: 'deadline_readiness', label: 'Deadline Readiness', weight: 20, score: null, detail: 'No deadlines recorded yet' },
+                ],
+                calculation_note: 'Calculated only after at least one purchase is recorded.',
+                factual_summary: 'No purchases or subscriptions recorded yet.',
+                recommendations: 'Add your first purchase.',
+                narrative_source: 'rules',
+                llm_used: false,
+              },
+              weekly_report: {
+                has_records: false,
+                range_label: '18 Dec – 25 Dec',
+                due_7d_count: 0,
+                at_risk_7d_paise: 0,
+                missing_docs_count: 0,
+                expiring_warranties_30d: 0,
+                upcoming_sub_7d_paise: 0,
+                upcoming_sub_30d_paise: 0,
+                upcoming_sub_count_30d: 0,
+                top_priority_title: null,
+                factual_summary: 'No purchases or active subscriptions tracked.',
+                suggestion: 'Upload an invoice to start.',
+                narrative_source: 'rules',
+                llm_used: false,
+              },
+            }),
+            { status: 200, headers: { 'Content-Type': 'application/json' } },
+          )
+        }
+        return new Response(
+          JSON.stringify({
+            returns_closing_soon: 0,
+            warranties_active: 0,
+            trials_charging_soon: 0,
+            trial_amount_at_risk_paise: 0,
+            unread_notifications: 0,
+            total_purchases: 0,
+            total_documents: 0,
+            onboarding: { has_purchase: false, has_document: false, has_warranty: false, has_subscription: false },
+            ai_status: { llm_enabled: false, llm_provider: 'heuristic', embeddings_enabled: false, ocr_available: false, email_enabled: false },
+          }),
+          { status: 200, headers: { 'Content-Type': 'application/json' } },
+        )
+      }),
+    )
+
+    window.history.pushState({}, '', '/insights')
+    render(<App />)
+
     expect(await screen.findByText(/set up your protection score/i)).toBeInTheDocument()
     expect(screen.getByText(/no activity this week/i)).toBeInTheDocument()
-    expect(screen.getByText(/track your first purchase to calculate your score\./i)).toBeInTheDocument()
     expect(screen.getAllByText('N/A').length).toBeGreaterThanOrEqual(2)
-    expect(screen.getAllByText('0').length).toBeGreaterThanOrEqual(4)
-    expect(screen.queryByText('₹0')).not.toBeInTheDocument()
     expect(screen.queryByText('100')).not.toBeInTheDocument()
-    expect(screen.queryByText('Find my laptop invoice')).not.toBeInTheDocument()
+    window.history.pushState({}, '', '/')
   })
 
   it('disables Document Q&A and hides battery suggestions when no processed documents exist', async () => {

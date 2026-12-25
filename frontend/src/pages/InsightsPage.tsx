@@ -10,8 +10,14 @@ import {
   YAxis,
 } from 'recharts'
 import { api, ApiError } from '../api/client'
-import type { InsightsOverview, InsightsSpending, InsightsWarranties } from '../api/types'
+import type {
+  InsightsOverview,
+  InsightsSpending,
+  InsightsWarranties,
+  ProtectionOverview,
+} from '../api/types'
 import { useAuth } from '../app/AuthContext'
+import { ProtectionAnalyticsSection } from '../components/ProtectionAnalytics'
 import { Card, EmptyState, NoticeBanner, PageHeader, SkeletonRows, Tag } from '../components/ui'
 import { formatPaise } from '../lib/format'
 
@@ -19,6 +25,7 @@ export function InsightsPage() {
   const { user } = useAuth()
   const currency = user?.default_currency || 'INR'
   const [overview, setOverview] = useState<InsightsOverview | null>(null)
+  const [protection, setProtection] = useState<ProtectionOverview | null>(null)
   const [spending, setSpending] = useState<InsightsSpending | null>(null)
   const [warranties, setWarranties] = useState<InsightsWarranties | null>(null)
   const [loading, setLoading] = useState(true)
@@ -26,12 +33,18 @@ export function InsightsPage() {
 
   useEffect(() => {
     let active = true
-    Promise.all([api.insightsOverview(), api.insightsSpending(), api.insightsWarranties()])
-      .then(([ov, sp, wt]) => {
+    Promise.all([
+      api.insightsOverview(),
+      api.insightsSpending(),
+      api.insightsWarranties(),
+      api.protectionOverview().catch(() => null),
+    ])
+      .then(([ov, sp, wt, prot]) => {
         if (!active) return
         setOverview(ov)
         setSpending(sp)
         setWarranties(wt)
+        setProtection(prot)
       })
       .catch((err) => {
         if (active) setError(err instanceof ApiError ? err.message : 'Could not load insights.')
@@ -63,6 +76,8 @@ export function InsightsPage() {
       />
 
       {error ? <NoticeBanner tone="danger">{error}</NoticeBanner> : null}
+
+      <ProtectionAnalyticsSection overview={protection} loading={loading} currency={currency} />
 
       {overview && overview.total_purchases === 0 && overview.active_subscriptions === 0 ? (
         <EmptyState
