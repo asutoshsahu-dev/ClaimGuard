@@ -153,20 +153,20 @@ export function DocumentsPage() {
     setError(null)
     const validationErr = validateUploadFile(file)
     if (validationErr) {
-      upload.fail(validationErr, file.name)
+      upload.fail(validationErr, file.name, 'inline')
       return
     }
-    upload.start(file.name)
+    upload.start(file.name, file.size)
     try {
       const uploaded = await api.uploadDocument(file)
       await load()
       if (uploaded.processing_status === 'failed' && uploaded.processing_error) {
-        upload.fail(uploaded.processing_error, uploaded.original_filename)
+        upload.fail(uploaded.processing_error, uploaded.original_filename, 'inline')
       } else {
-        upload.succeed('Document uploaded — ready for review.')
+        upload.succeed('Document uploaded — ready for review.', 'toast')
       }
     } catch (err) {
-      upload.fail(friendlyUploadError(err, 'Upload failed. Please try again.'), file.name)
+      upload.fail(friendlyUploadError(err, 'Upload failed. Please try again.'), file.name, 'inline')
     }
   }
 

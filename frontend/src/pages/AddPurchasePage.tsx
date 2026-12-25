@@ -22,13 +22,14 @@ import {
   Textarea,
 } from '../components/ui'
 import {
+  AnimatedCheckmark,
   friendlyUploadError,
+  humanizeExtractionWarning,
   UploadProgressCard,
-  UploadToast,
   useUploadFeedback,
   validateUploadFile,
 } from '../components/UploadFeedback'
-import { normalizeExtractedDate, rupeesInputToPaise } from '../lib/format'
+import { formatFileSize, normalizeExtractedDate, rupeesInputToPaise } from '../lib/format'
 
 interface CoverageDraft {
   part_name: string
@@ -152,12 +153,12 @@ export function AddPurchasePage() {
     setParseError(null)
     const validationErr = validateUploadFile(file)
     if (validationErr) {
-      upload.fail(validationErr, file.name)
+      upload.fail(validationErr, file.name, 'inline')
       setParseError(validationErr)
       return
     }
     setParsing(true)
-    upload.start(file.name)
+    upload.start(file.name, file.size)
     try {
       const res = await api.parseInvoiceFile(file)
       applyExtraction(
@@ -167,17 +168,26 @@ export function AddPurchasePage() {
       )
       if (res.document.processing_status === 'failed' && res.document.processing_error) {
         setParseError(res.document.processing_error)
-        upload.fail(res.document.processing_error, res.document.original_filename)
+        upload.fail(res.document.processing_error, res.document.original_filename, 'inline')
       } else {
-        upload.succeed('Document uploaded — ready for review.')
+        upload.succeed('Invoice uploaded — ready for review.', 'inline')
       }
     } catch (err) {
       const msg = friendlyUploadError(err, 'Upload failed. Please try again.')
       setParseError(msg)
-      upload.fail(msg, file.name)
+      upload.fail(msg, file.name, 'inline')
     } finally {
       setParsing(false)
     }
+  }
+
+  const handleRemoveUploaded = () => {
+    upload.reset()
+    lastFileRef.current = null
+    setDocumentId(null)
+    setExtraction(null)
+    setDuplicateNotice(false)
+    setParseError(null)
   }
 
   const handleDrop = (e: DragEvent) => {
@@ -300,7 +310,7 @@ export function AddPurchasePage() {
     <div className="space-y-6">
       <PageHeader
         title="Add purchase"
-        subtitle="Upload an invoice to prefill fields, paste confirmation text, or enter everything manually. Nothing is saved until you confirm."
+        subtitle="Upload an invoice, paste text, or enter details manually."
       />
 
       <div className="inline-flex rounded-lg border border-[var(--border-subtle)] bg-[var(--bg-subtle)] p-1" role="tablist" aria-label="Input method">
@@ -328,47 +338,122 @@ export function AddPurchasePage() {
 
       {tab === 'upload' ? (
         <Card className="p-5">
+          <input
+            ref={fileInputRef}
+            type="file"
+            accept=".pdf,.jpg,.jpeg,.png,.webp,application/pdf,image/jpeg,image/png,image/webp"
+            disabled={upload.isBusy || parsing}
+            className="sr-only"
+            onChange={(e) => {
+              const file = e.target.files?.[0]
+              if (file) void handleFile(file)
+              e.target.value = ''
+            }}
+          />
+
           <div
+            className={`relative flex min-h-[188px] flex-col justify-center rounded-xl border border-dashed transition-[border-color,background-color] duration-300 ease-[cubic-bezier(0.16,1,0.3,1)] ${
+              upload.phase === 'success'
+                ? 'border-[var(--success-border)] bg-[var(--success-bg)] px-5 py-6'
+                : dragActive
+                  ? 'border-[var(--accent)] bg-[var(--bg-hover)] px-6 py-8'
+                  : 'border-[var(--border-strong)] bg-[var(--bg-subtle)] px-6 py-8'
+            }`}
             onDragOver={(e) => {
               e.preventDefault()
-              setDragActive(true)
+              if (!upload.isBusy) setDragActive(true)
             }}
             onDragLeave={() => setDragActive(false)}
             onDrop={handleDrop}
-            className={`flex flex-col items-center justify-center rounded-xl border border-dashed px-6 py-10 text-center transition-colors duration-150 ${
-              dragActive
-                ? 'border-[var(--accent)] bg-[var(--accent-soft)]'
-                : 'border-[var(--border-strong)] bg-[var(--bg-subtle)]'
-            }`}
           >
-            <FileUp className="h-7 w-7 text-[var(--ink-muted)]" strokeWidth={1.5} aria-hidden="true" />
-            <p className="mt-3 text-[14px] font-medium text-[var(--ink-primary)]">
-              Drop a PDF, JPG, PNG, or WEBP invoice here
-            </p>
-            <p className="mt-1 text-[12px] text-[var(--ink-muted)]">Maximum file size 10 MB. Files remain private to your account.</p>
-            <input
-              ref={fileInputRef}
-              type="file"
-              accept=".pdf,.jpg,.jpeg,.png,.webp,application/pdf,image/jpeg,image/png,image/webp"
-              disabled={upload.isBusy || parsing}
-              className="sr-only"
-              onChange={(e) => {
-                const file = e.target.files?.[0]
-                if (file) void handleFile(file)
-                e.target.value = ''
-              }}
-            />
-            <Button
-              variant="secondary"
-              loading={upload.isBusy || parsing}
-              disabled={upload.isBusy || parsing}
-              className="mt-4"
-              onClick={() => fileInputRef.current?.click()}
-            >
-              Choose file
-            </Button>
+            {upload.phase === 'uploading' || upload.phase === 'extracting' ? (
+              <div
+                role="status"
+                aria-live="polite"
+                className="cg-fade-up mx-auto w-full max-w-md space-y-3 text-left"
+              >
+                <div className="flex items-center justify-between gap-3">
+                  <div className="min-w-0">
+                    <p className="truncate text-[14px] font-medium text-[var(--ink-primary)]">
+                      {upload.fileName}
+                    </p>
+                    {upload.fileSize > 0 ? (
+                      <p className="font-mono-data text-[12px] text-[var(--ink-muted)]">
+                        {formatFileSize(upload.fileSize)}
+                      </p>
+                    ) : null}
+                  </div>
+                  <span
+                    key={upload.phase}
+                    className="cg-fade-up shrink-0 text-[12px] font-medium text-[var(--ink-secondary)]"
+                  >
+                    {upload.phase === 'extracting' ? 'Reading invoice...' : 'Uploading...'}
+                  </span>
+                </div>
+                <div className="h-1.5 w-full overflow-hidden rounded-full bg-[var(--ring-track)]">
+                  <div className="cg-progress-bar h-full w-2/5 rounded-full" />
+                </div>
+              </div>
+            ) : upload.phase === 'success' ? (
+              <div className="cg-fade-up flex flex-col gap-3 sm:flex-row sm:items-center sm:justify-between">
+                <div className="flex min-w-0 items-center gap-3">
+                  <AnimatedCheckmark className="h-6 w-6" />
+                  <div className="min-w-0">
+                    <p className="truncate text-[14px] font-medium text-[var(--success-ink)]">
+                      {upload.fileName || 'Invoice uploaded'}
+                    </p>
+                    <p className="font-mono-data text-[12px] text-[var(--success-ink)] opacity-85">
+                      {upload.fileSize > 0 ? `${formatFileSize(upload.fileSize)} · ` : ''}
+                      Ready for review
+                    </p>
+                  </div>
+                </div>
+                <div className="flex shrink-0 items-center gap-2">
+                  <Button
+                    size="sm"
+                    variant="secondary"
+                    onClick={() => fileInputRef.current?.click()}
+                  >
+                    Replace
+                  </Button>
+                  <Button
+                    size="sm"
+                    variant="ghost"
+                    className="text-[var(--success-ink)] hover:bg-black/5 dark:hover:bg-white/10"
+                    onClick={handleRemoveUploaded}
+                  >
+                    Remove
+                  </Button>
+                </div>
+              </div>
+            ) : (
+              <div className="cg-fade-up flex flex-col items-center justify-center text-center">
+                <FileUp
+                  className={`h-7 w-7 transition-transform duration-300 ease-[cubic-bezier(0.16,1,0.3,1)] ${
+                    dragActive ? '-translate-y-0.5 text-[var(--accent)]' : 'text-[var(--ink-muted)]'
+                  }`}
+                  strokeWidth={1.5}
+                  aria-hidden="true"
+                />
+                <p className="mt-3 text-[14px] font-medium text-[var(--ink-primary)]">
+                  Drop a PDF, JPG, PNG, or WEBP invoice here
+                </p>
+                <p className="mt-1 text-[12px] text-[var(--ink-muted)]">
+                  Maximum file size 10 MB. Files remain private to your account.
+                </p>
+                <Button
+                  variant="secondary"
+                  disabled={upload.isBusy || parsing}
+                  className="mt-4"
+                  onClick={() => fileInputRef.current?.click()}
+                >
+                  Choose file
+                </Button>
+              </div>
+            )}
           </div>
-          {upload.phase !== 'idle' ? (
+
+          {upload.phase === 'error' ? (
             <div className="mt-4">
               <UploadProgressCard
                 phase={upload.phase}
@@ -378,12 +463,11 @@ export function AddPurchasePage() {
                 onDismiss={upload.reset}
               />
             </div>
-          ) : parseError ? (
+          ) : parseError && upload.phase === 'idle' ? (
             <div className="mt-4">
               <NoticeBanner tone="warn">{parseError}</NoticeBanner>
             </div>
           ) : null}
-          <UploadToast toast={upload.toast} onDismiss={upload.dismissToast} />
         </Card>
       ) : null}
 
@@ -416,7 +500,7 @@ export function AddPurchasePage() {
       {extraction?.warnings?.length ? (
         <NoticeBanner tone="warn">
           <ul className="list-disc space-y-1 pl-4">
-            {extraction.warnings.map((w, i) => (
+            {Array.from(new Set(extraction.warnings.map(humanizeExtractionWarning))).map((w, i) => (
               <li key={i}>{w}</li>
             ))}
           </ul>

@@ -4,6 +4,7 @@ import { Download, ExternalLink, FileText, X } from 'lucide-react'
 import { api, ApiError } from '../api/client'
 import type { DocumentExtractionResponse, DocumentRecord, ExtractedField } from '../api/types'
 import { Button, NoticeBanner, SkeletonRows, Tag } from './ui'
+import { humanizeExtractionWarning } from './UploadFeedback'
 import { formatDate, formatFileSize } from '../lib/format'
 
 const EXTRACTION_LABELS: Array<{ key: keyof DocumentExtractionResponse['extraction']; label: string }> = [
@@ -263,7 +264,7 @@ export function DocumentPreviewModal({
               {extraction.extraction.warnings.length > 0 ? (
                 <NoticeBanner tone="warn">
                   <ul className="list-disc space-y-0.5 pl-4">
-                    {extraction.extraction.warnings.map((w, idx) => (
+                    {Array.from(new Set(extraction.extraction.warnings.map(humanizeExtractionWarning))).map((w, idx) => (
                       <li key={idx}>{w}</li>
                     ))}
                   </ul>

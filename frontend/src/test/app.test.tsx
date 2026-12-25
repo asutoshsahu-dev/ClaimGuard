@@ -3,6 +3,7 @@ import { render, screen, waitFor } from '@testing-library/react'
 import userEvent from '@testing-library/user-event'
 import { App } from '../app/App'
 import { formatPaise, normalizeExtractedDate, rupeesInputToPaise } from '../lib/format'
+import { humanizeExtractionWarning } from '../components/UploadFeedback'
 
 describe('currency and date helpers', () => {
   it('formats paise in Indian numbering format without floating-point errors', () => {
@@ -11,6 +12,12 @@ describe('currency and date helpers', () => {
     expect(rupeesInputToPaise('1,299.50')).toBe(129950)
     expect(rupeesInputToPaise('invalid')).toBeNull()
     expect(normalizeExtractedDate('31/01/2026')).toBe('2026-01-31')
+  })
+
+  it('turns raw technical extraction warnings into human-friendly copy', () => {
+    expect(
+      humanizeExtractionWarning('Document does not contain invoice information; all extracted fields are null.'),
+    ).toBe('No invoice details found in this file. You can enter the details below manually.')
   })
 })
 
@@ -756,16 +763,17 @@ describe('ClaimGuard UI', () => {
 
     const fileInput = document.querySelector('input[type="file"]') as HTMLInputElement
 
-    // Unsupported file triggers inline error + Retry button
+    // Unsupported file triggers inline error + Retry button (single message, no duplicate toast)
     await user.upload(fileInput, new File(['hello'], 'notes.exe', { type: 'application/x-msdownload' }))
-    expect(await screen.findAllByText(/unsupported file type/i)).toHaveLength(2)
+    expect(await screen.findByText(/unsupported file type/i)).toBeInTheDocument()
     expect(screen.getByRole('button', { name: /^retry$/i })).toBeInTheDocument()
     expect(uploadCalls).toBe(0)
 
-    // Valid PDF shows Uploading... then success toast
+    // Valid PDF shows Uploading... then settles to a single bottom-right toast
     await user.upload(fileInput, new File(['%PDF-1.4\n'], 'invoice.pdf', { type: 'application/pdf' }))
     expect(await screen.findByText(/uploading\.\.\./i)).toBeInTheDocument()
     expect(await screen.findByText(/document uploaded — ready for review\./i)).toBeInTheDocument()
+    expect(screen.queryByText(/invoice\.pdf — ready for review\./i)).not.toBeInTheDocument()
     expect(uploadCalls).toBe(1)
     window.history.pushState({}, '', '/')
   })

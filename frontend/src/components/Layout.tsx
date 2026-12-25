@@ -110,7 +110,7 @@ export function Layout() {
             className={({ isActive }) =>
               `flex h-9 items-center gap-2.5 rounded-lg px-2.5 text-[14px] transition-colors duration-150 ${
                 isActive
-                  ? 'bg-[var(--accent-soft)] font-medium text-[var(--accent-ink)]'
+                  ? 'bg-[var(--bg-nav-active)] font-medium text-[var(--ink-nav-active)]'
                   : 'text-[var(--ink-secondary)] hover:bg-[var(--bg-subtle)] hover:text-[var(--ink-primary)]'
               }`
             }
@@ -118,7 +118,7 @@ export function Layout() {
             {({ isActive }) => (
               <>
                 <Icon
-                  className={`h-4 w-4 shrink-0 ${isActive ? 'text-[var(--accent)]' : 'text-[var(--ink-muted)]'}`}
+                  className={`h-4 w-4 shrink-0 ${isActive ? 'text-[var(--icon-nav-active)]' : 'text-[var(--ink-muted)]'}`}
                   strokeWidth={1.6}
                   aria-hidden="true"
                 />
@@ -174,7 +174,7 @@ export function Layout() {
           className={({ isActive }) =>
             `flex h-9 items-center gap-2.5 rounded-lg px-2.5 text-[14px] transition-colors duration-150 ${
               isActive
-                ? 'bg-[var(--accent-soft)] font-medium text-[var(--accent-ink)]'
+                ? 'bg-[var(--bg-nav-active)] font-medium text-[var(--ink-nav-active)]'
                 : 'text-[var(--ink-secondary)] hover:bg-[var(--bg-subtle)] hover:text-[var(--ink-primary)]'
             }`
           }

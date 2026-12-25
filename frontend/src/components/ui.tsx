@@ -66,7 +66,7 @@ export const Button = forwardRef<HTMLButtonElement, ButtonProps>(function Button
   const variants: Record<ButtonVariant, string> = {
     primary: 'bg-[var(--accent)] text-white hover:bg-[var(--accent-hover)]',
     secondary:
-      'bg-[var(--bg-surface)] text-[var(--ink-primary)] border border-[var(--border-strong)] hover:bg-[var(--bg-subtle)]',
+      'bg-[var(--bg-secondary-btn)] text-[var(--ink-primary)] border border-[var(--border-strong)] hover:bg-[var(--bg-hover)]',
     ghost: 'text-[var(--ink-secondary)] hover:bg-[var(--bg-subtle)] hover:text-[var(--ink-primary)]',
     danger: 'bg-[var(--crit-ink)] text-white hover:bg-[#912018]',
   }
@@ -201,7 +201,7 @@ export function Field({
 }
 
 const controlBase =
-  'w-full rounded-lg border border-[var(--border-strong)] bg-[var(--bg-surface)] px-3 text-[14px] text-[var(--ink-primary)] placeholder:text-[var(--ink-muted)] transition-colors duration-150 focus:border-[var(--accent)] focus:outline-none disabled:bg-[var(--bg-subtle)] disabled:opacity-70'
+  'w-full rounded-lg border border-[var(--border-strong)] bg-[var(--bg-input)] px-3 text-[14px] text-[var(--ink-primary)] placeholder:text-[var(--ink-muted)] transition-colors duration-150 focus:border-[var(--accent)] focus:outline-none disabled:bg-[var(--bg-subtle)] disabled:opacity-70'
 
 export function Input({ className = '', ...props }: InputHTMLAttributes<HTMLInputElement>) {
   return <input className={`h-10 ${controlBase} ${className}`} {...props} />
@@ -217,7 +217,7 @@ export function Select({
     ? 'h-7 w-auto rounded-md px-2 text-[12px]'
     : 'h-10 w-full rounded-lg px-3 text-[14px]'
   const shared =
-    'border border-[var(--border-strong)] bg-[var(--bg-surface)] text-[var(--ink-primary)] placeholder:text-[var(--ink-muted)] transition-colors duration-150 focus:border-[var(--accent)] focus:outline-none disabled:bg-[var(--bg-subtle)] disabled:opacity-70'
+    'border border-[var(--border-strong)] bg-[var(--bg-input)] text-[var(--ink-primary)] placeholder:text-[var(--ink-muted)] transition-colors duration-150 focus:border-[var(--accent)] focus:outline-none disabled:bg-[var(--bg-subtle)] disabled:opacity-70'
   return (
     <select className={`${sizing} ${shared} ${className}`} {...props}>
       {children}
@@ -276,7 +276,7 @@ export function NoticeBanner({
 }) {
   const styles = {
     neutral: 'border-[var(--border-subtle)] bg-[var(--bg-subtle)] text-[var(--ink-secondary)]',
-    success: 'border-[var(--safe-border)] bg-[var(--safe-bg)] text-[var(--safe-ink)]',
+    success: 'border-[var(--success-border)] bg-[var(--success-bg)] text-[var(--success-ink)]',
     warn: 'border-[var(--soon-border)] bg-[var(--soon-bg)] text-[var(--soon-ink)]',
     danger: 'border-[var(--crit-border)] bg-[var(--crit-bg)] text-[var(--crit-ink)]',
   }

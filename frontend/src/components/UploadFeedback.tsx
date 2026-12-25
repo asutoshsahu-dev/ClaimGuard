@@ -1,5 +1,5 @@
 import { useCallback, useEffect, useRef, useState } from 'react'
-import { AlertCircle, CheckCircle2, Loader2, RefreshCw, X } from 'lucide-react'
+import { AlertCircle, Loader2, RefreshCw, X } from 'lucide-react'
 import { ApiError } from '../api/client'
 import { Button } from './ui'
 
@@ -8,6 +8,34 @@ export type UploadPhase = 'idle' | 'uploading' | 'extracting' | 'success' | 'err
 export interface UploadToastState {
   tone: 'success' | 'error'
   message: string
+}
+
+export function AnimatedCheckmark({ className = 'h-4 w-4' }: { className?: string }) {
+  return (
+    <svg
+      viewBox="0 0 24 24"
+      fill="none"
+      className={`${className} shrink-0 text-[var(--success-icon)]`}
+      aria-hidden="true"
+    >
+      <circle cx="12" cy="12" r="9.5" stroke="currentColor" strokeWidth="1.75" opacity="0.3" />
+      <path
+        d="M7.5 12.4L10.6 15.5L16.8 9"
+        stroke="currentColor"
+        strokeWidth="2.1"
+        strokeLinecap="round"
+        strokeLinejoin="round"
+        className="cg-check-draw"
+      />
+    </svg>
+  )
+}
+
+export function humanizeExtractionWarning(raw: string): string {
+  if (/does not contain invoice|all (extracted )?fields are null|no invoice (data|info|details)/i.test(raw)) {
+    return 'No invoice details found in this file. You can enter the details below manually.'
+  }
+  return raw
 }
 
 export function friendlyUploadError(err: unknown, fallback = 'Upload failed. Please try again.'): string {
@@ -50,20 +78,16 @@ export function validateUploadFile(file: File, maxBytes = 10 * 1024 * 1024): str
 export function useUploadFeedback() {
   const [phase, setPhase] = useState<UploadPhase>('idle')
   const [fileName, setFileName] = useState<string>('')
+  const [fileSize, setFileSize] = useState<number>(0)
   const [errorMessage, setErrorMessage] = useState<string | null>(null)
   const [toast, setToast] = useState<UploadToastState | null>(null)
   const extractTimerRef = useRef<number | null>(null)
-  const resetTimerRef = useRef<number | null>(null)
   const toastTimerRef = useRef<number | null>(null)
 
   const clearTimers = useCallback(() => {
     if (extractTimerRef.current !== null) {
       window.clearTimeout(extractTimerRef.current)
       extractTimerRef.current = null
-    }
-    if (resetTimerRef.current !== null) {
-      window.clearTimeout(resetTimerRef.current)
-      resetTimerRef.current = null
     }
   }, [])
 
@@ -83,48 +107,62 @@ export function useUploadFeedback() {
   }, [clearTimers])
 
   const start = useCallback(
-    (name: string) => {
+    (name: string, size = 0) => {
       clearTimers()
+      dismissToast()
       setFileName(name)
+      setFileSize(size)
       setErrorMessage(null)
       setPhase('uploading')
       extractTimerRef.current = window.setTimeout(() => {
         setPhase((prev) => (prev === 'uploading' ? 'extracting' : prev))
       }, 650)
     },
-    [clearTimers],
+    [clearTimers, dismissToast],
   )
 
+  /**
+   * Call with `mode: 'inline'` to settle inside the upload card (no toast),
+   * or `mode: 'toast'` to reset the inline bar and show only the bottom-right toast.
+   */
   const succeed = useCallback(
-    (message = 'Document uploaded — ready for review.') => {
+    (
+      message = 'Document uploaded — ready for review.',
+      mode: 'inline' | 'toast' = 'inline',
+    ) => {
       clearTimers()
-      setPhase('success')
       setErrorMessage(null)
-      if (toastTimerRef.current !== null) window.clearTimeout(toastTimerRef.current)
-      setToast({ tone: 'success', message })
-      toastTimerRef.current = window.setTimeout(() => {
-        setToast(null)
-        toastTimerRef.current = null
-      }, 4000)
-      resetTimerRef.current = window.setTimeout(() => {
-        setPhase((prev) => (prev === 'success' ? 'idle' : prev))
-      }, 3200)
+      if (mode === 'toast') {
+        setPhase('idle')
+        if (toastTimerRef.current !== null) window.clearTimeout(toastTimerRef.current)
+        setToast({ tone: 'success', message })
+        toastTimerRef.current = window.setTimeout(() => {
+          setToast(null)
+          toastTimerRef.current = null
+        }, 4000)
+      } else {
+        setPhase('success')
+      }
     },
     [clearTimers],
   )
 
   const fail = useCallback(
-    (message: string, name?: string) => {
+    (message: string, name?: string, mode: 'inline' | 'toast' = 'inline') => {
       clearTimers()
       if (name) setFileName(name)
-      setPhase('error')
       setErrorMessage(message)
-      if (toastTimerRef.current !== null) window.clearTimeout(toastTimerRef.current)
-      setToast({ tone: 'error', message })
-      toastTimerRef.current = window.setTimeout(() => {
-        setToast(null)
-        toastTimerRef.current = null
-      }, 5000)
+      if (mode === 'toast') {
+        setPhase('idle')
+        if (toastTimerRef.current !== null) window.clearTimeout(toastTimerRef.current)
+        setToast({ tone: 'error', message })
+        toastTimerRef.current = window.setTimeout(() => {
+          setToast(null)
+          toastTimerRef.current = null
+        }, 5000)
+      } else {
+        setPhase('error')
+      }
     },
     [clearTimers],
   )
@@ -132,6 +170,8 @@ export function useUploadFeedback() {
   const reset = useCallback(() => {
     clearTimers()
     setPhase('idle')
+    setFileName('')
+    setFileSize(0)
     setErrorMessage(null)
   }, [clearTimers])
 
@@ -140,6 +180,7 @@ export function useUploadFeedback() {
   return {
     phase,
     fileName,
+    fileSize,
     errorMessage,
     toast,
     isBusy,
@@ -164,22 +205,22 @@ export function UploadProgressCard({
   onRetry?: () => void
   onDismiss?: () => void
 }) {
-  if (phase === 'idle') return null
+  if (phase === 'idle' || phase === 'success') return null
 
   if (phase === 'error') {
     return (
       <div
         role="alert"
-        className="flex flex-wrap items-center justify-between gap-3 rounded-xl border border-[var(--crit-border)] bg-[var(--crit-bg)] px-4 py-3 text-[13px] text-[var(--crit-ink)]"
+        className="cg-fade-up flex flex-wrap items-center justify-between gap-3 rounded-xl border border-[var(--crit-border)] bg-[var(--crit-bg)] px-4 py-3 text-[13px] text-[var(--crit-ink)]"
       >
         <div className="flex min-w-0 items-start gap-2.5">
           <AlertCircle className="mt-0.5 h-4 w-4 shrink-0" strokeWidth={1.7} aria-hidden="true" />
           <div className="min-w-0">
-            <p className="font-medium truncate">{fileName ? `${fileName}` : 'Upload failed'}</p>
+            <p className="truncate font-medium">{fileName || 'Upload failed'}</p>
             <p className="text-[12px] opacity-90">{errorMessage || 'Upload failed. Please try again.'}</p>
           </div>
         </div>
-        <div className="flex items-center gap-2 shrink-0">
+        <div className="flex shrink-0 items-center gap-2">
           {onRetry ? (
             <Button size="sm" variant="secondary" onClick={onRetry}>
               <RefreshCw className="h-3.5 w-3.5" aria-hidden="true" />
@@ -201,33 +242,13 @@ export function UploadProgressCard({
     )
   }
 
-  if (phase === 'success') {
-    return (
-      <div
-        role="status"
-        className="flex items-center justify-between gap-3 rounded-xl border border-emerald-200 bg-emerald-50 px-4 py-3 text-[13px] text-emerald-800 dark:border-emerald-800/60 dark:bg-emerald-950/50 dark:text-emerald-200"
-      >
-        <div className="flex min-w-0 items-center gap-2.5">
-          <CheckCircle2
-            className="cg-check-pop h-4 w-4 shrink-0 text-emerald-600 dark:text-emerald-400"
-            strokeWidth={2}
-            aria-hidden="true"
-          />
-          <span className="truncate font-medium">
-            {fileName ? `${fileName} — ready for review.` : 'Document uploaded — ready for review.'}
-          </span>
-        </div>
-      </div>
-    )
-  }
-
-  const statusText = phase === 'extracting' ? 'Extracting details...' : 'Uploading...'
+  const statusText = phase === 'extracting' ? 'Reading invoice...' : 'Uploading...'
 
   return (
     <div
       role="status"
       aria-live="polite"
-      className="space-y-2 rounded-xl border border-[var(--accent-border)] bg-[var(--accent-soft)] px-4 py-3"
+      className="cg-fade-up space-y-2 rounded-xl border border-[var(--border-strong)] bg-[var(--bg-subtle)] px-4 py-3"
     >
       <div className="flex items-center justify-between gap-3 text-[13px]">
         <div className="flex min-w-0 items-center gap-2.5 text-[var(--ink-primary)]">
@@ -238,12 +259,15 @@ export function UploadProgressCard({
           />
           <span className="truncate font-medium">{fileName || 'Document'}</span>
         </div>
-        <span className="shrink-0 text-[12px] font-medium text-[var(--accent-ink)]">
+        <span
+          key={statusText}
+          className="cg-fade-up shrink-0 text-[12px] font-medium text-[var(--ink-secondary)]"
+        >
           {statusText}
         </span>
       </div>
       <div className="h-1.5 w-full overflow-hidden rounded-full bg-[var(--ring-track)]">
-        <div className="cg-progress-bar h-full w-2/5 rounded-full bg-[var(--accent)]" />
+        <div className="cg-progress-bar h-full w-2/5 rounded-full" />
       </div>
     </div>
   )
@@ -268,16 +292,12 @@ export function UploadToast({
       <div
         className={`flex items-center gap-2.5 rounded-xl border px-4 py-3 text-[13px] font-medium ${
           isSuccess
-            ? 'border-emerald-200 bg-emerald-50 text-emerald-900 dark:border-emerald-800/70 dark:bg-emerald-950 dark:text-emerald-100'
+            ? 'border-[var(--success-border)] bg-[var(--success-bg)] text-[var(--success-ink)]'
             : 'border-[var(--crit-border)] bg-[var(--crit-bg)] text-[var(--crit-ink)]'
         }`}
       >
         {isSuccess ? (
-          <CheckCircle2
-            className="cg-check-pop h-4 w-4 shrink-0 text-emerald-600 dark:text-emerald-400"
-            strokeWidth={2}
-            aria-hidden="true"
-          />
+          <AnimatedCheckmark className="h-4 w-4" />
         ) : (
           <AlertCircle className="h-4 w-4 shrink-0" strokeWidth={1.8} aria-hidden="true" />
         )}
