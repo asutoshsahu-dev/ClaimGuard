@@ -1,5 +1,7 @@
 # ClaimGuard
 
+> **Live release (`v1.0.0`):** https://myclaimguard.vercel.app
+
 ClaimGuard is a personal purchase, warranty, document, return-window, and subscription protection platform built with **FastAPI**, **SQLAlchemy 2.x**, **Alembic**, **PostgreSQL + pgvector** (with SQLite fallback for easy local dev), and **React + TypeScript + Tailwind CSS**.
 
 Every date, remaining-day calculation, currency amount (stored as integer paise), and reminder dispatch is handled by deterministic backend logic. Optional OCR, Groq AI extraction, embeddings, and email providers sit behind replaceable interfaces so the app works offline without external API keys.
@@ -13,7 +15,7 @@ Every date, remaining-day calculation, currency amount (stored as integer paise)
 - **Multi-part component warranties** — Attach independent coverages per product (e.g., laptop chassis 24m, battery 12m, charger 6m) using calendar-month arithmetic (clamping Jan 31 + 1 month → Feb 28/29), visual progress bars, and inline edit modals.
 - **Returns & Warranties** — Unified horizontal filter toolbar with custom status dropdown, search, and clear empty states.
 - **Subscriptions & free trials** — Compact spend summary strip (Monthly Spend, Annualized Spend, Active & Trials), status filter tabs (`Active`, `Trials`, `Cancelled / Expired`, `All`), past-due `Check renewal` handling with quick **Mark renewed**, custom theme-aware `DateTimePicker`, full **Edit subscription** modal, cancellation links, and duplicate analysis.
-- **Documents library** — Full-width library with clickable stat-filter cards (`Total stored`, `Searchable`, `Needs review`, `Failed`), drag-and-drop upload with animated progress feedback, image thumbnails, linked-purchase picker, split Preview/Review modal with zoom (`50%`–`250%`), rename/type/notes editing, multi-select & bulk delete, and a collapsible slide-over **Ask documents** drawer with citations.
+- **Documents library** — Full-width library with clickable stat-filter cards (`Total stored`, `Searchable`, `Needs review`, `Failed`), drag-and-drop upload with real percentage progress feedback (`5% → 100%`), scanned PDF/image Vision OCR support, image thumbnails, linked-purchase picker, split Preview/Review modal with zoom (`50%`–`250%`), rename/type/notes editing, multi-select & bulk delete, and a collapsible slide-over **Ask documents** drawer with citations.
 - **AI Assistant & Insights** — Full-height split-pane AI Copilot with saved conversation history, plus Insights featuring the explainable Purchase Protection Score, Weekly Protection Report, and Recharts spending/warranty breakdowns.
 - **Notifications & Settings** — In-app inbox (`All` / `Unread` filters, mark all read), profile & currency/timezone preferences, reminder schedules, password update, CSV/JSON account export, clear data, and account deletion.
 - **Light & Dark modes** — Warm off-white/cream light theme and lifted matte charcoal dark theme with accessible contrast and mobile drawer navigation.
@@ -195,7 +197,7 @@ GitHub stores **all project code**, **Alembic database migrations**, **frontend 
 | `python` not recognized on Windows | Reinstall Python 3.12 with **Add Python to PATH** checked, then reopen your terminal |
 | PowerShell blocks `Activate.ps1` | Skip activating! Call `.\.venv\Scripts\python.exe`, `.\.venv\Scripts\alembic.exe`, and `.\.venv\Scripts\uvicorn.exe` directly as shown above |
 | Changes to `.env` (like adding `GROQ_API_KEY`) don't take effect | Stop and restart the Uvicorn backend terminal |
-| Image upload says OCR engine (Tesseract) is not installed | Install Tesseract OCR and add it to `PATH` (or set `TESSERACT_CMD` in `.env`). Text-based PDFs and pasted text work without Tesseract |
+| Scanned PDF or image says text could not be read | Configure `LLM_VISION_MODEL` / `GROQ_VISION_MODEL` (e.g. `qwen/qwen3.8-27b`) for serverless Vision OCR, or install Tesseract locally (`TESSERACT_CMD`). Text-based PDFs and pasted text work offline |
 | Embedded PDF preview looks blank | Click **Download** in the Preview modal header to open the PDF directly |
 
 ---
@@ -378,12 +380,12 @@ curl -X POST http://127.0.0.1:8000/api/v1/jobs/run-reminders \
 
 | Variable | Behavior when blank |
 |---|---|
-| `GROQ_API_KEY`, `GROQ_BASE_URL`, `GROQ_MODEL`, `GROQ_FALLBACK_MODEL` | Falls back to `LLM_*` settings if set, or deterministic regex/keyword extraction offline |
-| `LLM_PROVIDER`, `LLM_BASE_URL`, `LLM_API_KEY`, `LLM_MODEL` | Generic OpenAI-compatible provider when `GROQ_*` are blank; offline fallback when blank |
+| `GROQ_API_KEY`, `GROQ_BASE_URL`, `GROQ_MODEL`, `GROQ_VISION_MODEL`, `GROQ_FALLBACK_MODEL` | Falls back to `LLM_*` settings if set, or deterministic regex/keyword extraction offline |
+| `LLM_PROVIDER`, `LLM_BASE_URL`, `LLM_API_KEY`, `LLM_MODEL`, `LLM_VISION_MODEL` | Generic OpenAI-compatible provider (plus multimodal Vision OCR for scanned PDFs/images) when `GROQ_*` are blank; offline fallback when blank |
 | `EMBEDDING_PROVIDER`, `EMBEDDING_API_KEY`, `EMBEDDING_MODEL` | Transparent keyword search fallback (`retrieval_mode: "keyword"`) |
 | `EMAIL_PROVIDER` (`resend` or `smtp`) | In-app notifications remain active; outbound email reminders report disabled |
-| `TESSERACT_CMD` / system `tesseract` | Text PDFs and pasted text work; scanned image OCR returns a clear error instead of crashing |
-| `STORAGE_BACKEND` | Local private directory (`private_uploads/`); use private S3-compatible object storage before multi-instance production hosting |
+| `TESSERACT_CMD` / system `tesseract` | Optional local OCR fallback when Vision OCR isn't set; text PDFs and pasted text work offline |
+| `STORAGE_BACKEND` | Local private directory (`private_uploads/`) in dev, or `vercel_blob` (private Vercel Blob) in serverless production |
 
 ---
 
