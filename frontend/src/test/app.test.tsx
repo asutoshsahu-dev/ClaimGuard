@@ -1956,4 +1956,152 @@ describe('ClaimGuard UI', () => {
     expect(await screen.findByText('Battery Pack')).toBeInTheDocument()
     window.history.pushState({}, '', '/')
   })
+
+  it('supports multi-select mode and bulk-delete confirmation with toast feedback on Documents page', async () => {
+    const user = userEvent.setup()
+    localStorage.setItem('claimguard_access_token', 'tok-bulk')
+    const deletedIds: string[] = []
+    let docsState = [
+      {
+        id: 'doc-a',
+        item_id: null,
+        item_name: null,
+        original_filename: 'alpha_invoice.pdf',
+        mime_type: 'application/pdf',
+        file_size_bytes: 1024,
+        document_type: 'invoice',
+        classification_confidence: 0.9,
+        classification_source: 'heuristic',
+        sha256: 'aaaa1111bbbb2222',
+        processing_status: 'completed',
+        processing_error: null,
+        notes: null,
+        uploaded_at: '2026-12-25T00:00:00Z',
+        processed_at: '2026-12-25T00:00:00Z',
+        duplicate_of_existing: false,
+        has_text: true,
+        has_extraction: true,
+        extraction_provider: 'heuristic',
+        extraction_model: 'regex-v1',
+      },
+      {
+        id: 'doc-b',
+        item_id: null,
+        item_name: null,
+        original_filename: 'beta_receipt.pdf',
+        mime_type: 'application/pdf',
+        file_size_bytes: 2048,
+        document_type: 'receipt',
+        classification_confidence: 0.85,
+        classification_source: 'heuristic',
+        sha256: 'cccc3333dddd4444',
+        processing_status: 'needs_review',
+        processing_error: null,
+        notes: null,
+        uploaded_at: '2026-12-24T00:00:00Z',
+        processed_at: '2026-12-24T00:00:00Z',
+        duplicate_of_existing: false,
+        has_text: true,
+        has_extraction: true,
+        extraction_provider: 'heuristic',
+        extraction_model: 'regex-v1',
+      },
+    ]
+
+    vi.stubGlobal(
+      'fetch',
+      vi.fn(async (input: RequestInfo | URL, init?: RequestInit) => {
+        const url = String(input)
+        if (url.endsWith('/api/v1/auth/me')) {
+          return new Response(
+            JSON.stringify({
+              id: 'u-bulk',
+              name: 'Bulk User',
+              email: 'bulk@example.com',
+              timezone: 'Asia/Kolkata',
+              email_notifications_enabled: false,
+              reminder_days_json: [30, 7, 3, 1, 0],
+              created_at: '2026-12-25T00:00:00Z',
+            }),
+            { status: 200, headers: { 'Content-Type': 'application/json' } },
+          )
+        }
+        if (url.includes('/api/v1/items')) {
+          return new Response(
+            JSON.stringify({ data: [], page: 1, page_size: 100, total: 0, total_pages: 0 }),
+            { status: 200, headers: { 'Content-Type': 'application/json' } },
+          )
+        }
+        if (url.endsWith('/api/v1/dashboard/summary')) {
+          return new Response(
+            JSON.stringify({
+              returns_closing_soon: 0,
+              warranties_active: 0,
+              trials_charging_soon: 0,
+              trial_amount_at_risk_paise: 0,
+              unread_notifications: 0,
+              total_purchases: 0,
+              total_documents: docsState.length,
+              onboarding: { has_purchase: false, has_document: docsState.length > 0, has_warranty: false, has_subscription: false },
+              ai_status: { llm_enabled: false, llm_provider: 'heuristic', embeddings_enabled: false, ocr_available: false, email_enabled: false },
+            }),
+            { status: 200, headers: { 'Content-Type': 'application/json' } },
+          )
+        }
+        const deleteMatch = url.match(/\/api\/v1\/documents\/(doc-[ab])$/)
+        if (deleteMatch && init?.method === 'DELETE') {
+          deletedIds.push(deleteMatch[1])
+          docsState = docsState.filter((d) => d.id !== deleteMatch[1])
+          return new Response(null, { status: 204 })
+        }
+        if (url.endsWith('/api/v1/documents')) {
+          return new Response(JSON.stringify(docsState), {
+            status: 200,
+            headers: { 'Content-Type': 'application/json' },
+          })
+        }
+        return new Response(JSON.stringify({}), { status: 200, headers: { 'Content-Type': 'application/json' } })
+      }),
+    )
+
+    window.history.pushState({}, '', '/documents')
+    render(<App />)
+
+    expect(await screen.findByText('alpha_invoice.pdf')).toBeInTheDocument()
+    await user.click(screen.getByRole('button', { name: /^select$/i }))
+
+    const bar = await screen.findByRole('region', { name: /bulk actions/i })
+    expect(within(bar).getByText('0 selected')).toBeInTheDocument()
+    expect(within(bar).getByRole('button', { name: /delete selected/i })).toBeDisabled()
+
+    // Clicking anywhere on a row toggles selection without opening Preview
+    await user.click(screen.getByText('alpha_invoice.pdf'))
+    expect(within(bar).getByText('1 selected')).toBeInTheDocument()
+    expect(within(bar).getByRole('button', { name: /delete selected/i })).toBeEnabled()
+    expect(screen.queryByRole('dialog')).not.toBeInTheDocument()
+
+    // Cancel clears selection and exits selection mode
+    await user.click(within(bar).getByRole('button', { name: /^cancel$/i }))
+    expect(screen.queryByRole('region', { name: /bulk actions/i })).not.toBeInTheDocument()
+
+    // Re-enter select mode, select all, confirm bulk deletion
+    await user.click(screen.getByRole('button', { name: /^select$/i }))
+    const bar2 = await screen.findByRole('region', { name: /bulk actions/i })
+    await user.click(within(bar2).getByLabelText(/select all documents/i))
+    expect(within(bar2).getByText('2 selected')).toBeInTheDocument()
+
+    await user.click(within(bar2).getByRole('button', { name: /delete selected/i }))
+    const dialog = await screen.findByRole('dialog')
+    expect(dialog).toHaveTextContent('Delete 2 documents?')
+    expect(dialog).toHaveTextContent(/cannot be undone/i)
+    await user.click(within(dialog).getByRole('button', { name: /delete 2 documents/i }))
+
+    await waitFor(() => {
+      expect(deletedIds.sort()).toEqual(['doc-a', 'doc-b'])
+    })
+    expect(await screen.findByText('Deleted 2 documents.')).toBeInTheDocument()
+    expect(await screen.findByText(/your document vault is empty/i)).toBeInTheDocument()
+    expect(screen.queryByRole('region', { name: /bulk actions/i })).not.toBeInTheDocument()
+    window.history.pushState({}, '', '/')
+  })
 })

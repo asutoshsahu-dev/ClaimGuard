@@ -10,6 +10,7 @@ import {
 import { Link } from 'react-router-dom'
 import {
   CheckCircle2,
+  CheckSquare,
   Download,
   ExternalLink,
   Eye,
@@ -419,6 +420,13 @@ export function DocumentsPage() {
   const [deleteTarget, setDeleteTarget] = useState<DocumentRecord | null>(null)
   const [deleting, setDeleting] = useState(false)
 
+  // Multi-select & bulk delete
+  const [selectMode, setSelectMode] = useState(false)
+  const [selectedIds, setSelectedIds] = useState<Set<string>>(() => new Set())
+  const [bulkConfirmOpen, setBulkConfirmOpen] = useState(false)
+  const [bulkDeleting, setBulkDeleting] = useState(false)
+  const selectAllRef = useRef<HTMLInputElement>(null)
+
   // Slide-over Ask documents drawer
   const [drawerOpen, setDrawerOpen] = useState(false)
   const [question, setQuestion] = useState('')
@@ -489,8 +497,69 @@ export function DocumentsPage() {
     })
   }, [allDocs, q, typeFilter, statFilter])
 
+  useEffect(() => {
+    setSelectedIds((prev) => {
+      if (prev.size === 0) return prev
+      const valid = new Set(allDocs.map((d) => d.id))
+      const next = new Set(Array.from(prev).filter((id) => valid.has(id)))
+      return next.size === prev.size ? prev : next
+    })
+  }, [allDocs])
+
+  useEffect(() => {
+    if (!selectMode) return
+    const onKey = (e: KeyboardEvent) => {
+      if (e.key === 'Escape' && !drawerOpen && !previewDoc && !editDoc && !linkDoc && !deleteTarget && !bulkConfirmOpen) {
+        setSelectMode(false)
+        setSelectedIds(new Set())
+      }
+    }
+    window.addEventListener('keydown', onKey)
+    return () => window.removeEventListener('keydown', onKey)
+  }, [selectMode, drawerOpen, previewDoc, editDoc, linkDoc, deleteTarget, bulkConfirmOpen])
+
   const hasActiveFilters = Boolean(q.trim() || typeFilter || statFilter !== 'all')
   const assistantEnabled = processedDocs.length > 0
+
+  const visibleSelectedCount = useMemo(
+    () => filteredDocs.filter((d) => selectedIds.has(d.id)).length,
+    [filteredDocs, selectedIds],
+  )
+  const allVisibleSelected = filteredDocs.length > 0 && visibleSelectedCount === filteredDocs.length
+  const someVisibleSelected = visibleSelectedCount > 0 && !allVisibleSelected
+
+  useEffect(() => {
+    if (selectAllRef.current) {
+      selectAllRef.current.indeterminate = someVisibleSelected
+    }
+  }, [someVisibleSelected, selectMode])
+
+  const exitSelectMode = useCallback(() => {
+    setSelectMode(false)
+    setSelectedIds(new Set())
+    setBulkConfirmOpen(false)
+  }, [])
+
+  const toggleSelectOne = useCallback((id: string) => {
+    setSelectedIds((prev) => {
+      const next = new Set(prev)
+      if (next.has(id)) next.delete(id)
+      else next.add(id)
+      return next
+    })
+  }, [])
+
+  const toggleSelectAllVisible = useCallback(() => {
+    setSelectedIds((prev) => {
+      const next = new Set(prev)
+      if (allVisibleSelected) {
+        filteredDocs.forEach((d) => next.delete(d.id))
+      } else {
+        filteredDocs.forEach((d) => next.add(d.id))
+      }
+      return next
+    })
+  }, [allVisibleSelected, filteredDocs])
 
   useEffect(() => {
     if (selectedDocId && !processedDocs.some((d) => d.id === selectedDocId)) {
@@ -612,6 +681,39 @@ export function DocumentsPage() {
     } finally {
       setDeleting(false)
     }
+  }
+
+  const handleBulkDelete = async () => {
+    const ids = Array.from(selectedIds)
+    if (ids.length === 0) return
+    setBulkDeleting(true)
+    setError(null)
+    const results = await Promise.allSettled(ids.map((id) => api.deleteDocument(id)))
+    const succeededIds = ids.filter((_, idx) => results[idx].status === 'fulfilled')
+    const failedTotal = ids.length - succeededIds.length
+    if (succeededIds.includes(selectedDocId)) setSelectedDocId('')
+    if (previewDoc && succeededIds.includes(previewDoc.id)) setPreviewDoc(null)
+    setBulkConfirmOpen(false)
+    await load()
+    if (failedTotal === 0) {
+      exitSelectMode()
+      upload.succeed(
+        `Deleted ${succeededIds.length} ${succeededIds.length === 1 ? 'document' : 'documents'}.`,
+        'toast',
+      )
+    } else {
+      setSelectedIds((prev) => {
+        const next = new Set(prev)
+        succeededIds.forEach((id) => next.delete(id))
+        return next
+      })
+      setError(
+        succeededIds.length > 0
+          ? `Deleted ${succeededIds.length} ${succeededIds.length === 1 ? 'document' : 'documents'}, but ${failedTotal} failed. Please retry.`
+          : 'Could not delete the selected documents. Please try again.',
+      )
+    }
+    setBulkDeleting(false)
   }
 
   const submitQuestion = async (rawQuestion: string) => {
@@ -837,6 +939,69 @@ export function DocumentsPage() {
                 </option>
               ))}
             </Select>
+            <Button
+              variant="secondary"
+              size="sm"
+              aria-pressed={selectMode}
+              onClick={() => (selectMode ? exitSelectMode() : setSelectMode(true))}
+              className={`h-9 shrink-0 ${
+                selectMode ? 'border-[var(--accent)] text-[var(--accent-ink)]' : ''
+              }`}
+            >
+              {selectMode ? (
+                <span>Done</span>
+              ) : (
+                <>
+                  <CheckSquare className="h-3.5 w-3.5" strokeWidth={1.7} aria-hidden="true" />
+                  <span>Select</span>
+                </>
+              )}
+            </Button>
+          </div>
+        ) : null}
+
+        {selectMode && allDocs.length > 0 ? (
+          <div
+            role="region"
+            aria-label="Bulk actions"
+            style={{ boxShadow: 'var(--card-highlight)' }}
+            className="cg-fade-up flex flex-wrap items-center justify-between gap-3 rounded-xl border border-[var(--border-strong)] bg-[var(--bg-subtle)] px-4 py-2.5"
+          >
+            <label className="inline-flex items-center gap-2.5 text-[13px] font-medium text-[var(--ink-primary)] cursor-pointer select-none">
+              <input
+                ref={selectAllRef}
+                type="checkbox"
+                checked={allVisibleSelected}
+                disabled={filteredDocs.length === 0}
+                onChange={toggleSelectAllVisible}
+                aria-label="Select all documents"
+                className="h-4 w-4 rounded accent-[var(--accent)] cursor-pointer disabled:cursor-not-allowed"
+              />
+              <span>Select all</span>
+              <span className="font-mono-data text-[12px] font-normal text-[var(--ink-muted)]">
+                {selectedIds.size} selected
+              </span>
+            </label>
+
+            <div className="flex items-center gap-2">
+              <Button
+                size="sm"
+                variant="danger"
+                disabled={selectedIds.size === 0 || bulkDeleting}
+                onClick={() => setBulkConfirmOpen(true)}
+              >
+                <Trash2 className="h-3.5 w-3.5" strokeWidth={1.7} aria-hidden="true" />
+                <span>Delete selected</span>
+              </Button>
+              <Button
+                size="sm"
+                variant="secondary"
+                disabled={bulkDeleting}
+                onClick={exitSelectMode}
+              >
+                Cancel
+              </Button>
+            </div>
           </div>
         ) : null}
 
@@ -882,34 +1047,64 @@ export function DocumentsPage() {
             <ul className="divide-y divide-[var(--border-subtle)]" role="list">
               {filteredDocs.map((doc) => {
                 const typeLabel = DOC_TYPE_LABEL[doc.document_type] || doc.document_type
+                const isSelected = selectMode && selectedIds.has(doc.id)
                 return (
                   <li
                     key={doc.id}
-                    className="space-y-2.5 px-4 py-3.5 transition-colors duration-150 hover:bg-[var(--bg-subtle)]/45 sm:px-5"
+                    onClick={selectMode ? () => toggleSelectOne(doc.id) : undefined}
+                    className={`space-y-2.5 px-4 py-3.5 transition-colors duration-150 sm:px-5 ${
+                      selectMode
+                        ? isSelected
+                          ? 'bg-[var(--accent-soft)]/55 ring-1 ring-inset ring-[var(--accent-border)] cursor-pointer select-none'
+                          : 'hover:bg-[var(--bg-subtle)]/60 cursor-pointer select-none'
+                        : 'hover:bg-[var(--bg-subtle)]/45'
+                    }`}
                   >
                     <div className="flex flex-col gap-3 sm:flex-row sm:items-center sm:justify-between">
-                      {/* Left: Thumbnail/icon + bold filename + type tag + linked purchase pill + metadata */}
+                      {/* Left: Optional checkbox + Thumbnail/icon + bold filename + type tag + linked purchase pill + metadata */}
                       <div className="flex min-w-0 flex-1 items-center gap-3">
+                        {selectMode ? (
+                          <input
+                            type="checkbox"
+                            checked={isSelected}
+                            onClick={(e) => e.stopPropagation()}
+                            onChange={() => toggleSelectOne(doc.id)}
+                            aria-label={`Select ${doc.original_filename}`}
+                            className="h-4 w-4 shrink-0 rounded accent-[var(--accent)] cursor-pointer"
+                          />
+                        ) : null}
                         <DocumentThumbnail doc={doc} />
                         <div className="min-w-0 flex-1">
                           <div className="flex flex-wrap items-center gap-2">
-                            <button
-                              type="button"
-                              onClick={() => setPreviewDoc(doc)}
-                              className="max-w-full truncate text-left text-[14px] font-semibold text-[var(--ink-primary)] hover:text-[var(--accent-ink)] hover:underline cursor-pointer"
-                            >
-                              {doc.original_filename}
-                            </button>
+                            {selectMode ? (
+                              <span className="max-w-full truncate text-left text-[14px] font-semibold text-[var(--ink-primary)]">
+                                {doc.original_filename}
+                              </span>
+                            ) : (
+                              <button
+                                type="button"
+                                onClick={() => setPreviewDoc(doc)}
+                                className="max-w-full truncate text-left text-[14px] font-semibold text-[var(--ink-primary)] hover:text-[var(--accent-ink)] hover:underline cursor-pointer"
+                              >
+                                {doc.original_filename}
+                              </button>
+                            )}
                             <Tag>{typeLabel}</Tag>
                             {doc.item_id && doc.item_name ? (
-                              <Link
-                                to={`/purchases/${doc.item_id}`}
-                                className="inline-flex items-center gap-1 rounded-md border border-[var(--accent-border)] bg-[var(--accent-soft)] px-2 py-0.5 text-[11px] font-medium text-[var(--accent-ink)] hover:underline"
-                              >
-                                <span className="max-w-[160px] truncate">{doc.item_name}</span>
-                                <ExternalLink className="h-3 w-3 shrink-0" aria-hidden="true" />
-                              </Link>
-                            ) : (
+                              selectMode ? (
+                                <span className="inline-flex items-center gap-1 rounded-md border border-[var(--accent-border)] bg-[var(--accent-soft)] px-2 py-0.5 text-[11px] font-medium text-[var(--accent-ink)]">
+                                  <span className="max-w-[160px] truncate">{doc.item_name}</span>
+                                </span>
+                              ) : (
+                                <Link
+                                  to={`/purchases/${doc.item_id}`}
+                                  className="inline-flex items-center gap-1 rounded-md border border-[var(--accent-border)] bg-[var(--accent-soft)] px-2 py-0.5 text-[11px] font-medium text-[var(--accent-ink)] hover:underline"
+                                >
+                                  <span className="max-w-[160px] truncate">{doc.item_name}</span>
+                                  <ExternalLink className="h-3 w-3 shrink-0" aria-hidden="true" />
+                                </Link>
+                              )
+                            ) : !selectMode ? (
                               <button
                                 type="button"
                                 onClick={() => setLinkDoc(doc)}
@@ -918,7 +1113,7 @@ export function DocumentsPage() {
                                 <Plus className="h-3 w-3" strokeWidth={1.8} aria-hidden="true" />
                                 <span>Link purchase</span>
                               </button>
-                            )}
+                            ) : null}
                           </div>
                           <p className="font-mono-data mt-0.5 text-[12px] text-[var(--ink-muted)]">
                             {formatFileSize(doc.file_size_bytes)} · {formatDate(doc.uploaded_at)}
@@ -927,31 +1122,41 @@ export function DocumentsPage() {
                       </div>
 
                       {/* Right: Status badge + Preview + ... menu */}
-                      <div className="flex shrink-0 flex-wrap items-center gap-2 pl-[52px] sm:flex-nowrap sm:pl-0">
-                        {renderStatusBadge(doc, () => setPreviewDoc(doc))}
-                        <Button
-                          size="sm"
-                          variant="secondary"
-                          aria-label={`Preview ${doc.original_filename}`}
-                          onClick={() => setPreviewDoc(doc)}
-                        >
-                          <Eye className="h-3.5 w-3.5" aria-hidden="true" />
-                          <span>Preview</span>
-                        </Button>
-                        <DocumentActionsMenu
-                          doc={doc}
-                          retrying={retryingId === doc.id}
-                          onEdit={() => setEditDoc(doc)}
-                          onLinkPurchase={() => setLinkDoc(doc)}
-                          onMarkReviewed={() => void handleMarkReviewed(doc)}
-                          onDownload={() => void api.downloadDocument(doc)}
-                          onRescan={() => void handleRescan(doc.id)}
-                          onDelete={() => setDeleteTarget(doc)}
-                        />
+                      <div
+                        className={`flex shrink-0 flex-wrap items-center gap-2 sm:flex-nowrap sm:pl-0 ${
+                          selectMode ? 'pl-[76px]' : 'pl-[52px]'
+                        }`}
+                      >
+                        {selectMode
+                          ? renderStatusBadge(doc, () => toggleSelectOne(doc.id))
+                          : renderStatusBadge(doc, () => setPreviewDoc(doc))}
+                        {!selectMode ? (
+                          <>
+                            <Button
+                              size="sm"
+                              variant="secondary"
+                              aria-label={`Preview ${doc.original_filename}`}
+                              onClick={() => setPreviewDoc(doc)}
+                            >
+                              <Eye className="h-3.5 w-3.5" aria-hidden="true" />
+                              <span>Preview</span>
+                            </Button>
+                            <DocumentActionsMenu
+                              doc={doc}
+                              retrying={retryingId === doc.id}
+                              onEdit={() => setEditDoc(doc)}
+                              onLinkPurchase={() => setLinkDoc(doc)}
+                              onMarkReviewed={() => void handleMarkReviewed(doc)}
+                              onDownload={() => void api.downloadDocument(doc)}
+                              onRescan={() => void handleRescan(doc.id)}
+                              onDelete={() => setDeleteTarget(doc)}
+                            />
+                          </>
+                        ) : null}
                       </div>
                     </div>
 
-                    {doc.processing_error ? (
+                    {doc.processing_error && !selectMode ? (
                       <NoticeBanner tone="warn">
                         <div className="flex flex-wrap items-center justify-between gap-2">
                           <span>{doc.processing_error}</span>
@@ -1197,6 +1402,17 @@ export function DocumentsPage() {
         loading={deleting}
         onConfirm={handleDelete}
         onCancel={() => setDeleteTarget(null)}
+      />
+
+      <ConfirmDialog
+        open={bulkConfirmOpen}
+        title={`Delete ${selectedIds.size} ${selectedIds.size === 1 ? 'document' : 'documents'}?`}
+        description="This cannot be undone. The selected files, extracted text, searchable chunks, and embeddings will be permanently removed."
+        confirmLabel={`Delete ${selectedIds.size} ${selectedIds.size === 1 ? 'document' : 'documents'}`}
+        danger
+        loading={bulkDeleting}
+        onConfirm={() => void handleBulkDelete()}
+        onCancel={() => setBulkConfirmOpen(false)}
       />
 
       <UploadToast toast={upload.toast} onDismiss={upload.dismissToast} />
