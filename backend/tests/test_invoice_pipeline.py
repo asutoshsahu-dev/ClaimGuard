@@ -100,3 +100,109 @@ def test_malformed_llm_json_rejected_and_heuristic_keeps_nulls(monkeypatch) -> N
     assert res.warranty_text.value is None
     assert res.return_policy_text.value is None
     assert res.serial_number.value is None
+
+
+def test_scanned_pdf_uses_vision_ocr_and_extracts_fields(client: TestClient, monkeypatch) -> None:
+    import io
+
+    from PIL import Image
+
+    from app.services import invoice_pipeline
+
+    img = Image.new("RGB", (400, 300), "white")
+    buf = io.BytesIO()
+    img.save(buf, format="PDF")
+    scanned_pdf = buf.getvalue()
+
+    test_settings = get_settings().model_copy(
+        update={
+            "llm_provider": "groq",
+            "llm_api_key": "test-key",
+            "llm_model": "openai/gpt-oss-120b",
+            "llm_vision_model": "qwen/qwen3.8-27b",
+            "llm_base_url": "https://api.groq.com/openai/v1",
+        }
+    )
+    monkeypatch.setattr(invoice_pipeline, "_has_local_ocr", lambda _s: False)
+
+    seen_models: list[str] = []
+
+    class FakeResp:
+        def raise_for_status(self) -> None:
+            return None
+
+        def json(self) -> dict:
+            return {
+                "choices": [
+                    {
+                        "message": {
+                            "content": (
+                                "Sold By: ScanMart\n"
+                                "Invoice No: SCN-2026-101\n"
+                                "Invoice Date: 2026-12-20\n"
+                                "Product: Wireless Mouse\n"
+                                "Grand Total: INR 4,500.00"
+                            )
+                        }
+                    }
+                ]
+            }
+
+    class FakeClient:
+        def __init__(self, **_kw) -> None:
+            pass
+
+        def __enter__(self):
+            return self
+
+        def __exit__(self, *_a) -> None:
+            return None
+
+        def post(self, _url: str, headers: dict, json: dict) -> FakeResp:
+            assert headers["Authorization"] == "Bearer test-key"
+            seen_models.append(json["model"])
+            assert json["messages"][1]["content"][1]["type"] == "image_url"
+            return FakeResp()
+
+    monkeypatch.setattr(invoice_pipeline.httpx, "Client", FakeClient)
+
+    pages = invoice_pipeline.extract_pages_from_bytes(
+        scanned_pdf, "application/pdf", test_settings
+    )
+    assert seen_models == ["qwen/qwen3.8-27b"]
+    assert "SCN-2026-101" in str(pages[0]["text"])
+
+    ext = HeuristicInvoiceExtractor().extract(pages)
+    assert ext.invoice_number.value == "SCN-2026-101"
+    assert ext.total_amount.value == "4500.00"
+
+
+def test_scanned_pdf_without_ocr_returns_friendly_error(monkeypatch) -> None:
+    import io
+
+    from PIL import Image
+
+    from app.services import invoice_pipeline
+
+    img = Image.new("RGB", (300, 200), "white")
+    buf = io.BytesIO()
+    img.save(buf, format="PDF")
+
+    no_ocr_settings = get_settings().model_copy(
+        update={
+            "llm_vision_model": "",
+            "groq_vision_model": "",
+        }
+    )
+    monkeypatch.setattr(invoice_pipeline, "_has_local_ocr", lambda _s: False)
+
+    try:
+        invoice_pipeline.extract_pages_from_bytes(
+            buf.getvalue(), "application/pdf", no_ocr_settings
+        )
+    except RuntimeError as exc:
+        msg = str(exc)
+        assert "tesseract" not in msg.lower()
+        assert "scanned pdf" in msg.lower()
+    else:
+        raise AssertionError("Expected RuntimeError for scanned PDF when OCR is disabled")

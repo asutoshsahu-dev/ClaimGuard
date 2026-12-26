@@ -184,6 +184,18 @@ export function humanizeExtractionWarning(raw: string): string {
 }
 
 export function friendlyUploadError(err: unknown, fallback = 'Upload failed. Please try again.'): string {
+  const raw =
+    err instanceof ApiError
+      ? err.message
+      : err instanceof Error
+        ? err.message
+        : ''
+  if (/install tesseract|no selectable text layer/i.test(raw)) {
+    return "We couldn't read text from this scanned PDF. Paste the invoice text or enter the details manually."
+  }
+  if (/tesseract.*not installed|ocr engine.*not installed/i.test(raw)) {
+    return "We couldn't read text from this image. Upload a text-based PDF, paste the text, or enter details manually."
+  }
   if (err instanceof ApiError) {
     if (err.code === 'UNSUPPORTED_FILE_TYPE' || err.status === 415) {
       return 'Unsupported file type. Upload a PDF, JPG, PNG, or WebP file.'
@@ -191,12 +203,23 @@ export function friendlyUploadError(err: unknown, fallback = 'Upload failed. Ple
     if (err.status === 413 || /size limit|too large/i.test(err.message)) {
       return 'File exceeds size limit.'
     }
-    return err.message || fallback
+    return raw || fallback
   }
-  if (err instanceof Error && err.message) {
-    return err.message
+  if (raw) {
+    return raw
   }
   return fallback
+}
+
+function humanizeUploadErrorText(message: string | null): string {
+  if (!message) return 'Upload failed. Please try again.'
+  if (/install tesseract|no selectable text layer/i.test(message)) {
+    return "We couldn't read text from this scanned PDF. Paste the invoice text or enter the details manually."
+  }
+  if (/tesseract.*not installed|ocr engine.*not installed/i.test(message)) {
+    return "We couldn't read text from this image. Upload a text-based PDF, paste the text, or enter details manually."
+  }
+  return message
 }
 
 const ALLOWED_TYPES = new Set([
@@ -261,7 +284,7 @@ export function useUploadFeedback() {
       setPhase('uploading')
       extractTimerRef.current = window.setTimeout(() => {
         setPhase((prev) => (prev === 'uploading' ? 'extracting' : prev))
-      }, 650)
+      }, 750)
     },
     [clearTimers, dismissToast],
   )
@@ -338,15 +361,48 @@ export function useUploadFeedback() {
 }
 
 export function UploadProgressBar({ phase }: { phase: UploadPhase }) {
+  const [scale, setScale] = useState(() => (phase === 'success' ? 1 : phase === 'extracting' ? 0.42 : 0.08))
+  const didMountRef = useRef(false)
+
+  useEffect(() => {
+    const target = phase === 'success' ? 1 : phase === 'extracting' ? 0.88 : 0.42
+    if (didMountRef.current) {
+      setScale(target)
+      return
+    }
+    didMountRef.current = true
+    let raf2 = 0
+    const raf1 = window.requestAnimationFrame(() => {
+      raf2 = window.requestAnimationFrame(() => {
+        setScale(target)
+      })
+    })
+    return () => {
+      window.cancelAnimationFrame(raf1)
+      if (raf2) window.cancelAnimationFrame(raf2)
+    }
+  }, [phase])
+
   const fillClass =
-    phase === 'extracting' ? 'cg-progress-fill--extracting' : 'cg-progress-fill--uploading'
+    phase === 'success'
+      ? 'cg-progress-fill--success'
+      : phase === 'extracting'
+        ? 'cg-progress-fill--extracting'
+        : 'cg-progress-fill--uploading'
+
   return (
     <div
-      className="h-1.5 w-full overflow-hidden rounded-full bg-[var(--ring-track)]"
+      className="cg-progress-track"
       role="progressbar"
+      aria-valuemin={0}
+      aria-valuemax={100}
+      aria-valuenow={Math.round(scale * 100)}
       aria-label={phase === 'extracting' ? 'Reading invoice' : 'Uploading document'}
     >
-      <div className={`cg-progress-fill ${fillClass}`} />
+      <div
+        className={`cg-progress-fill ${fillClass}`}
+        style={{ transform: `scaleX(${scale})` }}
+      />
     </div>
   )
 }
@@ -370,16 +426,18 @@ export function UploadProgressCard({
     return (
       <div
         role="alert"
-        className="cg-fade-up flex flex-wrap items-center justify-between gap-3 rounded-xl border border-[var(--crit-border)] bg-[var(--crit-bg)] px-4 py-3 text-[13px] text-[var(--crit-ink)]"
+        className="cg-fade-up flex flex-col gap-3 rounded-xl border border-[var(--crit-border)] bg-[var(--crit-bg)] px-4 py-3 text-[13px] text-[var(--crit-ink)] sm:flex-row sm:items-center sm:justify-between"
       >
-        <div className="flex min-w-0 items-start gap-2.5">
+        <div className="flex min-w-0 flex-1 items-start gap-2.5">
           <AlertCircle className="mt-0.5 h-4 w-4 shrink-0" strokeWidth={1.7} aria-hidden="true" />
-          <div className="min-w-0">
+          <div className="min-w-0 flex-1">
             <p className="truncate font-medium">{fileName || 'Upload failed'}</p>
-            <p className="text-[12px] opacity-90">{errorMessage || 'Upload failed. Please try again.'}</p>
+            <p className="mt-0.5 text-[12px] leading-relaxed opacity-90">
+              {humanizeUploadErrorText(errorMessage)}
+            </p>
           </div>
         </div>
-        <div className="flex shrink-0 items-center gap-2">
+        <div className="flex shrink-0 items-center justify-end gap-2">
           {onRetry ? (
             <Button size="sm" variant="secondary" onClick={onRetry}>
               <RefreshCw className="h-3.5 w-3.5" aria-hidden="true" />
@@ -391,7 +449,7 @@ export function UploadProgressCard({
               type="button"
               onClick={onDismiss}
               aria-label="Dismiss upload error"
-              className="rounded-md p-1 opacity-75 hover:opacity-100 cursor-pointer"
+              className="rounded-md p-1 opacity-75 transition-opacity hover:opacity-100 cursor-pointer"
             >
               <X className="h-4 w-4" strokeWidth={1.6} />
             </button>

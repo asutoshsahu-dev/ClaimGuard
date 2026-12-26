@@ -388,7 +388,7 @@ export function AddPurchasePage() {
           />
 
           <div
-            className={`relative flex flex-col justify-center rounded-xl transition-[min-height,padding,border-color,background-color] duration-300 ease-[cubic-bezier(0.22,1,0.36,1)] ${
+            className={`relative flex flex-col justify-center rounded-xl transition-[border-color,background-color] duration-200 ease-[cubic-bezier(0.22,1,0.36,1)] ${
               upload.phase === 'success'
                 ? 'min-h-[68px] border border-solid border-[var(--border-strong)] bg-[var(--bg-uploaded-card)] px-4 py-[14px]'
                 : dragActive

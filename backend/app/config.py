@@ -45,9 +45,11 @@ class Settings(BaseSettings):
     llm_base_url: str = "https://api.openai.com/v1"
     llm_api_key: str = ""
     llm_model: str = ""
+    llm_vision_model: str = ""
     groq_api_key: str = ""
     groq_base_url: str = "https://api.groq.com/openai/v1"
     groq_model: str = ""
+    groq_vision_model: str = ""
     groq_fallback_model: str = ""
     llm_timeout_seconds: float = 30.0
 
@@ -137,6 +139,16 @@ class Settings(BaseSettings):
         if self.groq_api_key and self.groq_model:
             return self.groq_model
         return self.llm_model
+
+    @property
+    def active_vision_model(self) -> str:
+        if self.groq_api_key and self.groq_vision_model:
+            return self.groq_vision_model
+        return self.llm_vision_model or self.groq_vision_model
+
+    @property
+    def vision_ocr_enabled(self) -> bool:
+        return bool(self.active_llm_provider and self.active_llm_api_key and self.active_vision_model)
 
     @property
     def llm_enabled(self) -> bool:

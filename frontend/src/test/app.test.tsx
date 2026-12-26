@@ -4,6 +4,7 @@ import userEvent from '@testing-library/user-event'
 import { App } from '../app/App'
 import { addCalendarMonthsIso, formatPaise, formatRelativeTime, normalizeExtractedDate, rupeesInputToPaise } from '../lib/format'
 import {
+  friendlyUploadError,
   humanizeExtractionWarning,
   summarizeExtractionWarnings,
 } from '../components/UploadFeedback'
@@ -1064,9 +1065,13 @@ describe('ClaimGuard UI', () => {
     expect(screen.getByRole('button', { name: /^retry$/i })).toBeInTheDocument()
     expect(uploadCalls).toBe(0)
 
-    // Valid PDF shows Uploading... then settles to a single bottom-right toast
+    // Friendly message sanitization for legacy OCR errors
+    expect(friendlyUploadError(new Error('Install Tesseract OCR or paste text.'))).not.toMatch(/tesseract/i)
+
+    // Valid PDF shows Uploading... with GPU-composited progressbar then settles to a single toast
     await user.upload(fileInput, new File(['%PDF-1.4\n'], 'invoice.pdf', { type: 'application/pdf' }))
     expect(await screen.findByText(/uploading\.\.\./i)).toBeInTheDocument()
+    expect(screen.getByRole('progressbar')).toHaveAttribute('aria-valuenow')
     expect(await screen.findByText(/document uploaded — ready for review\./i)).toBeInTheDocument()
     expect(screen.queryByText(/invoice\.pdf — ready for review\./i)).not.toBeInTheDocument()
     expect(uploadCalls).toBe(1)
