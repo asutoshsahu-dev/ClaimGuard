@@ -1,13 +1,12 @@
-import { useCallback, useEffect, useState, type FormEvent } from 'react'
+import { useCallback, useEffect, useRef, useState, type FormEvent, type KeyboardEvent } from 'react'
 import { useSearchParams } from 'react-router-dom'
-import { MessageSquare, Plus, Send, Trash2 } from 'lucide-react'
+import { ArrowUp, History, Loader2, MessageSquare, Plus, Trash2, X } from 'lucide-react'
 import { api, ApiError } from '../api/client'
 import type { AIConversationSummary, AIMessageItem } from '../api/types'
 import {
   Button,
   Card,
   ConfirmDialog,
-  Input,
   NoticeBanner,
   PageHeader,
   Tag,
@@ -24,6 +23,10 @@ export function AssistantPage() {
   const [sending, setSending] = useState(false)
   const [error, setError] = useState<string | null>(null)
   const [deleteTarget, setDeleteTarget] = useState<AIConversationSummary | null>(null)
+  const [historyOpen, setHistoryOpen] = useState(false)
+
+  const messagesEndRef = useRef<HTMLDivElement>(null)
+  const textareaRef = useRef<HTMLTextAreaElement>(null)
 
   const loadConversations = useCallback(async () => {
     try {
@@ -44,6 +47,17 @@ export function AssistantPage() {
       .catch(() => {})
   }, [loadConversations])
 
+  useEffect(() => {
+    messagesEndRef.current?.scrollIntoView?.({ behavior: 'smooth' })
+  }, [messages.length, sending])
+
+  useEffect(() => {
+    const el = textareaRef.current
+    if (!el) return
+    el.style.height = 'auto'
+    el.style.height = `${Math.min(el.scrollHeight, 140)}px`
+  }, [draft])
+
   const suggestedPrompts = hasDocs
     ? [
         'What should I take care of this week?',
@@ -60,7 +74,9 @@ export function AssistantPage() {
         ]
       : [
           'What should I take care of this week?',
+          'Which warranties expire in the next 30 days?',
           'Summarize my upcoming subscription renewals.',
+          'How do I track a return deadline?',
         ]
 
   useEffect(() => {
@@ -71,12 +87,22 @@ export function AssistantPage() {
     }
   }, [params, setParams])
 
+  const startNewChat = () => {
+    setActiveId(null)
+    setMessages([])
+    setDraft('')
+    setError(null)
+    setHistoryOpen(false)
+    textareaRef.current?.focus()
+  }
+
   const openConversation = async (id: string) => {
     setError(null)
     try {
       const detail = await api.getConversation(id)
       setActiveId(detail.id)
       setMessages(detail.messages)
+      setHistoryOpen(false)
     } catch (err) {
       setError(err instanceof ApiError ? err.message : 'Could not load conversation.')
     }
@@ -114,6 +140,13 @@ export function AssistantPage() {
     }
   }
 
+  const handleKeyDown = (e: KeyboardEvent<HTMLTextAreaElement>) => {
+    if (e.key === 'Enter' && !e.shiftKey) {
+      e.preventDefault()
+      void handleSend()
+    }
+  }
+
   const handleDelete = async () => {
     if (!deleteTarget) return
     try {
@@ -129,85 +162,135 @@ export function AssistantPage() {
     }
   }
 
+  const historyPanelContent = (
+    <div className="flex h-full flex-col">
+      <div className="flex items-center justify-between gap-2 border-b border-[var(--border-subtle)] p-3">
+        <Button variant="secondary" size="sm" onClick={startNewChat} className="w-full">
+          <Plus className="h-3.5 w-3.5" strokeWidth={1.8} aria-hidden="true" />
+          <span>New chat</span>
+        </Button>
+        <button
+          type="button"
+          onClick={() => setHistoryOpen(false)}
+          aria-label="Close history drawer"
+          className="rounded-md p-1.5 text-[var(--ink-muted)] hover:bg-[var(--bg-subtle)] lg:hidden cursor-pointer"
+        >
+          <X className="h-4 w-4" strokeWidth={1.7} />
+        </button>
+      </div>
+
+      <div className="flex min-h-0 flex-1 flex-col overflow-y-auto p-2">
+        {conversations.length === 0 ? (
+          <div className="flex flex-1 items-center justify-center p-4 text-center">
+            <p className="text-[12px] text-[var(--ink-muted)]">No saved chats yet.</p>
+          </div>
+        ) : (
+          <ul className="space-y-1" role="list">
+            {conversations.map((c) => (
+              <li
+                key={c.id}
+                className={`group flex items-center justify-between gap-1.5 rounded-lg px-2.5 py-2 transition-colors duration-150 ${
+                  activeId === c.id ? 'bg-[var(--accent-soft)]' : 'hover:bg-[var(--bg-subtle)]'
+                }`}
+              >
+                <button
+                  type="button"
+                  onClick={() => void openConversation(c.id)}
+                  className={`min-w-0 flex-1 truncate text-left text-[13px] cursor-pointer ${
+                    activeId === c.id
+                      ? 'font-medium text-[var(--ink-primary)]'
+                      : 'text-[var(--ink-secondary)] group-hover:text-[var(--ink-primary)]'
+                  }`}
+                >
+                  {c.title}
+                </button>
+                <button
+                  type="button"
+                  onClick={() => setDeleteTarget(c)}
+                  aria-label={`Delete conversation ${c.title}`}
+                  className="rounded p-1 text-[var(--ink-muted)] opacity-100 transition-opacity duration-150 hover:text-[var(--crit-ink)] sm:opacity-0 sm:group-hover:opacity-100 sm:focus-within:opacity-100 cursor-pointer"
+                >
+                  <Trash2 className="h-3.5 w-3.5" strokeWidth={1.5} />
+                </button>
+              </li>
+            ))}
+          </ul>
+        )}
+      </div>
+    </div>
+  )
+
   return (
-    <div className="space-y-6">
+    <div className="flex h-[calc(100dvh-104px)] min-h-[520px] flex-col gap-4 lg:h-[calc(100dvh-48px)]">
       <PageHeader
         title="AI Assistant"
         subtitle="Ask about your purchases, warranties, renewals, and documents."
         actions={
           <Button
             variant="secondary"
-            onClick={() => {
-              setActiveId(null)
-              setMessages([])
-              setDraft('')
-            }}
+            size="sm"
+            onClick={() => setHistoryOpen(true)}
+            className="lg:hidden"
           >
-            <Plus className="h-4 w-4" aria-hidden="true" />
-            New chat
+            <History className="h-3.5 w-3.5" strokeWidth={1.7} aria-hidden="true" />
+            <span>History</span>
           </Button>
         }
       />
 
       {error ? <NoticeBanner tone="danger">{error}</NoticeBanner> : null}
 
-      <div className="grid grid-cols-1 gap-6 lg:grid-cols-12">
-        {/* Conversation list */}
-        <aside className="lg:col-span-3 space-y-2" aria-label="Conversation history">
-          <h2 className="text-[13px] font-medium text-[var(--ink-secondary)]">History</h2>
-          <Card className="overflow-hidden">
-            {conversations.length === 0 ? (
-              <p className="p-4 text-[12px] text-[var(--ink-muted)]">No saved chats yet.</p>
-            ) : (
-              <ul className="divide-y divide-[var(--border-subtle)]" role="list">
-                {conversations.map((c) => (
-                  <li
-                    key={c.id}
-                    className={`flex items-center justify-between gap-2 px-3 py-2.5 ${
-                      activeId === c.id ? 'bg-[var(--accent-soft)]' : 'hover:bg-[var(--bg-subtle)]'
-                    }`}
-                  >
-                    <button
-                      type="button"
-                      onClick={() => void openConversation(c.id)}
-                      className="min-w-0 flex-1 truncate text-left text-[13px] text-[var(--ink-primary)] cursor-pointer"
-                    >
-                      {c.title}
-                    </button>
-                    <button
-                      type="button"
-                      onClick={() => setDeleteTarget(c)}
-                      aria-label={`Delete conversation ${c.title}`}
-                      className="rounded p-1 text-[var(--ink-muted)] hover:text-[var(--crit-ink)] cursor-pointer"
-                    >
-                      <Trash2 className="h-3.5 w-3.5" strokeWidth={1.5} />
-                    </button>
-                  </li>
-                ))}
-              </ul>
-            )}
-          </Card>
+      <div className="flex min-h-0 flex-1 gap-4">
+        {/* Desktop full-height History panel */}
+        <aside
+          aria-label="Conversation history"
+          className="hidden h-full w-[240px] shrink-0 lg:block"
+        >
+          <Card className="h-full overflow-hidden">{historyPanelContent}</Card>
         </aside>
 
-        {/* Active chat */}
-        <Card className="flex min-h-[460px] flex-col lg:col-span-9 overflow-hidden">
-          <div className="flex-1 space-y-4 overflow-y-auto p-5">
+        {/* Mobile collapsible History drawer */}
+        {historyOpen ? (
+          <div className="fixed inset-0 z-40 flex lg:hidden">
+            <button
+              type="button"
+              aria-label="Close history overlay"
+              className="fixed inset-0 bg-black/35"
+              onClick={() => setHistoryOpen(false)}
+            />
+            <aside
+              aria-label="Conversation history drawer"
+              className="relative z-10 h-full w-[264px] max-w-[85vw] border-r border-[var(--border-subtle)] bg-[var(--bg-surface)]"
+            >
+              {historyPanelContent}
+            </aside>
+          </div>
+        ) : null}
+
+        {/* Full-height chat card */}
+        <Card className="flex min-h-0 min-w-0 flex-1 flex-col overflow-hidden">
+          <div className="flex-1 min-h-0 space-y-4 overflow-y-auto scroll-smooth p-5">
             {messages.length === 0 ? (
-              <div className="flex h-full flex-col items-center justify-center py-8 text-center">
-                <MessageSquare className="h-8 w-8 text-[var(--ink-muted)]" strokeWidth={1.4} aria-hidden="true" />
+              <div className="flex h-full flex-col items-center justify-center py-6 text-center">
+                <MessageSquare
+                  className="h-8 w-8 text-[var(--ink-muted)]"
+                  strokeWidth={1.4}
+                  aria-hidden="true"
+                />
                 <h2 className="mt-3 text-[16px] font-medium text-[var(--ink-primary)]">
                   Ask ClaimGuard
                 </h2>
                 <p className="mt-1 max-w-md text-[13px] text-[var(--ink-secondary)]">
                   Answers are based only on your saved records and uploaded documents.
                 </p>
-                <div className="mt-5 grid w-full max-w-xl grid-cols-1 gap-2 sm:grid-cols-2">
+                <div className="mt-6 grid w-full max-w-xl grid-cols-1 gap-2.5 sm:grid-cols-2">
                   {suggestedPrompts.map((p) => (
                     <button
                       key={p}
                       type="button"
+                      disabled={sending}
                       onClick={() => void handleSend(undefined, p)}
-                      className="rounded-lg border border-[var(--border-subtle)] bg-[var(--bg-subtle)] px-3.5 py-2.5 text-left text-[13px] text-[var(--ink-primary)] transition-colors duration-150 hover:bg-[var(--bg-hover)] cursor-pointer"
+                      className="rounded-xl border border-[var(--border-subtle)] bg-[var(--bg-subtle)] px-4 py-3 text-left text-[13px] text-[var(--ink-primary)] transition-[transform,border-color,background-color] duration-150 hover:-translate-y-0.5 hover:border-[var(--border-strong)] hover:bg-[var(--bg-hover)] disabled:opacity-50 cursor-pointer"
                     >
                       {p}
                     </button>
@@ -260,21 +343,38 @@ export function AssistantPage() {
                 </div>
               ))
             )}
+            <div ref={messagesEndRef} />
           </div>
 
-          <form
-            onSubmit={handleSend}
-            className="flex gap-2 border-t border-[var(--border-subtle)] bg-[var(--bg-surface)] p-4"
-          >
-            <Input
-              aria-label="Message ClaimGuard AI Assistant"
-              value={draft}
-              onChange={(e) => setDraft(e.target.value)}
-              placeholder="Ask about warranties, return dates, invoices, or subscriptions"
-            />
-            <Button type="submit" loading={sending} aria-label="Send message">
-              <Send className="h-4 w-4" aria-hidden="true" />
-            </Button>
+          {/* Unified rounded input bar anchored at the bottom */}
+          <form onSubmit={handleSend} className="shrink-0 bg-[var(--bg-surface)] p-4 pt-2">
+            <div className="flex items-end gap-2 rounded-2xl border border-[var(--border-strong)] bg-[var(--bg-input)] py-2 pl-4 pr-2 transition-colors duration-150 focus-within:border-[var(--accent)]">
+              <textarea
+                ref={textareaRef}
+                rows={1}
+                aria-label="Message ClaimGuard AI Assistant"
+                value={draft}
+                onChange={(e) => setDraft(e.target.value)}
+                onKeyDown={handleKeyDown}
+                placeholder="Ask about warranties, return dates, invoices, or subscriptions"
+                className="max-h-[140px] flex-1 resize-none bg-transparent py-1.5 text-[14px] leading-snug text-[var(--ink-primary)] placeholder:text-[var(--ink-muted)] focus:outline-none"
+              />
+              <button
+                type="submit"
+                disabled={sending || draft.trim().length < 2}
+                aria-label="Send message"
+                className="flex h-8 w-8 shrink-0 items-center justify-center rounded-xl bg-[var(--btn-primary-bg)] text-[var(--btn-primary-ink)] transition-colors duration-150 hover:bg-[var(--btn-primary-hover)] disabled:cursor-not-allowed disabled:opacity-40 cursor-pointer"
+              >
+                {sending ? (
+                  <Loader2 className="h-4 w-4 animate-spin" aria-hidden="true" />
+                ) : (
+                  <ArrowUp className="h-4 w-4" strokeWidth={2} aria-hidden="true" />
+                )}
+              </button>
+            </div>
+            <p className="mt-1.5 px-1 text-center text-[11px] text-[var(--ink-muted)]">
+              Press Enter to send · Shift+Enter for a new line
+            </p>
           </form>
         </Card>
       </div>

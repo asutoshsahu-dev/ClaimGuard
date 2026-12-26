@@ -1529,4 +1529,95 @@ describe('ClaimGuard UI', () => {
     expect(screen.getByRole('button', { name: /mark all as read/i })).toBeDisabled()
     window.history.pushState({}, '', '/')
   })
+
+  it('renders full-height AI Assistant with New chat in History panel and Enter-to-send composer', async () => {
+    const user = userEvent.setup()
+    localStorage.setItem('claimguard_access_token', 'tok-ai')
+    let sentMessage = ''
+    vi.stubGlobal(
+      'fetch',
+      vi.fn(async (input: RequestInfo | URL, init?: RequestInit) => {
+        const url = String(input)
+        if (url.endsWith('/api/v1/auth/me')) {
+          return new Response(
+            JSON.stringify({
+              id: 'u-ai',
+              name: 'AI User',
+              email: 'ai@example.com',
+              timezone: 'Asia/Kolkata',
+              default_currency: 'INR',
+              in_app_notifications_enabled: true,
+              email_notifications_enabled: false,
+              reminder_days_json: [30, 7, 3, 1, 0],
+              created_at: '2026-12-25T00:00:00Z',
+            }),
+            { status: 200, headers: { 'Content-Type': 'application/json' } },
+          )
+        }
+        if (url.endsWith('/api/v1/ai/conversations')) {
+          return new Response(JSON.stringify([]), {
+            status: 200,
+            headers: { 'Content-Type': 'application/json' },
+          })
+        }
+        if (url.endsWith('/api/v1/ai/assistant/chat') && init?.method === 'POST') {
+          const parsed = JSON.parse(String(init.body || '{}'))
+          sentMessage = String(parsed.message || '')
+          return new Response(
+            JSON.stringify({
+              conversation_id: 'conv-1',
+              message: {
+                id: 'm-2',
+                conversation_id: 'conv-1',
+                role: 'assistant',
+                content: 'No urgent renewals this week.',
+                citations: [],
+                insufficient_evidence: false,
+                llm_used: false,
+                created_at: '2026-12-26T00:00:00Z',
+              },
+            }),
+            { status: 200, headers: { 'Content-Type': 'application/json' } },
+          )
+        }
+        if (url.endsWith('/api/v1/dashboard/summary')) {
+          return new Response(
+            JSON.stringify({
+              returns_closing_soon: 0,
+              warranties_active: 0,
+              trials_charging_soon: 0,
+              trial_amount_at_risk_paise: 0,
+              unread_notifications: 0,
+              total_purchases: 0,
+              total_documents: 0,
+              onboarding: { has_purchase: false, has_document: false, has_warranty: false, has_subscription: false },
+              ai_status: { llm_enabled: false, llm_provider: 'heuristic', embeddings_enabled: false, ocr_available: false, email_enabled: false },
+            }),
+            { status: 200, headers: { 'Content-Type': 'application/json' } },
+          )
+        }
+        return new Response(JSON.stringify({}), { status: 200, headers: { 'Content-Type': 'application/json' } })
+      }),
+    )
+
+    window.history.pushState({}, '', '/assistant')
+    render(<App />)
+
+    expect(await screen.findByText('Ask ClaimGuard')).toBeInTheDocument()
+    const historyAside = screen.getByRole('complementary', { name: /conversation history/i })
+    expect(historyAside).toHaveTextContent('No saved chats yet.')
+    expect(historyAside.querySelector('button')?.textContent).toMatch(/new chat/i)
+    expect(screen.getAllByRole('button', { name: /new chat/i })).toHaveLength(1)
+
+    // Enter sends message; Shift+Enter inserts newline without sending
+    const composer = screen.getByLabelText(/message claimguard ai assistant/i) as HTMLTextAreaElement
+    await user.type(composer, 'Line one{Shift>}{Enter}{/Shift}Line two')
+    expect(sentMessage).toBe('')
+    expect(composer.value).toBe('Line one\nLine two')
+
+    await user.keyboard('{Enter}')
+    expect(await screen.findByText('No urgent renewals this week.')).toBeInTheDocument()
+    expect(sentMessage).toBe('Line one\nLine two')
+    window.history.pushState({}, '', '/')
+  })
 })
