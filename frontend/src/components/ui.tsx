@@ -94,6 +94,7 @@ export function Card({
 }) {
   return (
     <div
+      style={{ boxShadow: 'var(--card-highlight)' }}
       className={`rounded-xl border border-[var(--border-subtle)] bg-[var(--bg-surface)] ${className}`}
     >
       {children}

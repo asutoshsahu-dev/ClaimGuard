@@ -221,7 +221,7 @@ export function Layout() {
       </a>
 
       {/* Desktop sidebar */}
-      <aside className="hidden w-[240px] shrink-0 border-r border-[var(--border-subtle)] bg-[var(--bg-sidebar)] lg:sticky lg:top-0 lg:block lg:h-dvh">
+      <aside className="hidden w-[240px] shrink-0 border-r border-[var(--border-sidebar)] bg-[var(--bg-sidebar)] transition-colors duration-150 lg:sticky lg:top-0 lg:block lg:h-dvh">
         {sidebarContent}
       </aside>
 
@@ -234,7 +234,7 @@ export function Layout() {
             className="fixed inset-0 bg-black/35"
             onClick={() => setMobileOpen(false)}
           />
-          <aside className="relative z-10 h-full w-[256px] max-w-[85vw] border-r border-[var(--border-subtle)] bg-[var(--bg-sidebar)]">
+          <aside className="relative z-10 h-full w-[256px] max-w-[85vw] border-r border-[var(--border-sidebar)] bg-[var(--bg-sidebar)]">
             {sidebarContent}
           </aside>
         </div>

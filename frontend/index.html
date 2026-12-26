@@ -4,6 +4,13 @@
     <meta charset="UTF-8" />
     <meta name="theme-color" content="#9a3412" />
     <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+    <script>
+      try {
+        if (localStorage.getItem('claimguard_theme') === 'dark') {
+          document.documentElement.setAttribute('data-theme', 'dark')
+        }
+      } catch (e) {}
+    </script>
     <meta
       name="description"
       content="ClaimGuard keeps purchase records, return deadlines, component warranties, and subscription renewals in one calm, grounded ledger."

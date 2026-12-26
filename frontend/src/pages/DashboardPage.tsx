@@ -174,6 +174,7 @@ export function DashboardPage() {
       <section aria-label="Key protection metrics" className="grid grid-cols-1 gap-3.5 sm:grid-cols-2 xl:grid-cols-4">
         <Link
           to="/coverage"
+          style={{ boxShadow: 'var(--card-highlight)' }}
           className="group rounded-xl border border-[var(--border-subtle)] bg-[var(--bg-surface)] p-4 transition-colors duration-150 hover:border-[var(--accent-border)]"
         >
           <div className="flex items-center justify-between gap-2">
@@ -190,6 +191,7 @@ export function DashboardPage() {
 
         <Link
           to="/coverage"
+          style={{ boxShadow: 'var(--card-highlight)' }}
           className="group rounded-xl border border-[var(--border-subtle)] bg-[var(--bg-surface)] p-4 transition-colors duration-150 hover:border-[var(--accent-border)]"
         >
           <div className="flex items-center justify-between gap-2">
@@ -206,6 +208,7 @@ export function DashboardPage() {
 
         <Link
           to="/subscriptions"
+          style={{ boxShadow: 'var(--card-highlight)' }}
           className="group rounded-xl border border-[var(--border-subtle)] bg-[var(--bg-surface)] p-4 transition-colors duration-150 hover:border-[var(--accent-border)]"
         >
           <div className="flex items-center justify-between gap-2">
@@ -222,6 +225,7 @@ export function DashboardPage() {
 
         <Link
           to="/subscriptions"
+          style={{ boxShadow: 'var(--card-highlight)' }}
           className="group rounded-xl border border-[var(--border-subtle)] bg-[var(--bg-surface)] p-4 transition-colors duration-150 hover:border-[var(--accent-border)]"
         >
           <div className="flex items-center justify-between gap-2">
@@ -257,10 +261,10 @@ export function DashboardPage() {
                       key={f.label}
                       type="button"
                       onClick={() => setTypeFilter(f.value)}
-                      className={`rounded-md px-2.5 py-1 text-[12px] font-medium cursor-pointer transition-colors duration-150 ${
+                      className={`rounded-md border px-2.5 py-1 text-[12px] font-medium cursor-pointer transition-colors duration-150 ${
                         typeFilter === f.value
-                          ? 'bg-[var(--accent-soft)] text-[var(--accent-ink)]'
-                          : 'text-[var(--ink-secondary)] hover:text-[var(--ink-primary)]'
+                          ? 'border-[var(--border-tab-active)] bg-[var(--bg-tab-active)] text-[var(--ink-tab-active)]'
+                          : 'border-transparent text-[var(--ink-secondary)] hover:text-[var(--ink-primary)]'
                       }`}
                     >
                       {f.label}
