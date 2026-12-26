@@ -14,6 +14,8 @@ describe('currency and date helpers', () => {
     expect(formatPaise(7849000)).toBe('₹78,490')
     expect(formatPaise(12345678)).toBe('₹1,23,456.78')
     expect(rupeesInputToPaise('1,299.50')).toBe(129950)
+    expect(rupeesInputToPaise('INR 15999.00')).toBe(1599900)
+    expect(rupeesInputToPaise('Rs. 4,500')).toBe(450000)
     expect(rupeesInputToPaise('invalid')).toBeNull()
     expect(normalizeExtractedDate('31/01/2026')).toBe('2026-01-31')
     expect(addCalendarMonthsIso('2026-01-31', 1)).toBe('2026-02-28')

@@ -151,7 +151,13 @@ export function AddPurchasePage() {
           prev.map((c, idx) => (idx === 0 ? { ...c, coverage_start_date: normDate } : c)),
         )
       }
-      if (ext.total_amount.value) setPriceRupees(ext.total_amount.value)
+      if (ext.total_amount.value) {
+        const numericAmount = ext.total_amount.value
+          .replace(/^(?:INR|USD|EUR|GBP|Rs\.?)\s*/i, '')
+          .replace(/[,\s₹$€£]/g, '')
+          .trim()
+        setPriceRupees(numericAmount || ext.total_amount.value)
+      }
       if (ext.invoice_number.value) setInvoiceNumber(ext.invoice_number.value)
       if (ext.serial_number.value) setSerialNumber(ext.serial_number.value)
       if (ext.return_policy_text.value) {

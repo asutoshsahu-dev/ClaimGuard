@@ -53,7 +53,10 @@ export function formatPaise(paise: number | null | undefined, currency = 'INR'):
 }
 
 export function rupeesInputToPaise(input: string): number | null {
-  const cleaned = input.replace(/[,\s₹]/g, '').trim()
+  const cleaned = input
+    .replace(/^(?:INR|USD|EUR|GBP|Rs\.?)\s*/i, '')
+    .replace(/[,\s₹$€£]/g, '')
+    .trim()
   if (!cleaned) return null
   if (!/^\d+(?:\.\d{1,2})?$/.test(cleaned)) return null
   const [whole, frac = ''] = cleaned.split('.')
