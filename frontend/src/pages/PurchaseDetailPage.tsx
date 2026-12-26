@@ -139,7 +139,7 @@ function Modal({
         aria-modal="true"
         aria-label={title}
         style={{ boxShadow: 'var(--card-highlight)' }}
-        className="cg-fade-up relative z-10 w-full max-w-[540px] max-h-[90dvh] overflow-y-auto rounded-xl border border-[var(--border-strong)] bg-[var(--bg-surface)] p-5 shadow-xl sm:p-6"
+        className="cg-fade-up relative z-10 w-full max-w-[540px] max-h-[92dvh] overflow-y-auto rounded-xl border border-[var(--border-strong)] bg-[var(--bg-surface)] p-5 pb-[max(1.25rem,env(safe-area-inset-bottom))] shadow-xl sm:p-6"
       >
         <div className="mb-4 flex items-center justify-between gap-3">
           <h2 className="text-[16px] font-semibold text-[var(--ink-primary)]">{title}</h2>
@@ -526,7 +526,7 @@ export function PurchaseDetailPage() {
           (item.archived_at ? ' · Archived' : '')
         }
         actions={
-          <div className="flex flex-wrap items-center gap-2">
+          <div className="flex w-full flex-wrap items-center gap-2 sm:w-auto">
             <Link
               to={`/purchases/${item.id}/claim-pack`}
               className="inline-flex h-9 items-center gap-2 rounded-lg bg-[var(--btn-primary-bg)] px-3.5 text-[13px] font-medium text-[var(--btn-primary-ink)] transition-colors duration-150 hover:bg-[var(--btn-primary-hover)]"
@@ -538,7 +538,7 @@ export function PurchaseDetailPage() {
               <Pencil className="h-3.5 w-3.5" strokeWidth={1.7} aria-hidden="true" />
               <span>Edit</span>
             </Button>
-            <div ref={menuRef} className="relative">
+            <div ref={menuRef} className="relative ml-auto sm:ml-0">
               <button
                 type="button"
                 aria-haspopup="menu"
@@ -590,7 +590,7 @@ export function PurchaseDetailPage() {
 
       {/* 2. Purchase Summary Card */}
       <Card className="overflow-hidden">
-        <dl className="grid grid-cols-1 divide-y divide-[var(--border-subtle)] text-[13px] sm:grid-cols-2 lg:grid-cols-4 lg:divide-x lg:divide-y-0">
+        <dl className="grid grid-cols-1 divide-y divide-[var(--border-subtle)] text-[13px] min-[420px]:grid-cols-2 lg:grid-cols-4 lg:divide-x lg:divide-y-0">
           <div className="p-4 sm:p-5">
             <dt className="text-[12px] text-[var(--ink-muted)]">Amount paid</dt>
             <dd className="font-mono-data mt-1.5 text-[18px] font-semibold leading-tight text-[var(--ink-primary)]">
@@ -676,8 +676,8 @@ export function PurchaseDetailPage() {
           <Card className="cg-fade-up p-4 sm:p-5">
             <form onSubmit={handleAddCoverage} className="space-y-3">
               {covError ? <NoticeBanner tone="danger">{covError}</NoticeBanner> : null}
-              <div className="grid grid-cols-1 items-start gap-3 sm:grid-cols-4">
-                <div className="sm:col-span-2">
+              <div className="grid grid-cols-1 items-start gap-3 min-[480px]:grid-cols-2 sm:grid-cols-4">
+                <div className="min-[480px]:col-span-2">
                   <Field id="new-cov-part" label="Component" required>
                     <Input
                       id="new-cov-part"
@@ -770,7 +770,7 @@ export function PurchaseDetailPage() {
                       </div>
 
                       {/* Single horizontal control row */}
-                      <div className="flex shrink-0 items-center gap-2">
+                      <div className="flex shrink-0 flex-wrap items-center gap-2 sm:flex-nowrap">
                         <UrgencyBadge urgency={urgency} />
                         <Select
                           compact

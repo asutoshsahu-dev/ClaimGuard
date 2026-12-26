@@ -149,7 +149,7 @@ function SubscriptionActionsMenu({
   }, [open])
 
   return (
-    <div ref={rootRef} className="relative">
+    <div ref={rootRef} className="relative ml-auto sm:ml-0">
       <button
         type="button"
         aria-haspopup="menu"
@@ -535,19 +535,19 @@ export function SubscriptionsPage() {
       <section aria-label="Subscription spend summary" className="grid grid-cols-1 gap-3.5 sm:grid-cols-3">
         <Card className="p-4">
           <p className="text-[12px] text-[var(--ink-muted)]">Monthly Spend</p>
-          <p className="font-mono-data mt-1.5 text-[24px] font-semibold leading-none text-[var(--ink-primary)]">
+          <p className="font-mono-data mt-1.5 text-[22px] font-semibold leading-none text-[var(--ink-primary)] sm:text-[24px]">
             {formatPaise(monthlySpendPaise, currency)}
           </p>
         </Card>
         <Card className="p-4">
           <p className="text-[12px] text-[var(--ink-muted)]">Annualized Spend</p>
-          <p className="font-mono-data mt-1.5 text-[24px] font-semibold leading-none text-[var(--ink-primary)]">
+          <p className="font-mono-data mt-1.5 text-[22px] font-semibold leading-none text-[var(--ink-primary)] sm:text-[24px]">
             {formatPaise(annualizedSpendPaise, currency)}
           </p>
         </Card>
         <Card className="p-4">
           <p className="text-[12px] text-[var(--ink-muted)]">Active &amp; Trials</p>
-          <p className="font-mono-data mt-1.5 text-[24px] font-semibold leading-none text-[var(--ink-primary)]">
+          <p className="font-mono-data mt-1.5 text-[22px] font-semibold leading-none text-[var(--ink-primary)] sm:text-[24px]">
             {activeOrTrialSubs.length}
           </p>
           <p className="mt-1.5 text-[12px] text-[var(--ink-muted)]">
@@ -674,7 +674,7 @@ export function SubscriptionsPage() {
           role="tablist"
           aria-label="Filter subscriptions"
         >
-          <div className="inline-flex flex-wrap rounded-lg border border-[var(--border-subtle)] bg-[var(--bg-subtle)] p-1">
+          <div className="flex max-w-full flex-nowrap overflow-x-auto rounded-lg border border-[var(--border-subtle)] bg-[var(--bg-subtle)] p-1 sm:inline-flex">
             {(
               [
                 { id: 'active', label: 'Active', count: paidActiveSubs.length },
@@ -773,7 +773,7 @@ export function SubscriptionsPage() {
                   </div>
 
                   {/* Right: Bold price + single status pill + quick renew if past due + Edit + ... menu */}
-                  <div className="flex shrink-0 flex-wrap items-center gap-2 pl-12 sm:flex-nowrap sm:pl-0">
+                  <div className="flex shrink-0 flex-wrap items-center gap-2 sm:flex-nowrap">
                     <span className="font-mono-data text-[14px] font-semibold text-[var(--ink-primary)]">
                       {formatPaise(s.renewal_amount_paise, s.currency)}
                       {suffix ? (
@@ -825,7 +825,7 @@ export function SubscriptionsPage() {
             aria-modal="true"
             aria-label="Edit subscription"
             style={{ boxShadow: 'var(--card-highlight)' }}
-            className="cg-fade-up relative z-10 w-full max-w-[540px] max-h-[90dvh] overflow-y-auto rounded-xl border border-[var(--border-strong)] bg-[var(--bg-surface)] p-5 shadow-xl sm:p-6"
+            className="cg-fade-up relative z-10 w-full max-w-[540px] max-h-[92dvh] overflow-y-auto rounded-xl border border-[var(--border-strong)] bg-[var(--bg-surface)] p-5 pb-[max(1.25rem,env(safe-area-inset-bottom))] shadow-xl sm:p-6"
           >
             <div className="mb-4 flex items-center justify-between gap-3">
               <h2 className="text-[16px] font-semibold text-[var(--ink-primary)]">

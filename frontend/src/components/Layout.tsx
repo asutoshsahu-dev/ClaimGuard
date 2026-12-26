@@ -61,6 +61,20 @@ export function Layout() {
   }, [location.pathname])
 
   useEffect(() => {
+    if (!mobileOpen) return
+    const prevOverflow = document.body.style.overflow
+    document.body.style.overflow = 'hidden'
+    const onKeyDown = (e: KeyboardEvent) => {
+      if (e.key === 'Escape') setMobileOpen(false)
+    }
+    window.addEventListener('keydown', onKeyDown)
+    return () => {
+      document.body.style.overflow = prevOverflow
+      window.removeEventListener('keydown', onKeyDown)
+    }
+  }, [mobileOpen])
+
+  useEffect(() => {
     let active = true
     api
       .summary()
@@ -79,7 +93,7 @@ export function Layout() {
   }
 
   const sidebarContent = (
-    <div className="flex h-full flex-col px-3.5 py-4">
+    <div className="flex h-full flex-col px-3.5 pt-[max(1rem,env(safe-area-inset-top))] pb-[max(1rem,env(safe-area-inset-bottom))]">
       {/* Brand row matching Moniqo reference */}
       <div className="flex items-center justify-between px-2 pb-5">
         <NavLink
@@ -108,7 +122,7 @@ export function Layout() {
             to={to}
             end={end}
             className={({ isActive }) =>
-              `flex h-9 items-center gap-2.5 rounded-lg px-2.5 text-[14px] transition-colors duration-150 ${
+              `flex h-10 items-center gap-2.5 rounded-lg px-2.5 text-[14px] transition-colors duration-150 lg:h-9 ${
                 isActive
                   ? 'bg-[var(--bg-nav-active)] font-medium text-[var(--ink-nav-active)]'
                   : 'text-[var(--ink-secondary)] hover:bg-[var(--bg-subtle)] hover:text-[var(--ink-primary)]'
@@ -139,7 +153,7 @@ export function Layout() {
         <NavLink
           to="/settings"
           className={({ isActive }) =>
-            `flex h-9 items-center gap-2.5 rounded-lg px-2.5 text-[14px] transition-colors duration-150 ${
+            `flex h-10 items-center gap-2.5 rounded-lg px-2.5 text-[14px] transition-colors duration-150 lg:h-9 ${
               isActive
                 ? 'bg-[var(--bg-nav-active)] font-medium text-[var(--ink-nav-active)]'
                 : 'text-[var(--ink-secondary)] hover:bg-[var(--bg-subtle)] hover:text-[var(--ink-primary)]'
@@ -234,20 +248,25 @@ export function Layout() {
             className="fixed inset-0 bg-black/35"
             onClick={() => setMobileOpen(false)}
           />
-          <aside className="relative z-10 h-full w-[256px] max-w-[85vw] border-r border-[var(--border-sidebar)] bg-[var(--bg-sidebar)]">
+          <aside
+            role="dialog"
+            aria-modal="true"
+            aria-label="Navigation menu"
+            className="cg-drawer-left relative z-10 h-full w-[264px] max-w-[85vw] border-r border-[var(--border-sidebar)] bg-[var(--bg-sidebar)] pl-[env(safe-area-inset-left)] shadow-2xl"
+          >
             {sidebarContent}
           </aside>
         </div>
       ) : null}
 
       <div className="flex min-w-0 flex-1 flex-col">
-        {/* Mobile top bar */}
-        <header className="sticky top-0 z-30 flex h-14 items-center justify-between border-b border-[var(--border-subtle)] bg-[var(--bg-surface)] px-4 lg:hidden">
+        {/* Mobile & tablet top bar */}
+        <header className="sticky top-0 z-30 flex min-h-14 items-center justify-between border-b border-[var(--border-subtle)] bg-[var(--bg-surface)]/95 pt-[env(safe-area-inset-top)] pl-[max(0.75rem,env(safe-area-inset-left))] pr-[max(0.75rem,env(safe-area-inset-right))] backdrop-blur-sm lg:hidden">
           <button
             type="button"
             onClick={() => setMobileOpen(true)}
             aria-label="Open navigation menu"
-            className="rounded-lg p-2 text-[var(--ink-secondary)] hover:bg-[var(--bg-subtle)] cursor-pointer"
+            className="flex h-10 w-10 items-center justify-center rounded-lg text-[var(--ink-secondary)] hover:bg-[var(--bg-subtle)] cursor-pointer"
           >
             <Menu className="h-5 w-5" strokeWidth={1.6} />
           </button>
@@ -260,18 +279,21 @@ export function Layout() {
           <NavLink
             to="/notifications"
             aria-label={`Notifications (${unreadCount} unread)`}
-            className="relative rounded-lg p-2 text-[var(--ink-secondary)] hover:bg-[var(--bg-subtle)]"
+            className="relative flex h-10 w-10 items-center justify-center rounded-lg text-[var(--ink-secondary)] hover:bg-[var(--bg-subtle)]"
           >
             <Bell className="h-5 w-5" strokeWidth={1.6} />
             {unreadCount > 0 ? (
-              <span className="font-mono-data absolute right-0.5 top-0.5 flex h-4 min-w-4 items-center justify-center rounded bg-[var(--btn-primary-bg)] px-1 text-[10px] font-medium text-[var(--btn-primary-ink)] ring-2 ring-[var(--bg-surface)]">
+              <span className="font-mono-data absolute right-1 top-1 flex h-4 min-w-4 items-center justify-center rounded bg-[var(--btn-primary-bg)] px-1 text-[10px] font-medium text-[var(--btn-primary-ink)] ring-2 ring-[var(--bg-surface)]">
                 {unreadCount}
               </span>
             ) : null}
           </NavLink>
         </header>
 
-        <main id="main-content" className="mx-auto w-full max-w-[1440px] flex-1 px-4 py-6 sm:px-6 lg:px-8">
+        <main
+          id="main-content"
+          className="mx-auto w-full max-w-[1440px] flex-1 px-4 pt-4 pb-[max(1.5rem,env(safe-area-inset-bottom))] sm:px-6 sm:pt-6 lg:px-8"
+        >
           <Outlet />
         </main>
       </div>

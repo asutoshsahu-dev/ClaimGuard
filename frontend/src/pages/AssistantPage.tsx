@@ -87,6 +87,20 @@ export function AssistantPage() {
     }
   }, [params, setParams])
 
+  useEffect(() => {
+    if (!historyOpen) return
+    const prevOverflow = document.body.style.overflow
+    document.body.style.overflow = 'hidden'
+    const onKeyDown = (e: globalThis.KeyboardEvent) => {
+      if (e.key === 'Escape') setHistoryOpen(false)
+    }
+    window.addEventListener('keydown', onKeyDown)
+    return () => {
+      document.body.style.overflow = prevOverflow
+      window.removeEventListener('keydown', onKeyDown)
+    }
+  }, [historyOpen])
+
   const startNewChat = () => {
     setActiveId(null)
     setMessages([])
@@ -163,7 +177,7 @@ export function AssistantPage() {
   }
 
   const historyPanelContent = (
-    <div className="flex h-full flex-col">
+    <div className="flex h-full flex-col pt-[env(safe-area-inset-top)] pb-[env(safe-area-inset-bottom)] lg:pt-0 lg:pb-0">
       <div className="flex items-center justify-between gap-2 border-b border-[var(--border-subtle)] p-3">
         <Button variant="secondary" size="sm" onClick={startNewChat} className="w-full">
           <Plus className="h-3.5 w-3.5" strokeWidth={1.8} aria-hidden="true" />
@@ -208,7 +222,7 @@ export function AssistantPage() {
                   type="button"
                   onClick={() => setDeleteTarget(c)}
                   aria-label={`Delete conversation ${c.title}`}
-                  className="rounded p-1 text-[var(--ink-muted)] opacity-100 transition-opacity duration-150 hover:text-[var(--crit-ink)] sm:opacity-0 sm:group-hover:opacity-100 sm:focus-within:opacity-100 cursor-pointer"
+                  className="rounded p-1 text-[var(--ink-muted)] opacity-100 transition-opacity duration-150 hover:text-[var(--crit-ink)] [@media(hover:hover)]:opacity-0 [@media(hover:hover)]:group-hover:opacity-100 [@media(hover:hover)]:focus-within:opacity-100 cursor-pointer"
                 >
                   <Trash2 className="h-3.5 w-3.5" strokeWidth={1.5} />
                 </button>
@@ -221,7 +235,7 @@ export function AssistantPage() {
   )
 
   return (
-    <div className="flex h-[calc(100dvh-104px)] min-h-[520px] flex-col gap-4 lg:h-[calc(100dvh-48px)]">
+    <div className="flex h-[calc(100dvh-88px-env(safe-area-inset-top)-env(safe-area-inset-bottom))] min-h-[380px] flex-col gap-3 sm:gap-4 lg:h-[calc(100dvh-48px)] lg:min-h-[520px]">
       <PageHeader
         title="AI Assistant"
         subtitle="Ask about your purchases, warranties, renewals, and documents."
@@ -259,8 +273,10 @@ export function AssistantPage() {
               onClick={() => setHistoryOpen(false)}
             />
             <aside
+              role="dialog"
+              aria-modal="true"
               aria-label="Conversation history drawer"
-              className="relative z-10 h-full w-[264px] max-w-[85vw] border-r border-[var(--border-subtle)] bg-[var(--bg-surface)]"
+              className="cg-drawer-left relative z-10 h-full w-[272px] max-w-[85vw] border-r border-[var(--border-subtle)] bg-[var(--bg-surface)] pl-[env(safe-area-inset-left)] shadow-2xl"
             >
               {historyPanelContent}
             </aside>
@@ -269,7 +285,7 @@ export function AssistantPage() {
 
         {/* Full-height chat card */}
         <Card className="flex min-h-0 min-w-0 flex-1 flex-col overflow-hidden">
-          <div className="flex-1 min-h-0 space-y-4 overflow-y-auto scroll-smooth p-5">
+          <div className="flex-1 min-h-0 space-y-4 overflow-y-auto scroll-smooth p-3.5 sm:p-5">
             {messages.length === 0 ? (
               <div className="flex h-full flex-col items-center justify-center py-6 text-center">
                 <MessageSquare
@@ -304,7 +320,7 @@ export function AssistantPage() {
                   className={`flex ${m.role === 'user' ? 'justify-end' : 'justify-start'}`}
                 >
                   <div
-                    className={`max-w-[85%] rounded-xl px-4 py-3 text-[13px] leading-relaxed ${
+                    className={`max-w-[92%] rounded-xl px-3.5 py-2.5 text-[13px] leading-relaxed sm:max-w-[85%] sm:px-4 sm:py-3 ${
                       m.role === 'user'
                         ? 'bg-[var(--btn-primary-bg)] text-[var(--btn-primary-ink)]'
                         : 'border border-[var(--border-subtle)] bg-[var(--bg-subtle)] text-[var(--ink-primary)]'
@@ -347,8 +363,8 @@ export function AssistantPage() {
           </div>
 
           {/* Unified rounded input bar anchored at the bottom */}
-          <form onSubmit={handleSend} className="shrink-0 bg-[var(--bg-surface)] p-4 pt-2">
-            <div className="flex items-end gap-2 rounded-2xl border border-[var(--border-strong)] bg-[var(--bg-input)] py-2 pl-4 pr-2 transition-colors duration-150 focus-within:border-[var(--accent)]">
+          <form onSubmit={handleSend} className="shrink-0 bg-[var(--bg-surface)] p-3 pt-2 sm:p-4 sm:pt-2">
+            <div className="flex items-end gap-2 rounded-2xl border border-[var(--border-strong)] bg-[var(--bg-input)] py-1.5 pl-3.5 pr-1.5 transition-colors duration-150 focus-within:border-[var(--accent)] sm:py-2 sm:pl-4 sm:pr-2">
               <textarea
                 ref={textareaRef}
                 rows={1}
@@ -363,7 +379,7 @@ export function AssistantPage() {
                 type="submit"
                 disabled={sending || draft.trim().length < 2}
                 aria-label="Send message"
-                className="flex h-8 w-8 shrink-0 items-center justify-center rounded-xl bg-[var(--btn-primary-bg)] text-[var(--btn-primary-ink)] transition-colors duration-150 hover:bg-[var(--btn-primary-hover)] disabled:cursor-not-allowed disabled:opacity-40 cursor-pointer"
+                className="flex h-9 w-9 shrink-0 items-center justify-center rounded-xl bg-[var(--btn-primary-bg)] text-[var(--btn-primary-ink)] transition-colors duration-150 hover:bg-[var(--btn-primary-hover)] disabled:cursor-not-allowed disabled:opacity-40 cursor-pointer sm:h-8 sm:w-8"
               >
                 {sending ? (
                   <Loader2 className="h-4 w-4 animate-spin" aria-hidden="true" />
@@ -372,7 +388,7 @@ export function AssistantPage() {
                 )}
               </button>
             </div>
-            <p className="mt-1.5 px-1 text-center text-[11px] text-[var(--ink-muted)]">
+            <p className="mt-1.5 hidden px-1 text-center text-[11px] text-[var(--ink-muted)] sm:block">
               Press Enter to send · Shift+Enter for a new line
             </p>
           </form>

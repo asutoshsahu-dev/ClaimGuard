@@ -251,13 +251,19 @@ export function DateTimePicker({
       </button>
 
       {open ? (
-        <div
-          role="dialog"
-          aria-label="Choose date and time"
-          style={{ boxShadow: 'var(--card-highlight)' }}
-          className="cg-fade-up absolute left-0 z-40 mt-1.5 w-[min(430px,calc(100vw-2rem))] overflow-hidden rounded-xl border border-[var(--border-strong)] bg-[var(--bg-surface)] shadow-xl sm:left-auto sm:right-0"
-        >
-          <div className="flex flex-col sm:flex-row">
+        <>
+          <div
+            aria-hidden="true"
+            onClick={cancelAndClose}
+            className="fixed inset-0 z-40 bg-black/40 sm:hidden"
+          />
+          <div
+            role="dialog"
+            aria-label="Choose date and time"
+            style={{ boxShadow: 'var(--card-highlight)' }}
+            className="cg-fade-up fixed inset-x-3 bottom-[max(0.75rem,env(safe-area-inset-bottom))] z-50 max-h-[88dvh] overflow-y-auto rounded-xl border border-[var(--border-strong)] bg-[var(--bg-surface)] shadow-xl sm:absolute sm:inset-x-auto sm:bottom-auto sm:left-auto sm:right-0 sm:z-40 sm:mt-1.5 sm:max-h-none sm:w-[min(430px,calc(100vw-2rem))] sm:overflow-hidden"
+          >
+            <div className="flex flex-col sm:flex-row">
             {/* Left: Month calendar */}
             <div className="w-full p-3.5 sm:w-[252px] sm:shrink-0">
               <div className="mb-2.5 flex items-center justify-between">
@@ -312,7 +318,7 @@ export function DateTimePicker({
                       aria-label={`${cell.day} ${MONTHS[cell.month]} ${cell.year}`}
                       aria-pressed={selected}
                       onClick={() => handleSelectDay(cell.year, cell.month, cell.day)}
-                      className={`mx-auto flex h-8 w-8 items-center justify-center rounded-lg font-mono-data text-[12px] transition-colors duration-100 cursor-pointer ${
+                      className={`mx-auto flex h-9 w-9 items-center justify-center rounded-lg font-mono-data text-[12px] transition-colors duration-100 cursor-pointer sm:h-8 sm:w-8 ${
                         selected
                           ? 'bg-[var(--accent)] font-semibold text-[var(--brand-mark-ink)]'
                           : isToday
@@ -341,7 +347,7 @@ export function DateTimePicker({
                   ref={hourListRef}
                   role="listbox"
                   aria-label="Hour"
-                  className="h-[208px] space-y-0.5 overflow-y-auto pr-0.5"
+                  className="h-[168px] space-y-0.5 overflow-y-auto pr-0.5 sm:h-[208px]"
                 >
                   {HOURS_12.map((h) => {
                     const active = h === hour12
@@ -374,7 +380,7 @@ export function DateTimePicker({
                   ref={minListRef}
                   role="listbox"
                   aria-label="Minute"
-                  className="h-[208px] space-y-0.5 overflow-y-auto pr-0.5"
+                  className="h-[168px] space-y-0.5 overflow-y-auto pr-0.5 sm:h-[208px]"
                 >
                   {MINUTES.map((m) => {
                     const active = m === draft.minute
@@ -455,12 +461,13 @@ export function DateTimePicker({
               >
                 Cancel
               </button>
-              <Button size="sm" onClick={handleConfirm} className="h-7 px-3 text-[12px]">
+              <Button size="sm" onClick={handleConfirm} className="h-8 px-3.5 text-[12px] sm:h-7 sm:px-3">
                 OK
               </Button>
             </div>
           </div>
         </div>
+        </>
       ) : null}
     </div>
   )

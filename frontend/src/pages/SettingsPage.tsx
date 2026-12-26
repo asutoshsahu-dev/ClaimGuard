@@ -269,7 +269,7 @@ export function SettingsPage() {
       />
 
       {/* 1. Profile & Preferences */}
-      <Card className="p-6">
+      <Card className="p-4 sm:p-6">
         <form onSubmit={handleSavePrefs} className="space-y-4" noValidate>
           <div className="space-y-1">
             <h2 className="text-[16px] font-medium text-[var(--ink-primary)]">
@@ -349,7 +349,7 @@ export function SettingsPage() {
       </Card>
 
       {/* 2. Reminders & Notifications */}
-      <Card className="p-6 space-y-5">
+      <Card className="space-y-5 p-4 sm:p-6">
         <div className="space-y-1">
           <h2 className="text-[16px] font-medium text-[var(--ink-primary)]">
             Reminders &amp; Notifications
@@ -436,7 +436,7 @@ export function SettingsPage() {
       </Card>
 
       {/* 3. Security (Update Password) */}
-      <Card className="p-6">
+      <Card className="p-4 sm:p-6">
         <form onSubmit={handlePasswordUpdate} className="space-y-4" noValidate>
           <div className="space-y-1">
             <h2 className="text-[16px] font-medium text-[var(--ink-primary)]">Security</h2>
@@ -536,7 +536,7 @@ export function SettingsPage() {
       </Card>
 
       {/* 4. Data & Account */}
-      <Card className="p-6 space-y-5">
+      <Card className="space-y-5 p-4 sm:p-6">
         <div className="space-y-1">
           <h2 className="text-[16px] font-medium text-[var(--ink-primary)]">Data &amp; Account</h2>
           <p className="text-[13px] text-[var(--ink-muted)]">
@@ -551,7 +551,7 @@ export function SettingsPage() {
               Download your purchases, warranties, and subscriptions.
             </p>
           </div>
-          <div className="flex shrink-0 items-center gap-2">
+          <div className="flex shrink-0 flex-wrap items-center gap-2">
             <Button
               variant="secondary"
               size="sm"

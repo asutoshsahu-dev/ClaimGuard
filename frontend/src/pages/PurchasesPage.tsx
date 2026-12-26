@@ -135,10 +135,10 @@ export function PurchasesPage() {
                   <tr>
                     <th scope="col" className="px-4 py-2.5 font-medium">Product</th>
                     <th scope="col" className="px-4 py-2.5 font-medium">Merchant</th>
-                    <th scope="col" className="px-4 py-2.5 font-medium">Invoice #</th>
-                    <th scope="col" className="px-4 py-2.5 font-medium">Purchased</th>
-                    <th scope="col" className="px-4 py-2.5 font-medium">Coverages</th>
-                    <th scope="col" className="px-4 py-2.5 text-right font-medium">Amount</th>
+                    <th scope="col" className="whitespace-nowrap px-4 py-2.5 font-medium">Invoice #</th>
+                    <th scope="col" className="whitespace-nowrap px-4 py-2.5 font-medium">Purchased</th>
+                    <th scope="col" className="whitespace-nowrap px-4 py-2.5 font-medium">Coverages</th>
+                    <th scope="col" className="whitespace-nowrap px-4 py-2.5 text-right font-medium">Amount</th>
                   </tr>
                 </thead>
                 <tbody className="divide-y divide-[var(--border-subtle)]">
@@ -160,16 +160,16 @@ export function PurchasesPage() {
                       <td className="px-4 py-3 text-[var(--ink-secondary)]">
                         {item.merchant || item.brand || '—'}
                       </td>
-                      <td className="font-mono-data px-4 py-3 text-[12px] text-[var(--ink-secondary)]">
+                      <td className="font-mono-data whitespace-nowrap px-4 py-3 text-[12px] text-[var(--ink-secondary)]">
                         {item.invoice_number || '—'}
                       </td>
-                      <td className="font-mono-data px-4 py-3 text-[12px] text-[var(--ink-secondary)]">
+                      <td className="font-mono-data whitespace-nowrap px-4 py-3 text-[12px] text-[var(--ink-secondary)]">
                         {formatDate(item.purchase_date)}
                       </td>
-                      <td className="px-4 py-3">
+                      <td className="whitespace-nowrap px-4 py-3">
                         <Tag mono>{item.coverages.length}</Tag>
                       </td>
-                      <td className="font-mono-data px-4 py-3 text-right text-[var(--ink-primary)]">
+                      <td className="font-mono-data whitespace-nowrap px-4 py-3 text-right text-[var(--ink-primary)]">
                         {formatPaise(item.price_paise, item.currency)}
                       </td>
                     </tr>
@@ -187,7 +187,7 @@ export function PurchasesPage() {
                     className="block px-4 py-3.5 hover:bg-[var(--bg-subtle)]"
                   >
                     <div className="flex items-start justify-between gap-3">
-                      <p className="font-medium text-[var(--ink-primary)]">{item.name}</p>
+                      <p className="min-w-0 font-medium text-[var(--ink-primary)]">{item.name}</p>
                       <span className="font-mono-data shrink-0 text-[13px] text-[var(--ink-primary)]">
                         {formatPaise(item.price_paise, item.currency)}
                       </span>
@@ -196,6 +196,10 @@ export function PurchasesPage() {
                       {item.merchant || item.brand || 'Manual'} · {formatDate(item.purchase_date)}
                       {item.invoice_number ? ` · ${item.invoice_number}` : ''}
                     </p>
+                    <div className="mt-2 flex flex-wrap items-center gap-1.5">
+                      <Tag mono>{item.coverages.length} {item.coverages.length === 1 ? 'warranty' : 'warranties'}</Tag>
+                      {item.archived_at ? <Tag>Archived</Tag> : null}
+                    </div>
                   </Link>
                 </li>
               ))}

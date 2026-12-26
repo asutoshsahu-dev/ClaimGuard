@@ -91,35 +91,35 @@ export function InsightsPage() {
         </Card>
       ) : (
         <>
-          <section className="grid grid-cols-2 gap-3 lg:grid-cols-4" aria-label="Insights KPIs">
-            <Card className="p-4 sm:p-5">
+          <section className="grid grid-cols-1 gap-3 min-[420px]:grid-cols-2 lg:grid-cols-4" aria-label="Insights KPIs">
+            <Card className="min-w-0 p-4 sm:p-5">
               <p className="text-[13px] text-[var(--ink-secondary)]">Total purchase value</p>
-              <p className="font-mono-data mt-2 text-[26px] font-medium leading-none text-[var(--ink-primary)]">
+              <p className="font-mono-data mt-2 break-words text-[22px] font-medium leading-none text-[var(--ink-primary)] sm:text-[26px]">
                 {formatPaise(overview?.total_purchase_paise, currency)}
               </p>
               <p className="mt-2 text-[12px] text-[var(--ink-muted)]">{overview?.total_purchases ?? 0} active item(s)</p>
             </Card>
-            <Card className="p-4 sm:p-5">
+            <Card className="min-w-0 p-4 sm:p-5">
               <p className="text-[13px] text-[var(--ink-secondary)]">Past 12 months</p>
-              <p className="font-mono-data mt-2 text-[26px] font-medium leading-none text-[var(--ink-primary)]">
+              <p className="font-mono-data mt-2 break-words text-[22px] font-medium leading-none text-[var(--ink-primary)] sm:text-[26px]">
                 {formatPaise(overview?.annual_purchase_paise, currency)}
               </p>
               <p className="mt-2 text-[12px] text-[var(--ink-muted)]">
                 {formatPaise(overview?.monthly_purchase_paise, currency)} in last 30d
               </p>
             </Card>
-            <Card className="p-4 sm:p-5">
+            <Card className="min-w-0 p-4 sm:p-5">
               <p className="text-[13px] text-[var(--ink-secondary)]">Active warranties</p>
-              <p className="font-mono-data mt-2 text-[26px] font-medium leading-none text-[var(--ink-primary)]">
+              <p className="font-mono-data mt-2 text-[22px] font-medium leading-none text-[var(--ink-primary)] sm:text-[26px]">
                 {overview?.active_warranties ?? 0}
               </p>
               <p className="mt-2 text-[12px] text-[var(--ink-muted)]">
                 {overview?.expiring_warranties_30d ?? 0} expiring in 30d
               </p>
             </Card>
-            <Card className="p-4 sm:p-5">
+            <Card className="min-w-0 p-4 sm:p-5">
               <p className="text-[13px] text-[var(--ink-secondary)]">Est. annual plans</p>
-              <p className="font-mono-data mt-2 text-[26px] font-medium leading-none text-[var(--ink-primary)]">
+              <p className="font-mono-data mt-2 break-words text-[22px] font-medium leading-none text-[var(--ink-primary)] sm:text-[26px]">
                 {formatPaise(overview?.annual_subscription_paise, currency)}
               </p>
               <p className="mt-2 text-[12px] text-[var(--ink-muted)]">
@@ -130,16 +130,16 @@ export function InsightsPage() {
 
           <div className="grid grid-cols-1 gap-6 lg:grid-cols-12">
             {/* Primary chart: monthly spending */}
-            <Card className="p-5 lg:col-span-8">
+            <Card className="min-w-0 p-4 sm:p-5 lg:col-span-8">
               <h2 className="text-[16px] font-medium text-[var(--ink-primary)]">Monthly purchase spending</h2>
               <p className="mt-0.5 text-[12px] text-[var(--ink-muted)]">Values in {currency} from saved purchase records.</p>
-              <div className="mt-4 h-[280px] w-full">
+              <div className="mt-4 h-[220px] w-full sm:h-[280px]">
                 {spending && spending.monthly_spending.length > 0 ? (
                   <ResponsiveContainer width="100%" height="100%">
-                    <BarChart data={spending.monthly_spending}>
+                    <BarChart data={spending.monthly_spending} margin={{ left: -12, right: 8, top: 4, bottom: 0 }}>
                       <CartesianGrid strokeDasharray="3 3" stroke="var(--border-subtle)" vertical={false} />
-                      <XAxis dataKey="month" tick={{ fontSize: 12, fill: 'var(--ink-muted)' }} axisLine={false} tickLine={false} />
-                      <YAxis tick={{ fontSize: 12, fill: 'var(--ink-muted)' }} axisLine={false} tickLine={false} />
+                      <XAxis dataKey="month" interval="preserveStartEnd" tick={{ fontSize: 11, fill: 'var(--ink-muted)' }} axisLine={false} tickLine={false} />
+                      <YAxis width={52} tick={{ fontSize: 11, fill: 'var(--ink-muted)' }} axisLine={false} tickLine={false} />
                       <Tooltip
                         cursor={{ fill: 'var(--bg-subtle)' }}
                         formatter={(value) => [formatPaise(Math.round(Number(value ?? 0) * 100), currency), 'Spending']}

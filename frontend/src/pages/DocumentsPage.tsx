@@ -144,7 +144,7 @@ function DocumentActionsMenu({
   }, [open])
 
   return (
-    <div ref={rootRef} className="relative">
+    <div ref={rootRef} className="relative ml-auto sm:ml-0">
       <button
         type="button"
         aria-haspopup="menu"
@@ -311,7 +311,7 @@ function EditDocumentModal({
     >
       <div
         style={{ boxShadow: 'var(--card-highlight)' }}
-        className="cg-fade-up w-full max-w-[460px] rounded-xl border border-[var(--border-strong)] bg-[var(--bg-surface)] p-5 shadow-xl"
+        className="cg-fade-up max-h-[90dvh] w-full max-w-[460px] overflow-y-auto rounded-xl border border-[var(--border-strong)] bg-[var(--bg-surface)] p-5 shadow-xl"
       >
         <div className="mb-4 flex items-center justify-between gap-3">
           <h2 className="text-[16px] font-semibold text-[var(--ink-primary)]">
@@ -926,37 +926,39 @@ export function DocumentsPage() {
                 className="h-9 pl-9 text-[13px]"
               />
             </div>
-            <Select
-              aria-label="Filter by document type"
-              value={typeFilter}
-              onChange={(e) => setTypeFilter(e.target.value)}
-              className="h-9 text-[13px] sm:w-[190px]"
-            >
-              <option value="">All types</option>
-              {DOC_TYPES.map((t) => (
-                <option key={t.value} value={t.value}>
-                  {t.label}
-                </option>
-              ))}
-            </Select>
-            <Button
-              variant="secondary"
-              size="sm"
-              aria-pressed={selectMode}
-              onClick={() => (selectMode ? exitSelectMode() : setSelectMode(true))}
-              className={`h-9 shrink-0 ${
-                selectMode ? 'border-[var(--accent)] text-[var(--accent-ink)]' : ''
-              }`}
-            >
-              {selectMode ? (
-                <span>Done</span>
-              ) : (
-                <>
-                  <CheckSquare className="h-3.5 w-3.5" strokeWidth={1.7} aria-hidden="true" />
-                  <span>Select</span>
-                </>
-              )}
-            </Button>
+            <div className="flex items-center gap-2 sm:shrink-0">
+              <Select
+                aria-label="Filter by document type"
+                value={typeFilter}
+                onChange={(e) => setTypeFilter(e.target.value)}
+                className="h-9 min-w-0 flex-1 text-[13px] sm:w-[190px] sm:flex-none"
+              >
+                <option value="">All types</option>
+                {DOC_TYPES.map((t) => (
+                  <option key={t.value} value={t.value}>
+                    {t.label}
+                  </option>
+                ))}
+              </Select>
+              <Button
+                variant="secondary"
+                size="sm"
+                aria-pressed={selectMode}
+                onClick={() => (selectMode ? exitSelectMode() : setSelectMode(true))}
+                className={`h-9 shrink-0 ${
+                  selectMode ? 'border-[var(--accent)] text-[var(--accent-ink)]' : ''
+                }`}
+              >
+                {selectMode ? (
+                  <span>Done</span>
+                ) : (
+                  <>
+                    <CheckSquare className="h-3.5 w-3.5" strokeWidth={1.7} aria-hidden="true" />
+                    <span>Select</span>
+                  </>
+                )}
+              </Button>
+            </div>
           </div>
         ) : null}
 
@@ -1122,11 +1124,7 @@ export function DocumentsPage() {
                       </div>
 
                       {/* Right: Status badge + Preview + ... menu */}
-                      <div
-                        className={`flex shrink-0 flex-wrap items-center gap-2 sm:flex-nowrap sm:pl-0 ${
-                          selectMode ? 'pl-[76px]' : 'pl-[52px]'
-                        }`}
-                      >
+                      <div className="flex shrink-0 flex-wrap items-center gap-2 sm:flex-nowrap">
                         {selectMode
                           ? renderStatusBadge(doc, () => toggleSelectOne(doc.id))
                           : renderStatusBadge(doc, () => setPreviewDoc(doc))}
@@ -1193,9 +1191,9 @@ export function DocumentsPage() {
             aria-modal="true"
             aria-labelledby="ask-drawer-heading"
             style={{ boxShadow: 'var(--card-highlight)' }}
-            className="cg-drawer-in relative z-10 flex h-full w-full max-w-[440px] flex-col border-l border-[var(--border-strong)] bg-[var(--bg-surface)] shadow-2xl"
+            className="cg-drawer-in relative z-10 flex h-full w-full flex-col border-l border-[var(--border-strong)] bg-[var(--bg-surface)] shadow-2xl sm:max-w-[440px]"
           >
-            <div className="flex items-start justify-between gap-3 border-b border-[var(--border-subtle)] px-5 py-4">
+            <div className="flex items-start justify-between gap-3 border-b border-[var(--border-subtle)] px-4 pt-[max(1rem,env(safe-area-inset-top))] pb-3.5 sm:px-5 sm:py-4">
               <div>
                 <h2
                   id="ask-drawer-heading"
@@ -1343,7 +1341,7 @@ export function DocumentsPage() {
 
             <form
               onSubmit={handleAsk}
-              className="flex items-center gap-2 border-t border-[var(--border-subtle)] p-4"
+              className="flex items-center gap-2 border-t border-[var(--border-subtle)] px-4 pt-3 pb-[max(1rem,env(safe-area-inset-bottom))]"
             >
               <Input
                 aria-label="Ask a question about your documents"

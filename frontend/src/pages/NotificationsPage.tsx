@@ -177,13 +177,13 @@ export function NotificationsPage() {
                   </div>
                 </div>
 
-                <div className="flex shrink-0 items-center gap-1.5 pl-5 sm:pl-0">
+                <div className="flex shrink-0 items-center gap-1.5 sm:pl-0">
                   {!n.is_read ? (
                     <Button
                       size="sm"
                       variant="ghost"
                       onClick={() => void handleRead(n.id)}
-                      className="opacity-100 transition-opacity duration-150 sm:opacity-0 sm:group-hover:opacity-100 sm:focus-within:opacity-100"
+                      className="opacity-100 transition-opacity duration-150 [@media(hover:hover)]:opacity-0 [@media(hover:hover)]:group-hover:opacity-100 [@media(hover:hover)]:focus-within:opacity-100"
                     >
                       Mark read
                     </Button>

@@ -93,7 +93,7 @@ export function PurchasePickerModal({
 
   return (
     <div
-      className="fixed inset-0 z-50 flex items-center justify-center bg-black/45 p-4"
+      className="fixed inset-0 z-50 flex items-center justify-center bg-black/45 p-3 pb-[max(0.75rem,env(safe-area-inset-bottom))] sm:p-4"
       role="dialog"
       aria-modal="true"
       aria-label="Link to purchase"
@@ -103,7 +103,7 @@ export function PurchasePickerModal({
     >
       <div
         style={{ boxShadow: 'var(--card-highlight)' }}
-        className="cg-fade-up w-full max-w-[460px] overflow-hidden rounded-xl border border-[var(--border-strong)] bg-[var(--bg-surface)] shadow-xl"
+        className="cg-fade-up flex max-h-[90dvh] w-full max-w-[460px] flex-col overflow-hidden rounded-xl border border-[var(--border-strong)] bg-[var(--bg-surface)] shadow-xl"
       >
         <div className="flex items-center justify-between gap-3 border-b border-[var(--border-subtle)] px-5 py-3.5">
           <div className="min-w-0">
@@ -400,7 +400,7 @@ export function DocumentPreviewModal({
 
   return (
     <div
-      className="fixed inset-0 z-50 flex items-center justify-center bg-black/45 p-3 sm:p-5"
+      className="fixed inset-0 z-50 flex items-center justify-center bg-black/45 p-0 sm:p-5"
       role="dialog"
       aria-modal="true"
       aria-labelledby="doc-preview-title"
@@ -410,10 +410,10 @@ export function DocumentPreviewModal({
     >
       <div
         style={{ boxShadow: 'var(--card-highlight)' }}
-        className="cg-fade-up flex max-h-[92vh] w-full max-w-6xl flex-col overflow-hidden rounded-xl border border-[var(--border-strong)] bg-[var(--bg-surface)] shadow-xl"
+        className="cg-fade-up flex h-dvh w-full max-w-6xl flex-col overflow-hidden rounded-none border-0 bg-[var(--bg-surface)] shadow-xl sm:h-auto sm:max-h-[92dvh] sm:rounded-xl sm:border sm:border-[var(--border-strong)]"
       >
         {/* Header */}
-        <div className="flex flex-wrap items-center justify-between gap-3 border-b border-[var(--border-subtle)] px-4 py-3 sm:px-5">
+        <div className="flex flex-wrap items-center justify-between gap-2.5 border-b border-[var(--border-subtle)] px-4 pt-[max(0.75rem,env(safe-area-inset-top))] pb-3 sm:gap-3 sm:px-5 sm:pt-3">
           <div className="min-w-0 flex-1">
             <div className="flex flex-wrap items-center gap-2">
               <FileText className="h-4 w-4 shrink-0 text-[var(--accent)]" strokeWidth={1.7} aria-hidden="true" />
@@ -580,7 +580,7 @@ export function DocumentPreviewModal({
               </button>
             </div>
 
-            <div className="flex-1 overflow-y-auto p-4 sm:p-5">
+            <div className="flex-1 overflow-y-auto p-4 pb-[max(1.25rem,env(safe-area-inset-bottom))] sm:p-5">
               {rightTab === 'details' ? (
                 <form onSubmit={handleSaveSubmit} className="space-y-4">
                   {saveError ? <NoticeBanner tone="danger">{saveError}</NoticeBanner> : null}

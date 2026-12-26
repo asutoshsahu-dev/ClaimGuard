@@ -345,7 +345,11 @@ export function AddPurchasePage() {
         subtitle="Upload an invoice, paste text, or enter details manually."
       />
 
-      <div className="inline-flex rounded-lg border border-[var(--border-subtle)] bg-[var(--bg-subtle)] p-1" role="tablist" aria-label="Input method">
+      <div
+        className="flex w-full max-w-full overflow-x-auto rounded-lg border border-[var(--border-subtle)] bg-[var(--bg-subtle)] p-1 sm:inline-flex sm:w-auto"
+        role="tablist"
+        aria-label="Input method"
+      >
         {[
           { id: 'upload', label: 'Upload invoice' },
           { id: 'paste', label: 'Paste text' },
@@ -357,7 +361,7 @@ export function AddPurchasePage() {
             role="tab"
             aria-selected={tab === t.id}
             onClick={() => setTab(t.id as 'upload' | 'paste' | 'manual')}
-            className={`rounded-md px-3.5 py-1.5 text-[13px] font-medium cursor-pointer transition-colors duration-150 ${
+            className={`flex-1 shrink-0 whitespace-nowrap rounded-md px-3 py-1.5 text-[13px] font-medium cursor-pointer transition-colors duration-150 sm:flex-none sm:px-3.5 ${
               tab === t.id
                 ? 'bg-[var(--bg-surface)] text-[var(--ink-primary)] border border-[var(--border-subtle)]'
                 : 'text-[var(--ink-secondary)] hover:text-[var(--ink-primary)] border border-transparent'
@@ -647,8 +651,8 @@ export function AddPurchasePage() {
                           ) : null}
                         </div>
                       </div>
-                      <div className="grid grid-cols-1 items-start gap-3 sm:grid-cols-4">
-                        <div className="sm:col-span-2">
+                      <div className="grid grid-cols-1 items-start gap-3 min-[480px]:grid-cols-2 sm:grid-cols-4">
+                        <div className="min-[480px]:col-span-2">
                           <Field id={`cov-part-${idx}`} label="Component">
                             <Input
                               id={`cov-part-${idx}`}
@@ -720,7 +724,7 @@ export function AddPurchasePage() {
               type="button"
               aria-expanded={showMoreDetails}
               onClick={() => setShowMoreDetails((v) => !v)}
-              className="inline-flex h-9 items-center gap-1.5 rounded-lg border border-[var(--border-subtle)] bg-[var(--bg-surface)] px-3.5 text-[13px] font-medium text-[var(--ink-secondary)] transition-colors duration-150 hover:border-[var(--border-strong)] hover:bg-[var(--bg-subtle)] hover:text-[var(--ink-primary)] cursor-pointer"
+              className="inline-flex min-h-9 max-w-full items-center gap-1.5 rounded-lg border border-[var(--border-subtle)] bg-[var(--bg-surface)] px-3.5 py-2 text-left text-[13px] font-medium text-[var(--ink-secondary)] transition-colors duration-150 hover:border-[var(--border-strong)] hover:bg-[var(--bg-subtle)] hover:text-[var(--ink-primary)] cursor-pointer"
             >
               {showMoreDetails ? (
                 <ChevronUp className="h-3.5 w-3.5" strokeWidth={1.7} aria-hidden="true" />

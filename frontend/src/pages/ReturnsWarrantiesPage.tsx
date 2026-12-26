@@ -80,7 +80,7 @@ function StatusDropdown({
   }, [open])
 
   return (
-    <div ref={rootRef} className="relative w-[176px] shrink-0">
+    <div ref={rootRef} className="relative w-full shrink-0 sm:w-[176px]">
       <button
         type="button"
         aria-haspopup="listbox"
@@ -232,7 +232,7 @@ export function ReturnsWarrantiesPage() {
       {/* Single horizontal toolbar */}
       <div className="flex flex-wrap items-center justify-between gap-3">
         <div
-          className="inline-flex rounded-lg border border-[var(--border-subtle)] bg-[var(--bg-subtle)] p-1"
+          className="inline-flex w-full max-w-full overflow-x-auto rounded-lg border border-[var(--border-subtle)] bg-[var(--bg-subtle)] p-1 sm:w-auto"
           role="tablist"
           aria-label="Coverage view"
         >
@@ -241,7 +241,7 @@ export function ReturnsWarrantiesPage() {
             role="tab"
             aria-selected={tab === 'warranties'}
             onClick={() => setTab('warranties')}
-            className={`rounded-md px-3.5 py-1.5 text-[13px] font-medium whitespace-nowrap cursor-pointer transition-colors duration-150 ${
+            className={`flex-1 rounded-md px-3.5 py-1.5 text-[13px] font-medium whitespace-nowrap cursor-pointer transition-colors duration-150 sm:flex-none ${
               tab === 'warranties'
                 ? 'border border-[var(--border-subtle)] bg-[var(--bg-surface)] text-[var(--ink-primary)]'
                 : 'border border-transparent text-[var(--ink-secondary)] hover:text-[var(--ink-primary)]'
@@ -254,7 +254,7 @@ export function ReturnsWarrantiesPage() {
             role="tab"
             aria-selected={tab === 'returns'}
             onClick={() => setTab('returns')}
-            className={`rounded-md px-3.5 py-1.5 text-[13px] font-medium whitespace-nowrap cursor-pointer transition-colors duration-150 ${
+            className={`flex-1 rounded-md px-3.5 py-1.5 text-[13px] font-medium whitespace-nowrap cursor-pointer transition-colors duration-150 sm:flex-none ${
               tab === 'returns'
                 ? 'border border-[var(--border-subtle)] bg-[var(--bg-surface)] text-[var(--ink-primary)]'
                 : 'border border-transparent text-[var(--ink-secondary)] hover:text-[var(--ink-primary)]'
@@ -453,7 +453,7 @@ export function ReturnsWarrantiesPage() {
                     aria-label={`Return status for ${r.item_name}`}
                     value={r.return_status}
                     onChange={(e) => void handleReturnStatus(r.item_id, e.target.value)}
-                    className="h-8 w-[160px]"
+                    className="h-9 w-full min-[420px]:h-8 min-[420px]:w-[160px]"
                   >
                     {RETURN_STATUS_OPTIONS.map((opt) => (
                       <option key={opt.value} value={opt.value}>

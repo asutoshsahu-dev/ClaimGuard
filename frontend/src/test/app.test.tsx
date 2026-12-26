@@ -2104,4 +2104,65 @@ describe('ClaimGuard UI', () => {
     expect(screen.queryByRole('region', { name: /bulk actions/i })).not.toBeInTheDocument()
     window.history.pushState({}, '', '/')
   })
+
+  it('opens mobile/tablet navigation drawer as a dialog and closes on Escape while restoring scroll', async () => {
+    const user = userEvent.setup()
+    localStorage.setItem('claimguard_access_token', 'tok-mob')
+    vi.stubGlobal(
+      'fetch',
+      vi.fn(async (input: RequestInfo | URL) => {
+        const url = String(input)
+        if (url.endsWith('/api/v1/auth/me')) {
+          return new Response(
+            JSON.stringify({
+              id: 'u-mob',
+              name: 'Mobile User',
+              email: 'mobile@example.com',
+              timezone: 'Asia/Kolkata',
+              email_notifications_enabled: false,
+              reminder_days_json: [30, 7, 3, 1, 0],
+              created_at: '2026-12-26T00:00:00Z',
+            }),
+            { status: 200, headers: { 'Content-Type': 'application/json' } },
+          )
+        }
+        if (url.endsWith('/api/v1/dashboard/summary')) {
+          return new Response(
+            JSON.stringify({
+              returns_closing_soon: 0,
+              warranties_active: 0,
+              trials_charging_soon: 0,
+              trial_amount_at_risk_paise: 0,
+              unread_notifications: 0,
+              total_purchases: 0,
+              total_documents: 0,
+              onboarding: { has_purchase: false, has_document: false, has_warranty: false, has_subscription: false },
+              ai_status: { llm_enabled: false, llm_provider: 'heuristic', embeddings_enabled: false, ocr_available: false, email_enabled: false },
+            }),
+            { status: 200, headers: { 'Content-Type': 'application/json' } },
+          )
+        }
+        if (url.includes('/api/v1/items')) {
+          return new Response(
+            JSON.stringify({ data: [], page: 1, page_size: 4, total: 0, total_pages: 0 }),
+            { status: 200, headers: { 'Content-Type': 'application/json' } },
+          )
+        }
+        return new Response(JSON.stringify([]), { status: 200, headers: { 'Content-Type': 'application/json' } })
+      }),
+    )
+
+    window.history.pushState({}, '', '/')
+    render(<App />)
+
+    await user.click(await screen.findByRole('button', { name: /open navigation menu/i }))
+    expect(await screen.findByRole('dialog', { name: /navigation menu/i })).toBeInTheDocument()
+    expect(document.body.style.overflow).toBe('hidden')
+
+    await user.keyboard('{Escape}')
+    await waitFor(() => {
+      expect(screen.queryByRole('dialog', { name: /navigation menu/i })).not.toBeInTheDocument()
+    })
+    expect(document.body.style.overflow).toBe('')
+  })
 })

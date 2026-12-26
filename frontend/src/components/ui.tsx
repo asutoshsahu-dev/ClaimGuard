@@ -58,7 +58,7 @@ export const Button = forwardRef<HTMLButtonElement, ButtonProps>(function Button
   ref,
 ) {
   const base =
-    'inline-flex items-center justify-center gap-2 rounded-lg font-medium whitespace-nowrap cursor-pointer transition-colors duration-150 active:scale-[0.98] disabled:cursor-not-allowed disabled:opacity-50'
+    'inline-flex max-w-full items-center justify-center gap-2 rounded-lg font-medium whitespace-nowrap cursor-pointer transition-colors duration-150 active:scale-[0.98] disabled:cursor-not-allowed disabled:opacity-50'
   const sizes = {
     sm: 'h-8 px-3 text-[13px]',
     md: 'h-9 px-4 text-[14px]',
@@ -361,12 +361,15 @@ export function ConfirmDialog({
   if (!open) return null
   return (
     <div
-      className="fixed inset-0 z-50 flex items-center justify-center bg-black/35 p-4"
+      className="fixed inset-0 z-50 flex items-center justify-center bg-black/35 p-4 pb-[max(1rem,env(safe-area-inset-bottom))]"
       role="dialog"
       aria-modal="true"
       aria-labelledby="confirm-dialog-title"
+      onClick={(e) => {
+        if (e.target === e.currentTarget) onCancel()
+      }}
     >
-      <div className="w-full max-w-md rounded-xl border border-[var(--border-subtle)] bg-[var(--bg-surface)] p-5">
+      <div className="cg-fade-up max-h-[90dvh] w-full max-w-md overflow-y-auto rounded-xl border border-[var(--border-subtle)] bg-[var(--bg-surface)] p-5">
         <div className="flex items-start justify-between gap-3">
           <h2 id="confirm-dialog-title" className="text-[16px] font-medium text-[var(--ink-primary)]">
             {title}
@@ -381,7 +384,7 @@ export function ConfirmDialog({
           </button>
         </div>
         <p className="mt-2 text-[14px] text-[var(--ink-secondary)]">{description}</p>
-        <div className="mt-5 flex justify-end gap-2">
+        <div className="mt-5 flex flex-col-reverse gap-2 min-[380px]:flex-row min-[380px]:justify-end">
           <Button ref={cancelRef} variant="secondary" onClick={onCancel}>
             Cancel
           </Button>
@@ -406,14 +409,14 @@ export function PageHeader({
   return (
     <div className="flex flex-col gap-3 sm:flex-row sm:items-end sm:justify-between">
       <div className="min-w-0">
-        <h1 className="text-[24px] font-semibold leading-tight tracking-[-0.02em] text-[var(--ink-primary)]">
+        <h1 className="break-words text-[22px] font-semibold leading-tight tracking-[-0.02em] text-[var(--ink-primary)] sm:text-[24px]">
           {title}
         </h1>
         {subtitle ? (
           <p className="mt-1 text-[14px] text-[var(--ink-secondary)]">{subtitle}</p>
         ) : null}
       </div>
-      {actions ? <div className="flex flex-wrap items-center gap-2 shrink-0">{actions}</div> : null}
+      {actions ? <div className="flex w-full max-w-full flex-wrap items-center gap-2 sm:w-auto sm:shrink-0">{actions}</div> : null}
     </div>
   )
 }

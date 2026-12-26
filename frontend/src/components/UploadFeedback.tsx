@@ -442,7 +442,7 @@ export function UploadToast({
   const isSuccess = toast.tone === 'success'
   return (
     <div
-      className="cg-toast-in fixed bottom-5 right-5 z-50 max-w-sm"
+      className="cg-toast-in fixed inset-x-3 bottom-[max(1rem,env(safe-area-inset-bottom))] z-50 sm:inset-x-auto sm:bottom-5 sm:right-5 sm:w-full sm:max-w-sm"
       role={isSuccess ? 'status' : 'alert'}
       aria-live={isSuccess ? 'polite' : 'assertive'}
     >

@@ -265,10 +265,10 @@ export function ClaimPackPage() {
           <Field id="claim-email-draft" label="Editable email draft">
             <Textarea
               id="claim-email-draft"
-              rows={18}
+              rows={14}
               value={draft}
               onChange={(e) => setDraft(e.target.value)}
-              className="font-mono-data text-[13px] leading-relaxed"
+              className="font-mono-data min-h-[260px] text-[13px] leading-relaxed sm:min-h-[380px]"
             />
           </Field>
         </Card>

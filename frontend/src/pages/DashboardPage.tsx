@@ -181,7 +181,7 @@ export function DashboardPage() {
             <span className="text-[13px] text-[var(--ink-secondary)]">Returns Closing Soon</span>
             <RotateCcw className="h-4 w-4 text-[var(--ink-muted)]" strokeWidth={1.6} aria-hidden="true" />
           </div>
-          <p className="font-mono-data mt-2.5 text-[26px] font-semibold leading-none text-[var(--ink-primary)]">
+          <p className="font-mono-data mt-2.5 text-[24px] font-semibold leading-none text-[var(--ink-primary)] sm:text-[26px]">
             {summary ? summary.returns_closing_soon : '—'}
           </p>
           <p className="mt-2 text-[12px] text-[var(--ink-muted)]">
@@ -198,7 +198,7 @@ export function DashboardPage() {
             <span className="text-[13px] text-[var(--ink-secondary)]">Active Warranties</span>
             <ShieldCheck className="h-4 w-4 text-[var(--ink-muted)]" strokeWidth={1.6} aria-hidden="true" />
           </div>
-          <p className="font-mono-data mt-2.5 text-[26px] font-semibold leading-none text-[var(--ink-primary)]">
+          <p className="font-mono-data mt-2.5 text-[24px] font-semibold leading-none text-[var(--ink-primary)] sm:text-[26px]">
             {summary ? summary.warranties_active : '—'}
           </p>
           <p className="mt-2 text-[12px] text-[var(--ink-muted)]">
@@ -215,7 +215,7 @@ export function DashboardPage() {
             <span className="text-[13px] text-[var(--ink-secondary)]">Trials Charging Soon</span>
             <Clock className="h-4 w-4 text-[var(--ink-muted)]" strokeWidth={1.6} aria-hidden="true" />
           </div>
-          <p className="font-mono-data mt-2.5 text-[26px] font-semibold leading-none text-[var(--ink-primary)]">
+          <p className="font-mono-data mt-2.5 text-[24px] font-semibold leading-none text-[var(--ink-primary)] sm:text-[26px]">
             {summary ? summary.trials_charging_soon : '—'}
           </p>
           <p className="mt-2 text-[12px] text-[var(--ink-muted)]">
@@ -232,7 +232,7 @@ export function DashboardPage() {
             <span className="text-[13px] text-[var(--ink-secondary)]">Trial Amount at Risk</span>
             <Repeat className="h-4 w-4 text-[var(--ink-muted)]" strokeWidth={1.6} aria-hidden="true" />
           </div>
-          <p className="font-mono-data mt-2.5 text-[26px] font-semibold leading-none text-[var(--ink-primary)]">
+          <p className="font-mono-data mt-2.5 break-words text-[24px] font-semibold leading-none text-[var(--ink-primary)] sm:text-[26px]">
             {summary ? formatPaise(summary.trial_amount_at_risk_paise, currency) : '—'}
           </p>
           <p className="mt-2 text-[12px] text-[var(--ink-muted)]">
@@ -252,7 +252,7 @@ export function DashboardPage() {
               </h2>
               <div className="flex flex-wrap items-center gap-2">
                 <div
-                  className="flex rounded-lg border border-[var(--border-subtle)] bg-[var(--bg-surface)] p-0.5"
+                  className="flex max-w-full overflow-x-auto rounded-lg border border-[var(--border-subtle)] bg-[var(--bg-surface)] p-0.5"
                   role="group"
                   aria-label="Filter timeline by type"
                 >
@@ -261,7 +261,7 @@ export function DashboardPage() {
                       key={f.label}
                       type="button"
                       onClick={() => setTypeFilter(f.value)}
-                      className={`rounded-md border px-2.5 py-1 text-[12px] font-medium cursor-pointer transition-colors duration-150 ${
+                      className={`shrink-0 whitespace-nowrap rounded-md border px-2.5 py-1 text-[12px] font-medium cursor-pointer transition-colors duration-150 ${
                         typeFilter === f.value
                           ? 'border-[var(--border-tab-active)] bg-[var(--bg-tab-active)] text-[var(--ink-tab-active)]'
                           : 'border-transparent text-[var(--ink-secondary)] hover:text-[var(--ink-primary)]'
@@ -325,13 +325,13 @@ export function DashboardPage() {
                             {ev.deadline_at ? formatDateTime(ev.deadline_at) : formatDate(ev.deadline_date)}
                           </p>
                         </div>
-                        <div className="flex shrink-0 items-center gap-3">
+                        <div className="flex shrink-0 flex-wrap items-center gap-2.5 sm:gap-3">
                           {ev.amount_paise != null ? (
                             <span className="font-mono-data text-[13px] text-[var(--ink-secondary)]">
                               {formatPaise(ev.amount_paise, currency)}
                             </span>
                           ) : null}
-                          <span className="font-mono-data min-w-[68px] text-right text-[12px] text-[var(--ink-secondary)]">
+                          <span className="font-mono-data text-[12px] text-[var(--ink-secondary)] sm:min-w-[68px] sm:text-right">
                             {formatRemainingLabel(ev)}
                           </span>
                           <UrgencyBadge urgency={ev.urgency} />
@@ -370,7 +370,7 @@ export function DashboardPage() {
                       <li key={item.id}>
                         <Link
                           to={`/purchases/${item.id}`}
-                          className="flex items-center justify-between gap-3 px-4 py-3 transition-colors duration-150 hover:bg-[var(--bg-subtle)]"
+                          className="flex flex-wrap items-center justify-between gap-2 px-4 py-3 transition-colors duration-150 hover:bg-[var(--bg-subtle)] min-[400px]:flex-nowrap min-[400px]:gap-3"
                         >
                           <div className="min-w-0">
                             <p className="truncate text-[13px] font-medium text-[var(--ink-primary)]">

@@ -280,7 +280,7 @@ export function ProtectionAnalyticsSection({
             </div>
           ) : (
             <>
-              <div className="grid grid-cols-3 gap-2.5">
+              <div className="grid grid-cols-1 gap-2.5 min-[420px]:grid-cols-3">
                 <div className="rounded-xl bg-[var(--bg-subtle)] p-3 text-center">
                   <Clock className="mx-auto h-4 w-4 text-[var(--ink-muted)]" strokeWidth={1.6} aria-hidden="true" />
                   <p className="mt-1.5 text-[11px] text-[var(--ink-muted)]">Due in 7d</p>

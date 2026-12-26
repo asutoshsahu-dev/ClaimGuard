@@ -55,7 +55,7 @@ export function AuthPage() {
 
   return (
     <div className="flex min-h-dvh items-center bg-[var(--bg-page)]">
-      <div className="mx-auto w-full max-w-[1120px] px-4 py-10 sm:px-6">
+      <div className="mx-auto w-full max-w-[1120px] px-4 py-6 pt-[max(1.5rem,env(safe-area-inset-top))] pb-[max(2rem,env(safe-area-inset-bottom))] sm:px-6 sm:py-10">
         <div className="mb-6 flex items-center gap-2.5 text-[17px] font-semibold tracking-[-0.01em] text-[var(--ink-primary)]">
           <BrandMark className="h-5 w-5 text-[var(--accent)]" />
           <span>ClaimGuard</span>
@@ -64,7 +64,7 @@ export function AuthPage() {
         <div className="grid grid-cols-1 items-start gap-8 lg:grid-cols-12 lg:gap-12">
           {/* Left editorial overview */}
           <div className="lg:col-span-6">
-            <h1 className="max-w-lg text-[32px] font-semibold leading-[1.15] tracking-[-0.025em] text-[var(--ink-primary)] sm:text-[38px]">
+            <h1 className="max-w-lg text-[28px] font-semibold leading-[1.15] tracking-[-0.025em] text-[var(--ink-primary)] sm:text-[38px]">
               Track warranties, returns, and renewals.
             </h1>
             <p className="mt-3.5 max-w-[50ch] text-[15px] leading-relaxed text-[var(--ink-secondary)]">
@@ -131,7 +131,7 @@ export function AuthPage() {
 
           {/* Right sign-in / register card */}
           <div className="lg:col-span-5 lg:col-start-8">
-            <Card className="p-6">
+            <Card className="p-5 sm:p-6">
               <div className="flex rounded-lg bg-[var(--bg-subtle)] p-1" role="tablist" aria-label="Authentication mode">
                 <button
                   type="button"
