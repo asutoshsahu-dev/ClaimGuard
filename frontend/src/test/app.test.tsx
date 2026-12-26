@@ -2,7 +2,7 @@ import { describe, expect, it, vi, beforeEach } from 'vitest'
 import { render, screen, waitFor } from '@testing-library/react'
 import userEvent from '@testing-library/user-event'
 import { App } from '../app/App'
-import { addCalendarMonthsIso, formatPaise, normalizeExtractedDate, rupeesInputToPaise } from '../lib/format'
+import { addCalendarMonthsIso, formatPaise, formatRelativeTime, normalizeExtractedDate, rupeesInputToPaise } from '../lib/format'
 import {
   humanizeExtractionWarning,
   summarizeExtractionWarnings,
@@ -18,6 +18,11 @@ describe('currency and date helpers', () => {
     expect(addCalendarMonthsIso('2026-01-31', 1)).toBe('2026-02-28')
     expect(addCalendarMonthsIso('2024-01-31', 1)).toBe('2024-02-29')
     expect(addCalendarMonthsIso('2026-12-25', 12)).toBe('2027-12-25')
+    const base = Date.UTC(2026, 11, 26, 12, 0, 0)
+    expect(formatRelativeTime(new Date(base - 30_000).toISOString(), base)).toBe('Just now')
+    expect(formatRelativeTime(new Date(base - 5 * 60_000).toISOString(), base)).toBe('5m ago')
+    expect(formatRelativeTime(new Date(base - 3 * 3600_000).toISOString(), base)).toBe('3h ago')
+    expect(formatRelativeTime(new Date(base - 26 * 3600_000).toISOString(), base)).toBe('Yesterday')
   })
 
   it('turns raw technical extraction warnings into human-friendly copy', () => {
@@ -1412,6 +1417,116 @@ describe('ClaimGuard UI', () => {
       expect(captured.body?.status).toBe('paid_active')
     })
     expect(captured.body?.payment_method).toBe('UPI Autopay')
+    window.history.pushState({}, '', '/')
+  })
+
+  it('renders clean Notifications inbox without duplicate email card and filters unread items', async () => {
+    const user = userEvent.setup()
+    localStorage.setItem('claimguard_access_token', 'tok-notif')
+    const nowIso = new Date().toISOString()
+    vi.stubGlobal(
+      'fetch',
+      vi.fn(async (input: RequestInfo | URL, init?: RequestInit) => {
+        const url = String(input)
+        if (url.endsWith('/api/v1/auth/me')) {
+          return new Response(
+            JSON.stringify({
+              id: 'u-n',
+              name: 'Notif User',
+              email: 'notif@example.com',
+              timezone: 'Asia/Kolkata',
+              default_currency: 'INR',
+              in_app_notifications_enabled: true,
+              email_notifications_enabled: false,
+              reminder_days_json: [30, 7, 3, 1, 0],
+              created_at: '2026-12-25T00:00:00Z',
+            }),
+            { status: 200, headers: { 'Content-Type': 'application/json' } },
+          )
+        }
+        if (url.endsWith('/api/v1/notifications/n-1/read') && init?.method === 'PATCH') {
+          return new Response(
+            JSON.stringify({
+              id: 'n-1',
+              target_type: 'return',
+              target_id: 'i-1',
+              window_key: 'return_1d',
+              title: 'Shoes return deadline tomorrow',
+              message: 'Closes 27 Dec 2026.',
+              is_read: true,
+              created_at: nowIso,
+              action_url: '/purchases/i-1',
+            }),
+            { status: 200, headers: { 'Content-Type': 'application/json' } },
+          )
+        }
+        if (url.endsWith('/api/v1/notifications')) {
+          return new Response(
+            JSON.stringify([
+              {
+                id: 'n-1',
+                target_type: 'return',
+                target_id: 'i-1',
+                window_key: 'return_1d',
+                title: 'Shoes return deadline tomorrow',
+                message: 'Closes 27 Dec 2026.',
+                is_read: false,
+                created_at: nowIso,
+                action_url: '/purchases/i-1',
+              },
+              {
+                id: 'n-2',
+                target_type: 'warranty',
+                target_id: 'c-1',
+                window_key: 'warranty_15d',
+                title: 'Laptop battery warranty ending',
+                message: 'Expires 10 Jan 2027.',
+                is_read: true,
+                created_at: nowIso,
+                action_url: '/purchases/i-2',
+              },
+            ]),
+            { status: 200, headers: { 'Content-Type': 'application/json' } },
+          )
+        }
+        if (url.endsWith('/api/v1/dashboard/summary')) {
+          return new Response(
+            JSON.stringify({
+              returns_closing_soon: 0,
+              warranties_active: 0,
+              trials_charging_soon: 0,
+              trial_amount_at_risk_paise: 0,
+              unread_notifications: 1,
+              total_purchases: 0,
+              total_documents: 0,
+              onboarding: { has_purchase: false, has_document: false, has_warranty: false, has_subscription: false },
+              ai_status: { llm_enabled: false, llm_provider: 'heuristic', embeddings_enabled: false, ocr_available: false, email_enabled: false },
+            }),
+            { status: 200, headers: { 'Content-Type': 'application/json' } },
+          )
+        }
+        return new Response(JSON.stringify({}), { status: 200, headers: { 'Content-Type': 'application/json' } })
+      }),
+    )
+
+    window.history.pushState({}, '', '/notifications')
+    render(<App />)
+
+    expect(
+      await screen.findByText('Upcoming return deadlines, warranty expirations, and trial renewals.'),
+    ).toBeInTheDocument()
+    expect(screen.queryByText(/generated idempotently/i)).not.toBeInTheDocument()
+    expect(screen.queryByText(/email provider is not configured/i)).not.toBeInTheDocument()
+    expect(screen.getByRole('link', { name: /preferences/i })).toHaveAttribute('href', '/settings')
+    expect(screen.getByRole('button', { name: /mark all as read/i })).not.toBeDisabled()
+
+    await user.click(screen.getByRole('tab', { name: /unread \(1\)/i }))
+    expect(screen.getByText('Shoes return deadline tomorrow')).toBeInTheDocument()
+    expect(screen.queryByText('Laptop battery warranty ending')).not.toBeInTheDocument()
+
+    await user.click(screen.getByRole('button', { name: /^mark read$/i }))
+    expect(await screen.findByText('No unread notifications')).toBeInTheDocument()
+    expect(screen.getByRole('button', { name: /mark all as read/i })).toBeDisabled()
     window.history.pushState({}, '', '/')
   })
 })
