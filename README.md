@@ -1,18 +1,204 @@
 # ClaimGuard
 
-ClaimGuard is a personal purchase, warranty, document, and subscription protection platform built with FastAPI, SQLAlchemy 2.x, Alembic, PostgreSQL/pgvector, and React + TypeScript + Tailwind CSS.
+ClaimGuard is a personal purchase, warranty, document, return-window, and subscription protection platform built with **FastAPI**, **SQLAlchemy 2.x**, **Alembic**, **PostgreSQL + pgvector** (with SQLite fallback for easy local dev), and **React + TypeScript + Tailwind CSS**.
 
-Every date, deadline, currency amount (stored as integer paise), and reminder dispatch is handled by deterministic backend logic. Optional OCR, LLM extraction, embeddings, and email providers sit behind replaceable interfaces so the core vault works cleanly offline without external API keys.
+Every date, remaining-day calculation, currency amount (stored as integer paise), and reminder dispatch is handled by deterministic backend logic. Optional OCR, Groq AI extraction, embeddings, and email providers sit behind replaceable interfaces so the app works offline without external API keys.
 
-## What it does
+---
 
-- **Purchase vault & return tracking** — store receipts, merchant/invoice/serial metadata, INR amounts in integer paise, and return/replacement/exchange windows with explicit source basis.
-- **Multi-part component warranties** — attach independent warranty coverages (e.g., laptop chassis 24m, battery 12m, charger 6m) using calendar-month arithmetic (clamping Jan 31 + 1 month → Feb 28/29).
-- **Subscription & trial guard** — track free trials and recurring charges, surface trials renewing within 72 hours, link out to cancellation pages, and suppress reminders after manual cancellation.
-- **Invoice parsing & evidence review** — validate uploads via magic bytes (`PDF`/`JPG`/`PNG`/`WEBP`), deduplicate per user by SHA-256, extract PDF text (plus optional Tesseract OCR), run schema-validated LLM or regex fallback extraction with source page snippets, and require human confirmation before saving.
-- **Grounded document search & Q&A** — page-aware chunking with strict SQL `user_id` ownership filtering before ranking; supports PostgreSQL `pgvector` hybrid retrieval or transparent keyword fallback with citations and `insufficient_evidence` protection.
-- **Idempotent reminders** — scheduled job protected by `X-CRON-SECRET`, unique-constraint idempotency claims, transactional outbox, and exponential retry backoff.
-- **Claim Ready Pack** — generates a copy-ready support email draft from confirmed database records with explicit placeholders for missing information (never claims legal eligibility).
+## Features
+
+- **Dashboard** — Above-the-fold deadline timeline (returns, warranties, subscriptions), clickable KPI strip, recent purchases, setup checklist, and 72-hour trial alerts.
+- **Purchase vault & details** — Track receipts, brands, merchants, invoice/serial numbers (with copy buttons), return windows, notes, and linked documents. Add purchases via invoice upload, pasted text, or progressive-disclosure manual entry.
+- **Multi-part component warranties** — Attach independent coverages per product (e.g., laptop chassis 24m, battery 12m, charger 6m) using calendar-month arithmetic (clamping Jan 31 + 1 month → Feb 28/29), visual progress bars, and inline edit modals.
+- **Returns & Warranties** — Unified horizontal filter toolbar with custom status dropdown, search, and clear empty states.
+- **Subscriptions & free trials** — Compact spend summary strip (Monthly Spend, Annualized Spend, Active & Trials), status filter tabs (`Active`, `Trials`, `Cancelled / Expired`, `All`), past-due `Check renewal` handling with quick **Mark renewed**, custom theme-aware `DateTimePicker`, full **Edit subscription** modal, cancellation links, and duplicate analysis.
+- **Documents library** — Full-width library with clickable stat-filter cards (`Total stored`, `Searchable`, `Needs review`, `Failed`), drag-and-drop upload with animated progress feedback, image thumbnails, linked-purchase picker, split Preview/Review modal with zoom (`50%`–`250%`), rename/type/notes editing, multi-select & bulk delete, and a collapsible slide-over **Ask documents** drawer with citations.
+- **AI Assistant & Insights** — Full-height split-pane AI Copilot with saved conversation history, plus Insights featuring the explainable Purchase Protection Score, Weekly Protection Report, and Recharts spending/warranty breakdowns.
+- **Notifications & Settings** — In-app inbox (`All` / `Unread` filters, mark all read), profile & currency/timezone preferences, reminder schedules, password update, CSV/JSON account export, clear data, and account deletion.
+- **Light & Dark modes** — Warm off-white/cream light theme and lifted matte charcoal dark theme with accessible contrast and mobile drawer navigation.
+
+---
+
+## Quick Start (from GitHub ZIP or Clone)
+
+You can run ClaimGuard from scratch either by **downloading the ZIP from GitHub** or by **cloning the repository**. Both give you the complete source code, database migrations, and configuration templates.
+
+### Prerequisites
+
+| Tool | Required? | Notes |
+|---|---|---|
+| **Python 3.11+** (3.12 recommended) | Yes | Make sure **"Add Python to PATH"** is checked on Windows |
+| **Node.js 20+** and **npm** | Yes | Required for the React + Vite frontend |
+| **Git** | Optional | Only needed if cloning instead of downloading the ZIP |
+| **Docker Desktop** | Optional | Only needed if running PostgreSQL + `pgvector` locally |
+| **Tesseract OCR** | Optional | Only needed to extract text from scanned JPG/PNG/WebP images |
+| **Groq API key** | Optional | Enables AI invoice parsing, document Q&A, Copilot, and claim drafts |
+
+---
+
+### Step 1: Get the project files
+
+**Option A — Download ZIP (easiest for new users)**
+
+1. Open `https://github.com/asutoshsahu-dev/ClaimGuard`.
+2. Click **Code → Download ZIP**.
+3. Extract the ZIP to a folder (for example `C:\Projects\ClaimGuard` or `~/Projects/ClaimGuard`).
+4. Open a terminal inside the extracted `ClaimGuard` folder.
+
+**Option B — Clone with Git (recommended if restoring on a new machine)**
+
+```bash
+git clone https://github.com/asutoshsahu-dev/ClaimGuard.git
+cd ClaimGuard
+```
+
+---
+
+### Step 2: Create your `.env` file
+
+Copy `.env.example` to `.env` in the repository root.
+
+**Windows (PowerShell):**
+
+```powershell
+Copy-Item .env.example .env
+```
+
+**macOS / Linux (Bash):**
+
+```bash
+cp .env.example .env
+```
+
+Open `.env` and update these values:
+
+1. Generate two strong random secrets and paste them into `JWT_SECRET_KEY` and `CRON_SECRET`:
+   ```bash
+   python -c "import secrets; print(secrets.token_urlsafe(48))"
+   ```
+2. *(Optional — AI features)* Uncomment and fill in your Groq key (backend-only — never put it in `frontend/`):
+   ```env
+   GROQ_API_KEY=your_groq_api_key_here
+   GROQ_BASE_URL=https://api.groq.com/openai/v1
+   GROQ_MODEL=openai/gpt-oss-120b
+   ```
+3. *(Choose your database in Step 3 below.)*
+   - For **SQLite** (no Docker needed), set:
+     ```env
+     DATABASE_URL=sqlite:///./claimguard_dev.db
+     ```
+   - For **PostgreSQL + pgvector** (Docker), leave the default:
+     ```env
+     DATABASE_URL=postgresql+psycopg://claimguard:claimguard@localhost:5432/claimguard
+     ```
+
+> **Never commit `.env`** or share it publicly. It is already listed in `.gitignore`.
+
+---
+
+### Step 3: Set up and start the Backend
+
+Open a terminal inside `ClaimGuard/backend`.
+
+#### If using Docker PostgreSQL + pgvector (optional, recommended for full vector search)
+
+From the repository **root** folder first:
+
+```bash
+docker compose up -d db
+```
+
+> Note: `docker-compose.yml` runs `db` (PostgreSQL 16 + `pgvector`). The `backend` container in `docker-compose.yml` references `.env.example`, so running the backend locally via the commands below ensures your private `.env` (including `GROQ_API_KEY`) is loaded directly.
+
+#### Create the virtual environment, install dependencies, run migrations, and start the API
+
+**Windows (PowerShell):**
+
+```powershell
+cd backend
+python -m venv .venv
+.\.venv\Scripts\python.exe -m pip install --upgrade pip
+.\.venv\Scripts\python.exe -m pip install -e ".[dev]"
+
+# If you didn't set SQLite in .env, you can pass it for this session:
+# $env:DATABASE_URL="sqlite:///./claimguard_dev.db"
+
+.\.venv\Scripts\alembic.exe upgrade head
+.\.venv\Scripts\uvicorn.exe app.main:app --reload --port 8000
+```
+
+**macOS / Linux (Bash):**
+
+```bash
+cd backend
+python3 -m venv .venv
+.venv/bin/python -m pip install --upgrade pip
+.venv/bin/python -m pip install -e ".[dev]"
+
+# If you didn't set SQLite in .env, you can pass it for this session:
+# export DATABASE_URL="sqlite:///./claimguard_dev.db"
+
+.venv/bin/alembic upgrade head
+.venv/bin/uvicorn app.main:app --reload --port 8000
+```
+
+*(Using `uv` instead of `pip`? Run `uv venv .venv --python 3.12` and `uv pip install --python .venv/Scripts/python.exe -e ".[dev]"` on Windows or `.venv/bin/python` on macOS/Linux.)*
+
+Leave this terminal running. The API is now available at `http://127.0.0.1:8000`.
+
+---
+
+### Step 4: Set up and start the Frontend
+
+Open a **second terminal** inside `ClaimGuard/frontend`:
+
+```bash
+cd frontend
+npm install
+npm run dev
+```
+
+Open **`http://localhost:5173`** in your browser. Vite automatically proxies `/api`, `/health`, and `/ready` to `http://127.0.0.1:8000`.
+
+---
+
+### Step 5: Verify everything works
+
+1. Check backend health: open `http://127.0.0.1:8000/health` (JSON response includes `"status": "ok"` and active feature flags such as `llm_enabled`).
+2. Check interactive API docs: open `http://127.0.0.1:8000/docs`.
+3. Open `http://localhost:5173`, click **Create account**, and register your first user account. (No pre-seeded demo account is included.)
+
+---
+
+## Reinstalling & Protecting Your Data If You Lose Your Computer
+
+GitHub stores **all project code**, **Alembic database migrations**, **frontend files**, **tests**, and **CI workflows**. If your local machine is lost or wiped, following Steps 1–5 above rebuilds the exact application cleanly.
+
+### What is NOT stored on GitHub (by design, for security)
+
+| Item | Why it's excluded | How to back it up |
+|---|---|---|
+| `.env` | Contains secret keys (`GROQ_API_KEY`, `JWT_SECRET_KEY`, `CRON_SECRET`) | Store values in a password manager |
+| `backend/claimguard_dev.db` | Your local SQLite database with personal records | Use **Settings → Data & Account → Export CSV / JSON** regularly, or copy the `.db` file to private backup storage |
+| `backend/private_uploads/` | Your private uploaded PDFs and receipt images | Back up this folder privately (or use private S3-compatible object storage in production) |
+| `backend/.venv/` and `frontend/node_modules/` | Machine-specific packages | Rebuilt automatically by `pip install` and `npm install` |
+
+---
+
+## Troubleshooting
+
+| Problem | Fix |
+|---|---|
+| `Connection refused` on port `5432` during `alembic upgrade head` | Either start PostgreSQL (`docker compose up -d db`) or set `DATABASE_URL=sqlite:///./claimguard_dev.db` in `.env` |
+| `Address already in use` on port `8000` or `5173` | Stop the other server or pass `--port 8001` (backend) / `--port 5174` (frontend) |
+| `python` not recognized on Windows | Reinstall Python 3.12 with **Add Python to PATH** checked, then reopen your terminal |
+| PowerShell blocks `Activate.ps1` | Skip activating! Call `.\.venv\Scripts\python.exe`, `.\.venv\Scripts\alembic.exe`, and `.\.venv\Scripts\uvicorn.exe` directly as shown above |
+| Changes to `.env` (like adding `GROQ_API_KEY`) don't take effect | Stop and restart the Uvicorn backend terminal |
+| Image upload says OCR engine (Tesseract) is not installed | Install Tesseract OCR and add it to `PATH` (or set `TESSERACT_CMD` in `.env`). Text-based PDFs and pasted text work without Tesseract |
+| Embedded PDF preview looks blank | Click **Download** in the Preview modal header to open the PDF directly |
+
+---
 
 ## Architecture
 
@@ -29,113 +215,105 @@ flowchart LR
   Outbox --> Email["Optional Email Adapter<br/>(Resend / SMTP)"]
 ```
 
+---
+
 ## Project structure
 
 ```text
 ClaimGuard/
-├── CLAIMGUARD_AI_BUILD_BLUEPRINT.md   # Product & engineering specification
-├── LICENSE                            # MIT License
-├── README.md
-├── .env.example                       # Documented environment placeholders
+├── CLAIMGUARD_AI_BUILD_BLUEPRINT.md      # Product & engineering specification
+├── LICENSE                               # MIT License
+├── README.md                             # Setup, recovery & architecture guide
+├── .env.example                          # Documented environment placeholders
 ├── .gitignore
-├── docker-compose.yml                 # Local PostgreSQL 16 + pgvector + backend
-├── .github/
-│   └── workflows/
-│       ├── ci.yml                     # Ruff, Alembic, pytest, tsc, Vitest, Vite build
-│       └── daily-reminders.yml        # Scheduled reminder trigger (09:00 IST)
+├── docker-compose.yml                    # Local PostgreSQL 16 + pgvector + backend
+├── .github/workflows/
+│   ├── ci.yml                            # Ruff, Alembic, pytest, tsc, Vitest, Vite build
+│   └── daily-reminders.yml               # Scheduled reminder trigger (09:00 IST)
 ├── backend/
 │   ├── Dockerfile
-│   ├── pyproject.toml                 # Dependencies, pytest, and ruff config
+│   ├── pyproject.toml                    # Dependencies, pytest, and ruff config
 │   ├── alembic.ini
-│   ├── alembic/
-│   │   ├── env.py
-│   │   ├── script.py.mako
-│   │   └── versions/
-│   │       └── 0001_initial_schema.py # Full relational + pgvector + FTS migration
+│   ├── alembic/versions/
+│   │   ├── 0001_initial_schema.py        # Core relational + pgvector + FTS schema
+│   │   ├── 0002_ai_copilot_insights.py   # AI conversations, messages & claims
+│   │   ├── 0003_user_preferences.py      # Default currency & in-app alert toggle
+│   │   └── 0004_document_notes.py        # Optional document notes column
 │   ├── app/
-│   │   ├── main.py                    # FastAPI app, CORS, request ID, security headers
-│   │   ├── config.py                  # Settings & production startup guards
-│   │   ├── database.py                # SQLAlchemy 2.x engine & session factory
-│   │   ├── dependencies.py            # Bearer JWT & X-CRON-SECRET dependencies
-│   │   ├── errors.py                  # Unified JSON error contract
-│   │   ├── models.py                  # All 11 ORM models & constraints
-│   │   ├── schemas.py                 # Pydantic v2 request/response contracts
+│   │   ├── main.py                       # FastAPI app, CORS, request ID, security headers
+│   │   ├── config.py                     # Settings & production startup guards
+│   │   ├── database.py                   # SQLAlchemy 2.x engine & session factory
+│   │   ├── dependencies.py               # Bearer JWT & X-CRON-SECRET dependencies
+│   │   ├── errors.py                     # Unified JSON error contract
+│   │   ├── models.py                     # 15 ORM models & constraints
+│   │   ├── schemas.py                    # Pydantic v2 request/response contracts
 │   │   ├── integrations/
-│   │   │   ├── storage.py             # Private local storage backend (S3 hook point)
-│   │   │   ├── llm.py                 # OpenAI-compatible extractor/RAG + regex fallback
-│   │   │   ├── embeddings.py          # Embedding provider + disabled fallback
-│   │   │   └── email.py               # Resend / SMTP / disabled adapters
+│   │   │   ├── storage.py                # Private local storage backend (S3 hook point)
+│   │   │   ├── llm.py                    # Groq/OpenAI-compatible extractor + regex fallback
+│   │   │   ├── embeddings.py             # Embedding provider + disabled fallback
+│   │   │   └── email.py                  # Resend / SMTP / disabled adapters
 │   │   ├── services/
-│   │   │   ├── auth_service.py        # Argon2id, JWT, rate limiter
-│   │   │   ├── date_service.py        # Calendar-month math, urgency, INR formatting
-│   │   │   ├── purchase_service.py    # Transactional items/coverages + idempotency
-│   │   │   ├── invoice_pipeline.py    # Signature checks, SHA-256, pypdf, OCR, chunking
-│   │   │   ├── timeline_service.py    # Unified deadline timeline & dashboard KPIs
-│   │   │   ├── reminder_service.py    # Idempotent scanner & transactional outbox
-│   │   │   ├── claim_pack_service.py  # Grounded email draft with placeholders
-│   │   │   ├── rag_service.py         # User-scoped hybrid/keyword search & Q&A
+│   │   │   ├── auth_service.py           # Argon2id, JWT, refresh tokens, rate limiter
+│   │   │   ├── date_service.py           # Calendar-month math, urgency, INR formatting
+│   │   │   ├── purchase_service.py       # Transactional items/coverages + idempotency
+│   │   │   ├── invoice_pipeline.py       # Signature checks, SHA-256, pypdf, OCR, chunking
+│   │   │   ├── timeline_service.py       # Unified deadline timeline & dashboard KPIs
+│   │   │   ├── reminder_service.py       # Idempotent scanner & transactional outbox
+│   │   │   ├── claim_pack_service.py     # Grounded email draft with placeholders
+│   │   │   ├── rag_service.py            # User-scoped hybrid/keyword search & Q&A
 │   │   │   └── ai/
-│   │   │       ├── groq_client.py            # Centralized Groq client (retries, fallback, usage)
-│   │   │       ├── document_classifier.py    # 8-type auto classification + heuristic fallback
-│   │   │       ├── document_assistant.py     # Hardened AI Copilot + persisted conversations
-│   │   │       ├── warranty_claim_generator.py # Grounded claim draft builder + DB history
+│   │   │       ├── groq_client.py            # Centralized Groq client (retries, fallback)
+│   │   │       ├── document_classifier.py    # 8-type auto classification + heuristics
+│   │   │       ├── document_assistant.py     # Hardened AI Copilot + saved conversations
+│   │   │       ├── warranty_claim_generator.py # Grounded claim draft builder + history
 │   │   │       ├── subscription_analyzer.py  # Cost math, 7d trials, duplicate detection
-│   │   │       └── deadline_intelligence.py  # Deterministic 0-100 priority scoring
+│   │   │       ├── deadline_intelligence.py  # Deterministic 0-100 priority scoring
+│   │   │       └── protection_report.py      # Protection score & weekly protection report
 │   │   └── routers/
-│   │       ├── health.py              # /health, /ready
-│   │       ├── auth.py                # /api/v1/auth/*
-│   │       ├── items.py               # /api/v1/items/*, coverages, claim-pack
-│   │       ├── coverages.py           # /api/v1/coverages/*
-│   │       ├── documents.py           # /api/v1/documents/*, /parse-invoice*
-│   │       ├── subscriptions.py       # /api/v1/subscriptions/*
-│   │       ├── timeline.py            # /api/v1/timeline, /dashboard/summary
-│   │       ├── notifications.py       # /api/v1/notifications/*, preferences
-│   │       ├── assistant.py           # /api/v1/search, /assistant/ask
-│   │       ├── ai.py                  # /api/v1/ai/* (copilot, classify, claim, analyze, deadlines)
-│   │       ├── coverage.py            # /api/v1/warranties, /returns, /system/status
-│   │       ├── insights.py            # /api/v1/insights/* (overview, spending, warranties)
-│   │       └── jobs.py                # /api/v1/jobs/run-reminders
-│   ├── scripts/
-│   │   └── run_reminders.py           # Local CLI wrapper for reminder job
-│   └── tests/                         # 26 pytest checks across 13 modules
+│   │       ├── health.py                 # /health, /ready
+│   │       ├── auth.py                   # /api/v1/auth/*
+│   │       ├── items.py                  # /api/v1/items/*, coverages, claim-pack
+│   │       ├── coverages.py              # /api/v1/coverages/*
+│   │       ├── documents.py              # /api/v1/documents/*, /parse-invoice*
+│   │       ├── subscriptions.py          # /api/v1/subscriptions/*
+│   │       ├── timeline.py               # /api/v1/timeline, /dashboard/*
+│   │       ├── notifications.py          # /api/v1/notifications/*, preferences
+│   │       ├── assistant.py              # /api/v1/search, /assistant/ask
+│   │       ├── ai.py                     # /api/v1/ai/*
+│   │       ├── coverage.py               # /api/v1/warranties, /returns, /system/status
+│   │       ├── insights.py               # /api/v1/insights/*
+│   │       └── jobs.py                   # /api/v1/jobs/run-reminders
+│   ├── scripts/run_reminders.py          # Local CLI wrapper for reminder job
+│   └── tests/                            # 29 pytest checks across 14 modules
 └── frontend/
     ├── package.json
-    ├── index.html
+    ├── index.html                        # Pre-paint theme initializer & metadata
     ├── vite.config.ts
     ├── vitest.config.ts
     ├── tsconfig.json
     └── src/
         ├── main.tsx
-        ├── index.css                  # Design tokens & self-hosted IBM Plex fonts
+        ├── index.css                     # Light/dark tokens, animations, IBM Plex fonts
         ├── app/
-        │   ├── App.tsx                # Protected routes & router config
+        │   ├── App.tsx                   # Protected routes & router config
         │   └── AuthContext.tsx
         ├── api/
-        │   ├── client.ts              # Typed REST client with ApiError
+        │   ├── client.ts                 # Typed REST client with ApiError
         │   └── types.ts
-        ├── lib/
-        │   └── format.ts              # INR/paise, dates, remaining-time helpers
+        ├── lib/format.ts                 # Currency/paise, dates, relative time helpers
         ├── components/
-        │   ├── ui.tsx                 # Reusable accessible UI primitives
-        │   └── Layout.tsx             # Sidebar app shell & mobile drawer
-        ├── pages/
-        │   ├── AuthPage.tsx           # Sign in and register
-        │   ├── DashboardPage.tsx      # KPI strip, timeline, 72h trials, AI prompts
-        │   ├── PurchasesPage.tsx      # Filterable ledger + document-text hits
-        │   ├── AddPurchasePage.tsx    # Upload / paste / manual + evidence review
-        │   ├── PurchaseDetailPage.tsx # Item ledger, component warranties, files
-        │   ├── ClaimPackPage.tsx      # AI claim draft generator, copy & download .txt
-        │   ├── ReturnsWarrantiesPage.tsx # Unified warranties & return-status tracker
-        │   ├── SubscriptionsPage.tsx  # Trial & plan guard + subscription analysis
-        │   ├── DocumentsPage.tsx      # Private vault, classification & RAG Q&A
-        │   ├── NotificationsPage.tsx  # Inbox & email reminder preferences
-        │   ├── AssistantPage.tsx      # Persisted AI Copilot chat
-        │   ├── InsightsPage.tsx       # Recharts spending & warranty analytics
-        │   └── SettingsPage.tsx       # Timezone, reminder schedule, system status, privacy
-        └── test/
-            ├── setup.ts
-            └── app.test.tsx           # Vitest + React Testing Library checks
+        │   ├── ui.tsx                    # Accessible UI primitives & ConfirmDialog
+        │   ├── Layout.tsx                # Shared sidebar shell & mobile drawer
+        │   ├── DateTimePicker.tsx        # Custom theme-aware date/time popover
+        │   ├── DocumentPreviewModal.tsx  # Split preview/zoom & editable metadata modal
+        │   ├── documentMeta.ts           # Shared document-type definitions
+        │   ├── ProtectionAnalytics.tsx   # Protection Score & Weekly Protection Report
+        │   └── UploadFeedback.tsx        # Animated upload bar, toasts & warning copy
+        ├── pages/                        # 13 routed application pages
+        └── test/                         # 18 Vitest + React Testing Library checks
 ```
+
+---
 
 ## API overview
 
@@ -143,52 +321,49 @@ All application routes are prefixed with `/api/v1`. Operational probes sit at `/
 
 | Area | Endpoints |
 |---|---|
-| Auth | `POST /auth/register`, `POST /auth/login`, `POST /auth/refresh`, `POST /auth/logout`, `GET / PATCH / DELETE /auth/me` |
-| Purchases & warranties | `GET / POST /items`, `GET / PATCH / DELETE /items/{id}`, `POST /items/{id}/coverages`, `PATCH / DELETE /coverages/{id}`, `GET /items/{id}/claim-pack`, `GET /warranties`, `GET /returns`, `PATCH /returns/{item_id}` |
-| Documents & extraction | `GET / POST /documents`, `GET / PATCH / DELETE /documents/{id}`, `GET /documents/{id}/download`, `POST /documents/{id}/process`, `POST /documents/{id}/extract`, `POST /documents/{id}/classify`, `GET /documents/{id}/extraction`, `POST /documents/{id}/confirm-extraction`, `POST /parse-invoice`, `POST /parse-invoice-text` |
+| Auth & Account | `POST /auth/register`, `POST /auth/login`, `POST /auth/refresh`, `POST /auth/logout`, `GET / PATCH / DELETE /auth/me`, `POST /auth/change-password`, `GET /auth/me/export?format=json\|csv`, `POST /auth/me/clear-data` |
+| Purchases & Warranties | `GET / POST /items`, `GET / PATCH / DELETE /items/{id}`, `POST /items/{id}/coverages`, `PATCH / DELETE /coverages/{id}`, `GET /items/{id}/claim-pack`, `GET /warranties`, `GET /returns`, `PATCH /returns/{item_id}` |
+| Documents & Extraction | `GET / POST /documents` (supports optional `item_id` form field), `GET / PATCH / DELETE /documents/{id}` (rename, type, `item_id`, `notes`, `processing_status`), `GET /documents/{id}/preview`, `GET /documents/{id}/download`, `POST /documents/{id}/process`, `POST /documents/{id}/extract`, `POST /documents/{id}/classify`, `GET /documents/{id}/extraction`, `POST /documents/{id}/confirm-extraction`, `POST /parse-invoice`, `POST /parse-invoice-text` |
 | Subscriptions | `GET / POST /subscriptions`, `GET / PATCH / DELETE /subscriptions/{id}`, `POST /subscriptions/{id}/cancel` |
-| Timeline & dashboard | `GET /timeline`, `GET /timeline/upcoming`, `GET /dashboard/summary`, `GET /system/status` |
+| Timeline & Dashboard | `GET /timeline`, `GET /timeline/upcoming`, `GET /dashboard/summary`, `GET /dashboard/protection-overview`, `GET /system/status` |
 | Notifications | `GET /notifications`, `PATCH /notifications/{id}/read`, `POST /notifications/read-all`, `GET / PATCH /notification-preferences` |
 | Search, RAG & AI Copilot | `GET /search?q=...`, `POST /assistant/ask`, `GET /ai/conversations`, `GET / DELETE /ai/conversations/{id}`, `POST /ai/assistant/chat`, `POST /ai/document/classify`, `POST /ai/warranty/generate-claim`, `GET /ai/warranty/claims`, `POST /ai/subscription/analyze`, `GET /ai/deadlines/prioritized` |
 | Insights | `GET /insights/overview`, `GET /insights/spending`, `GET /insights/warranties` |
 | Jobs | `POST /jobs/run-reminders` (requires `X-CRON-SECRET`) |
 
-## Local development
+---
 
-### Option A: PostgreSQL + pgvector with Docker (recommended)
+## Verification & tests
 
-```bash
-cp .env.example .env
-# Update .env with strong random JWT_SECRET_KEY and CRON_SECRET values
-docker compose up -d db
-```
+**Windows (PowerShell):**
 
-### Option B: Local backend setup (PostgreSQL or explicit SQLite fallback)
-
-```bash
+```powershell
+# Backend (29 tests across 14 modules)
 cd backend
-uv venv .venv --python 3.12
-uv pip install --python .venv/Scripts/python.exe -e ".[dev]"
+.\.venv\Scripts\ruff.exe check app scripts tests
+.\.venv\Scripts\pytest.exe -q
 
-# Configure DATABASE_URL in ../.env for PostgreSQL, OR set SQLite for local evaluation:
-# PowerShell: $env:DATABASE_URL="sqlite:///./claimguard_dev.db"
-# Bash:       export DATABASE_URL="sqlite:///./claimguard_dev.db"
-
-.venv/Scripts/alembic upgrade head
-.venv/Scripts/uvicorn app.main:app --reload --port 8000
+# Frontend (18 tests)
+cd ..\frontend
+npm run typecheck
+npm test
+npm run build
 ```
 
-On macOS/Linux replace `.venv/Scripts/` with `.venv/bin/`.
-
-### Frontend
+**macOS / Linux (Bash):**
 
 ```bash
-cd frontend
-npm install
-npm run dev
-```
+# Backend
+cd backend
+.venv/bin/ruff check app scripts tests
+.venv/bin/pytest -q
 
-Open `http://localhost:5173`. Vite proxies `/api`, `/health`, and `/ready` to `http://127.0.0.1:8000`.
+# Frontend
+cd ../frontend
+npm run typecheck
+npm test
+npm run build
+```
 
 ### Trigger reminders locally
 
@@ -197,45 +372,32 @@ curl -X POST http://127.0.0.1:8000/api/v1/jobs/run-reminders \
   -H "X-CRON-SECRET: $CRON_SECRET"
 ```
 
-## Verification
-
-```bash
-# Backend
-cd backend
-.venv/Scripts/ruff check app scripts tests
-.venv/Scripts/pytest -q
-
-# Frontend
-cd frontend
-npm run typecheck
-npm test
-npm run build
-```
+---
 
 ## Optional integrations
 
 | Variable | Behavior when blank |
 |---|---|
-| `LLM_PROVIDER`, `LLM_API_KEY`, `LLM_MODEL` | Deterministic regex pre-extraction for invoices; verbatim cited excerpts for document Q&A |
+| `GROQ_API_KEY`, `GROQ_BASE_URL`, `GROQ_MODEL`, `GROQ_FALLBACK_MODEL` | Falls back to `LLM_*` settings if set, or deterministic regex/keyword extraction offline |
+| `LLM_PROVIDER`, `LLM_BASE_URL`, `LLM_API_KEY`, `LLM_MODEL` | Generic OpenAI-compatible provider when `GROQ_*` are blank; offline fallback when blank |
 | `EMBEDDING_PROVIDER`, `EMBEDDING_API_KEY`, `EMBEDDING_MODEL` | Transparent keyword search fallback (`retrieval_mode: "keyword"`) |
-| `EMAIL_PROVIDER` (`resend` or `smtp`) | In-app notifications remain active; outbound email reports disabled |
-| `TESSERACT_CMD` / system `tesseract` | Text PDFs and pasted text work; image OCR returns a clear status error instead of crashing |
+| `EMAIL_PROVIDER` (`resend` or `smtp`) | In-app notifications remain active; outbound email reminders report disabled |
+| `TESSERACT_CMD` / system `tesseract` | Text PDFs and pasted text work; scanned image OCR returns a clear error instead of crashing |
 | `STORAGE_BACKEND` | Local private directory (`private_uploads/`); use private S3-compatible object storage before multi-instance production hosting |
 
-## Security and privacy notes
+---
 
-- Every user-owned query and document download enforces authenticated `user_id` ownership (`404` on inaccessible IDs).
+## Security & deployment notes
+
+- Every user-owned query, document preview/download, and PATCH enforces authenticated `user_id` ownership (`404` on inaccessible IDs).
 - Uploads validate file signatures, reject oversized files, strip path traversal characters, store originals outside any public web root, and deduplicate per user with SHA-256.
-- Invoice parsing never creates purchases automatically; every extracted value carries source evidence and requires human review.
+- Invoice parsing never creates purchases automatically; extracted fields carry source evidence and require human review.
 - RAG retrieval enforces `user_id` filtering in SQL before ranking, treats document contents as untrusted data, validates citations against retrieved chunks, and never mutates data.
 - Production startup (`APP_ENV=production`) refuses placeholder/short secrets, SQLite database URLs, and wildcard CORS origins.
-- Single-process rate limiting and local disk storage are marked with `shortcut:` comments in code; upgrade to Redis and private S3-compatible storage for multi-worker deployments.
-
-## Deployment notes
-
-- Do not deploy local filesystem storage or SQLite on ephemeral free-tier hosts. Use managed PostgreSQL (with `pgvector`) and private S3-compatible object storage.
+- Do not deploy local filesystem storage or SQLite on ephemeral hosts. Use managed PostgreSQL (with `pgvector`) and private S3-compatible object storage.
 - Configure `CLAIMGUARD_API_BASE_URL` and `CLAIMGUARD_CRON_SECRET` as GitHub repository secrets for `.github/workflows/daily-reminders.yml`.
-- GitHub Actions cron schedules may fire late; database uniqueness guarantees idempotency across retries and overlapping runs.
+
+---
 
 ## License
 
