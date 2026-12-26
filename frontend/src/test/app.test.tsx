@@ -1643,4 +1643,202 @@ describe('ClaimGuard UI', () => {
     expect(sentMessage).toBe('Line one\nLine two')
     window.history.pushState({}, '', '/')
   })
+
+  it('supports Edit modal, overflow menu, copy buttons, warranty Edit modal, and document dropzone on Purchase Details', async () => {
+    const user = userEvent.setup()
+    localStorage.setItem('claimguard_access_token', 'tok-pd')
+    let itemPatched: Record<string, unknown> | null = null
+    let covPatched: Record<string, unknown> | null = null
+    vi.stubGlobal(
+      'fetch',
+      vi.fn(async (input: RequestInfo | URL, init?: RequestInit) => {
+        const url = String(input)
+        if (url.endsWith('/api/v1/auth/me')) {
+          return new Response(
+            JSON.stringify({
+              id: 'u-pd',
+              name: 'PD User',
+              email: 'pd@example.com',
+              timezone: 'Asia/Kolkata',
+              default_currency: 'INR',
+              in_app_notifications_enabled: true,
+              email_notifications_enabled: false,
+              reminder_days_json: [30, 7, 3, 1, 0],
+              created_at: '2026-12-25T00:00:00Z',
+            }),
+            { status: 200, headers: { 'Content-Type': 'application/json' } },
+          )
+        }
+        if (url.endsWith('/api/v1/items/item-pd') && init?.method === 'PATCH') {
+          itemPatched = JSON.parse(String(init.body || '{}'))
+          return new Response(
+            JSON.stringify({
+              id: 'item-pd',
+              name: String(itemPatched?.name || 'ThinkPad E14'),
+              brand: 'Lenovo',
+              merchant: 'Croma',
+              category: 'Laptop',
+              purchase_date: '2026-01-10',
+              date_basis: 'purchase_date',
+              return_deadline_date: null,
+              return_policy_type: null,
+              return_policy_source: null,
+              price_paise: 7849000,
+              currency: 'INR',
+              serial_number: 'SN-9988',
+              invoice_number: 'INV-4455',
+              notes: 'Purchased with extended care',
+              document_id: null,
+              archived_at: null,
+              coverages: [
+                {
+                  id: 'cov-1',
+                  item_id: 'item-pd',
+                  part_name: 'Battery',
+                  coverage_start_date: '2026-01-10',
+                  duration_months: 12,
+                  expires_on: '2027-01-10',
+                  source_type: 'document',
+                  source_excerpt: '12 months battery coverage',
+                  coverage_notes: null,
+                  status: 'active',
+                  days_remaining: 14,
+                  computed_status: 'expiring_soon',
+                  created_at: '2026-01-10T00:00:00Z',
+                  updated_at: '2026-01-10T00:00:00Z',
+                },
+              ],
+              created_at: '2026-01-10T00:00:00Z',
+              updated_at: '2026-01-10T00:00:00Z',
+            }),
+            { status: 200, headers: { 'Content-Type': 'application/json' } },
+          )
+        }
+        if (url.endsWith('/api/v1/items/item-pd')) {
+          return new Response(
+            JSON.stringify({
+              id: 'item-pd',
+              name: String((itemPatched as Record<string, unknown> | null)?.name || 'ThinkPad E14'),
+              brand: 'Lenovo',
+              merchant: 'Croma',
+              category: 'Laptop',
+              purchase_date: '2026-01-10',
+              date_basis: 'purchase_date',
+              return_deadline_date: null,
+              return_policy_type: null,
+              return_policy_source: null,
+              price_paise: 7849000,
+              currency: 'INR',
+              serial_number: 'SN-9988',
+              invoice_number: 'INV-4455',
+              notes: 'Purchased with extended care',
+              document_id: null,
+              archived_at: null,
+              coverages: [
+                {
+                  id: 'cov-1',
+                  item_id: 'item-pd',
+                  part_name: String((covPatched as Record<string, unknown> | null)?.part_name || 'Battery'),
+                  coverage_start_date: '2026-01-10',
+                  duration_months: 12,
+                  expires_on: '2027-01-10',
+                  source_type: 'document',
+                  source_excerpt: '12 months battery coverage',
+                  coverage_notes: null,
+                  status: 'active',
+                  days_remaining: 14,
+                  computed_status: 'expiring_soon',
+                  created_at: '2026-01-10T00:00:00Z',
+                  updated_at: '2026-01-10T00:00:00Z',
+                },
+              ],
+              created_at: '2026-01-10T00:00:00Z',
+              updated_at: '2026-01-10T00:00:00Z',
+            }),
+            { status: 200, headers: { 'Content-Type': 'application/json' } },
+          )
+        }
+        if (url.endsWith('/api/v1/coverages/cov-1') && init?.method === 'PATCH') {
+          covPatched = JSON.parse(String(init.body || '{}'))
+          return new Response(
+            JSON.stringify({
+              id: 'cov-1',
+              item_id: 'item-pd',
+              part_name: String(covPatched?.part_name || 'Battery'),
+              coverage_start_date: '2026-01-10',
+              duration_months: 12,
+              expires_on: '2027-01-10',
+              source_type: 'document',
+              source_excerpt: null,
+              coverage_notes: null,
+              status: 'active',
+              days_remaining: 14,
+              computed_status: 'expiring_soon',
+              created_at: '2026-01-10T00:00:00Z',
+              updated_at: '2026-01-10T00:00:00Z',
+            }),
+            { status: 200, headers: { 'Content-Type': 'application/json' } },
+          )
+        }
+        if (url.includes('/api/v1/documents')) {
+          return new Response(JSON.stringify([]), {
+            status: 200,
+            headers: { 'Content-Type': 'application/json' },
+          })
+        }
+        if (url.endsWith('/api/v1/dashboard/summary')) {
+          return new Response(
+            JSON.stringify({
+              returns_closing_soon: 0,
+              warranties_active: 1,
+              trials_charging_soon: 0,
+              trial_amount_at_risk_paise: 0,
+              unread_notifications: 0,
+              total_purchases: 1,
+              total_documents: 0,
+              onboarding: { has_purchase: true, has_document: false, has_warranty: true, has_subscription: false },
+              ai_status: { llm_enabled: false, llm_provider: 'heuristic', embeddings_enabled: false, ocr_available: false, email_enabled: false },
+            }),
+            { status: 200, headers: { 'Content-Type': 'application/json' } },
+          )
+        }
+        return new Response(JSON.stringify({}), { status: 200, headers: { 'Content-Type': 'application/json' } })
+      }),
+    )
+
+    window.history.pushState({}, '', '/purchases/item-pd')
+    render(<App />)
+
+    expect(await screen.findByRole('heading', { name: 'ThinkPad E14' })).toBeInTheDocument()
+    expect(screen.getByText('Notes')).toBeInTheDocument()
+    expect(screen.getByText('Purchased with extended care')).toBeInTheDocument()
+    expect(screen.getByRole('button', { name: /copy invoice number/i })).toBeInTheDocument()
+    expect(screen.getByRole('button', { name: /copy serial number/i })).toBeInTheDocument()
+    expect(screen.getByText(/remaining/i)).toBeInTheDocument()
+    expect(screen.getByText('Upload receipts, invoices, or warranty PDFs')).toBeInTheDocument()
+
+    // Overflow menu exposes Archive & Delete (not top-level clutter buttons)
+    expect(screen.queryByRole('button', { name: /^archive$/i })).not.toBeInTheDocument()
+    await user.click(screen.getByRole('button', { name: /more purchase actions/i }))
+    expect(screen.getByRole('menuitem', { name: 'Archive' })).toBeInTheDocument()
+    expect(screen.getByRole('menuitem', { name: 'Delete' })).toBeInTheDocument()
+    await user.keyboard('{Escape}')
+
+    // Edit Purchase modal
+    await user.click(screen.getByRole('button', { name: /^edit$/i }))
+    const nameInput = screen.getByLabelText(/product name/i)
+    await user.clear(nameInput)
+    await user.type(nameInput, 'ThinkPad E14 Gen 6')
+    await user.click(screen.getByRole('button', { name: /save changes/i }))
+    expect(await screen.findByRole('heading', { name: 'ThinkPad E14 Gen 6' })).toBeInTheDocument()
+
+    // Edit Warranty modal
+    await user.click(screen.getByRole('button', { name: /edit battery coverage/i }))
+    const covInput = screen.getByLabelText(/coverage name/i)
+    await user.clear(covInput)
+    await user.type(covInput, 'Battery Pack')
+    await user.click(screen.getByRole('button', { name: /save warranty/i }))
+    expect(await screen.findByText('Battery Pack')).toBeInTheDocument()
+    window.history.pushState({}, '', '/')
+  })
 })

@@ -1,6 +1,6 @@
 from uuid import UUID
 
-from fastapi import APIRouter, Depends, File, Query, Request, Response, UploadFile, status
+from fastapi import APIRouter, Depends, File, Form, Query, Request, Response, UploadFile, status
 from fastapi.responses import Response as RawResponse
 from sqlalchemy import select
 from sqlalchemy.orm import Session
@@ -178,16 +178,34 @@ def list_documents(
 async def upload_document(
     request: Request,
     file: UploadFile = File(...),
+    item_id: str | None = Form(default=None),
     current_user: User = Depends(get_current_user),
     db: Session = Depends(get_db),
     settings: Settings = Depends(get_settings),
 ) -> DocumentOut:
     if settings.rate_limit_enabled:
         rate_limiter.check(f"upload:{current_user.id}", limit=30, window_seconds=60)
+    linked_item: Item | None = None
+    if item_id and item_id.strip():
+        try:
+            parsed_item_id = UUID(item_id.strip())
+        except ValueError as exc:
+            raise AppError(
+                "INVALID_ITEM_ID", "Invalid purchase identifier.", status.HTTP_400_BAD_REQUEST
+            ) from exc
+        linked_item = db.scalar(
+            select(Item).where(Item.id == parsed_item_id, Item.user_id == current_user.id)
+        )
+        if linked_item is None:
+            raise AppError("NOT_FOUND", "Purchase not found.", status.HTTP_404_NOT_FOUND)
     data = await file.read(settings.max_upload_bytes + 1)
     doc, duplicate = ingest_uploaded_document(
         db, current_user, settings, filename=file.filename, data=data
     )
+    if linked_item is not None and doc.item_id != linked_item.id:
+        doc.item_id = linked_item.id
+        db.commit()
+        db.refresh(doc)
     if not duplicate:
         doc, _ = process_document(db, current_user, doc, settings)
     return _serialize_doc_with_context(db, current_user.id, doc, duplicate=duplicate)

@@ -211,9 +211,10 @@ export const api = {
     const s = qs.toString()
     return request<DocumentRecord[]>(`/documents${s ? `?${s}` : ''}`)
   },
-  uploadDocument: (file: File) => {
+  uploadDocument: (file: File, itemId?: string) => {
     const fd = new FormData()
     fd.append('file', file)
+    if (itemId) fd.append('item_id', itemId)
     return request<DocumentRecord>('/documents', { method: 'POST', body: fd })
   },
   parseInvoiceFile: (file: File) => {

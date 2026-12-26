@@ -90,3 +90,24 @@ def test_upload_security_duplicates_and_deletion(client: TestClient) -> None:
     assert client.get("/api/v1/search?q=DUP-1", headers=alice).json()["hits"]
     assert client.delete(f"/api/v1/documents/{doc_id}", headers=alice).status_code == 204
     assert client.get("/api/v1/search?q=DUP-1", headers=alice).json()["hits"] == []
+
+    # Direct upload linked to a purchase via form item_id (enforces user ownership)
+    item_id = item.json()["id"]
+    pdf2 = make_minimal_pdf([["Receipt: LINK-99"]])
+    cross_user = client.post(
+        "/api/v1/documents",
+        headers=bob,
+        data={"item_id": item_id},
+        files={"file": ("linked.pdf", pdf2, "application/pdf")},
+    )
+    assert cross_user.status_code == 404
+
+    linked_up = client.post(
+        "/api/v1/documents",
+        headers=alice,
+        data={"item_id": item_id},
+        files={"file": ("linked.pdf", pdf2, "application/pdf")},
+    )
+    assert linked_up.status_code == 201
+    assert linked_up.json()["item_id"] == item_id
+    assert linked_up.json()["item_name"] == "Latitude Laptop"
