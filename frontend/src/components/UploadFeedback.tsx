@@ -1,5 +1,5 @@
 import { useCallback, useEffect, useRef, useState } from 'react'
-import { AlertCircle, AlertTriangle, Loader2, RefreshCw, X } from 'lucide-react'
+import { AlertCircle, AlertTriangle, FileText, RefreshCw, X } from 'lucide-react'
 import { ApiError } from '../api/client'
 import type { InvoiceExtraction } from '../api/types'
 import { Button } from './ui'
@@ -247,9 +247,11 @@ export function useUploadFeedback() {
   const [phase, setPhase] = useState<UploadPhase>('idle')
   const [fileName, setFileName] = useState<string>('')
   const [fileSize, setFileSize] = useState<number>(0)
+  const [progress, setProgress] = useState<number>(0)
   const [errorMessage, setErrorMessage] = useState<string | null>(null)
   const [toast, setToast] = useState<UploadToastState | null>(null)
   const extractTimerRef = useRef<number | null>(null)
+  const tickTimerRef = useRef<number | null>(null)
   const toastTimerRef = useRef<number | null>(null)
 
   const clearTimers = useCallback(() => {
@@ -257,6 +259,23 @@ export function useUploadFeedback() {
       window.clearTimeout(extractTimerRef.current)
       extractTimerRef.current = null
     }
+    if (tickTimerRef.current !== null) {
+      window.clearInterval(tickTimerRef.current)
+      tickTimerRef.current = null
+    }
+  }, [])
+
+  const beginExtractionTicks = useCallback(() => {
+    if (tickTimerRef.current !== null) return
+    setPhase((prev) => (prev === 'uploading' ? 'extracting' : prev))
+    setProgress((prev) => Math.max(prev, 45))
+    tickTimerRef.current = window.setInterval(() => {
+      setProgress((prev) => {
+        if (prev >= 92) return prev
+        const step = prev < 70 ? 5 : prev < 84 ? 3 : 1
+        return Math.min(92, prev + step)
+      })
+    }, 350)
   }, [])
 
   const dismissToast = useCallback(() => {
@@ -280,13 +299,29 @@ export function useUploadFeedback() {
       dismissToast()
       setFileName(name)
       setFileSize(size)
+      setProgress(5)
       setErrorMessage(null)
       setPhase('uploading')
       extractTimerRef.current = window.setTimeout(() => {
-        setPhase((prev) => (prev === 'uploading' ? 'extracting' : prev))
-      }, 750)
+        beginExtractionTicks()
+      }, 650)
     },
-    [clearTimers, dismissToast],
+    [beginExtractionTicks, clearTimers, dismissToast],
+  )
+
+  const reportUploadProgress = useCallback(
+    (ratio: number) => {
+      const pct = Math.round(5 + Math.max(0, Math.min(1, ratio)) * 40)
+      setProgress((prev) => Math.max(prev, pct))
+      if (ratio >= 1) {
+        if (extractTimerRef.current !== null) {
+          window.clearTimeout(extractTimerRef.current)
+          extractTimerRef.current = null
+        }
+        beginExtractionTicks()
+      }
+    },
+    [beginExtractionTicks],
   )
 
   /**
@@ -299,6 +334,7 @@ export function useUploadFeedback() {
       mode: 'inline' | 'toast' = 'inline',
     ) => {
       clearTimers()
+      setProgress(100)
       setErrorMessage(null)
       if (mode === 'toast') {
         setPhase('idle')
@@ -318,6 +354,7 @@ export function useUploadFeedback() {
   const fail = useCallback(
     (message: string, name?: string, mode: 'inline' | 'toast' = 'inline') => {
       clearTimers()
+      setProgress(0)
       if (name) setFileName(name)
       setErrorMessage(message)
       if (mode === 'toast') {
@@ -340,6 +377,7 @@ export function useUploadFeedback() {
     setPhase('idle')
     setFileName('')
     setFileSize(0)
+    setProgress(0)
     setErrorMessage(null)
   }, [clearTimers])
 
@@ -349,10 +387,12 @@ export function useUploadFeedback() {
     phase,
     fileName,
     fileSize,
+    progress,
     errorMessage,
     toast,
     isBusy,
     start,
+    reportUploadProgress,
     succeed,
     fail,
     reset,
@@ -360,8 +400,15 @@ export function useUploadFeedback() {
   }
 }
 
-export function UploadProgressBar({ phase }: { phase: UploadPhase }) {
+export function UploadProgressBar({
+  phase,
+  percent = 0,
+}: {
+  phase: UploadPhase
+  percent?: number
+}) {
   const isSuccess = phase === 'success'
+  const safePct = isSuccess ? 100 : Math.max(0, Math.min(100, Math.round(percent)))
   const label = isSuccess
     ? 'Upload complete'
     : phase === 'extracting'
@@ -373,16 +420,15 @@ export function UploadProgressBar({ phase }: { phase: UploadPhase }) {
       className="cg-progress-track"
       role="progressbar"
       aria-label={label}
-      aria-valuetext={label}
+      aria-valuemin={0}
+      aria-valuemax={100}
+      aria-valuenow={safePct}
+      aria-valuetext={`${label} ${safePct}%`}
     >
-      {isSuccess ? (
-        <div
-          className="cg-progress-fill bg-[var(--success-icon)] transition-transform duration-200"
-          style={{ transform: 'scaleX(1)' }}
-        />
-      ) : (
-        <div className="cg-progress-indeterminate" />
-      )}
+      <div
+        className={`h-full rounded-full ${isSuccess ? 'bg-[var(--success-icon)]' : 'bg-[var(--accent)]'}`}
+        style={{ width: `${safePct}%` }}
+      />
     </div>
   )
 }
@@ -390,12 +436,14 @@ export function UploadProgressBar({ phase }: { phase: UploadPhase }) {
 export function UploadProgressCard({
   phase,
   fileName,
+  progress = 0,
   errorMessage,
   onRetry,
   onDismiss,
 }: {
   phase: UploadPhase
   fileName: string
+  progress?: number
   errorMessage: string | null
   onRetry?: () => void
   onDismiss?: () => void
@@ -439,28 +487,32 @@ export function UploadProgressCard({
     )
   }
 
+  const safePct = Math.max(0, Math.min(100, Math.round(progress)))
   const statusText = phase === 'extracting' ? 'Reading invoice...' : 'Uploading...'
 
   return (
     <div
       role="status"
       aria-live="polite"
-      className="cg-fade-up space-y-2.5 rounded-xl border border-[var(--border-strong)] bg-[var(--bg-subtle)] px-4 py-3"
+      className="space-y-2.5 rounded-xl border border-[var(--border-strong)] bg-[var(--bg-subtle)] px-4 py-3"
     >
       <div className="flex items-center justify-between gap-3 text-[13px]">
         <div className="flex min-w-0 items-center gap-2.5 text-[var(--ink-primary)]">
-          <Loader2
-            className="h-4 w-4 shrink-0 animate-spin text-[var(--accent)]"
-            strokeWidth={1.8}
+          <FileText
+            className="h-4 w-4 shrink-0 text-[var(--accent)]"
+            strokeWidth={1.7}
             aria-hidden="true"
           />
           <span className="truncate font-medium">{fileName || 'Document'}</span>
         </div>
-        <span className="min-w-[106px] shrink-0 text-right text-[12px] font-medium text-[var(--ink-secondary)] transition-opacity duration-200">
-          {statusText}
-        </span>
+        <div className="flex shrink-0 items-center gap-2 text-[12px]">
+          <span className="font-medium text-[var(--ink-secondary)]">{statusText}</span>
+          <span className="font-mono-data min-w-[34px] text-right font-semibold text-[var(--ink-primary)]">
+            {safePct}%
+          </span>
+        </div>
       </div>
-      <UploadProgressBar phase={phase} />
+      <UploadProgressBar phase={phase} percent={safePct} />
     </div>
   )
 }

@@ -456,7 +456,7 @@ export function PurchaseDetailPage() {
     }
     upload.start(file.name, file.size)
     try {
-      const uploaded = await api.uploadDocument(file, item.id)
+      const uploaded = await api.uploadDocument(file, item.id, upload.reportUploadProgress)
       await load()
       if (uploaded.processing_status === 'failed' && uploaded.processing_error) {
         upload.fail(uploaded.processing_error, uploaded.original_filename, 'inline')
@@ -872,6 +872,7 @@ export function PurchaseDetailPage() {
         <UploadProgressCard
           phase={upload.phase}
           fileName={upload.fileName}
+          progress={upload.progress}
           errorMessage={upload.errorMessage}
           onRetry={lastFileRef.current ? () => void handleUpload(lastFileRef.current!) : undefined}
           onDismiss={upload.reset}

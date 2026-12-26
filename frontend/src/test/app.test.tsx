@@ -1187,10 +1187,12 @@ describe('ClaimGuard UI', () => {
     // Friendly message sanitization for legacy OCR errors
     expect(friendlyUploadError(new Error('Install Tesseract OCR or paste text.'))).not.toMatch(/tesseract/i)
 
-    // Valid PDF shows Uploading... with GPU-composited indeterminate progressbar then settles to a single toast
+    // Valid PDF shows Uploading... with clean percentage progressbar (no looping animation) then settles to a single toast
     await user.upload(fileInput, new File(['%PDF-1.4\n'], 'invoice.pdf', { type: 'application/pdf' }))
     expect(await screen.findByText(/uploading\.\.\./i)).toBeInTheDocument()
-    expect(screen.getByRole('progressbar')).toHaveAttribute('aria-valuetext', 'Uploading document')
+    const bar = screen.getByRole('progressbar')
+    expect(bar).toHaveAttribute('aria-valuenow', '5')
+    expect(screen.getByText('5%')).toBeInTheDocument()
     expect(await screen.findByText(/document uploaded — ready for review\./i)).toBeInTheDocument()
     expect(screen.queryByText(/invoice\.pdf — ready for review\./i)).not.toBeInTheDocument()
     expect(uploadCalls).toBe(1)

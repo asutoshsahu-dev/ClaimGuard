@@ -197,7 +197,7 @@ export function AddPurchasePage() {
     setParsing(true)
     upload.start(file.name, file.size)
     try {
-      const res = await api.parseInvoiceFile(file)
+      const res = await api.parseInvoiceFile(file, upload.reportUploadProgress)
       applyExtraction(
         res.document.id,
         res.extraction?.extraction ?? null,
@@ -412,7 +412,7 @@ export function AddPurchasePage() {
               <div
                 role="status"
                 aria-live="polite"
-                className="cg-fade-up mx-auto w-full max-w-md space-y-3 text-left"
+                className="mx-auto w-full max-w-md space-y-3 text-left"
               >
                 <div className="flex items-center justify-between gap-3">
                   <div className="min-w-0">
@@ -425,11 +425,16 @@ export function AddPurchasePage() {
                       </p>
                     ) : null}
                   </div>
-                  <span className="min-w-[106px] shrink-0 text-right text-[12px] font-medium text-[var(--ink-secondary)] transition-opacity duration-200">
-                    {upload.phase === 'extracting' ? 'Reading invoice...' : 'Uploading...'}
-                  </span>
+                  <div className="flex shrink-0 items-center gap-2 text-[12px]">
+                    <span className="font-medium text-[var(--ink-secondary)]">
+                      {upload.phase === 'extracting' ? 'Reading invoice...' : 'Uploading...'}
+                    </span>
+                    <span className="font-mono-data min-w-[34px] text-right font-semibold text-[var(--ink-primary)]">
+                      {Math.round(upload.progress)}%
+                    </span>
+                  </div>
                 </div>
-                <UploadProgressBar phase={upload.phase} />
+                <UploadProgressBar phase={upload.phase} percent={upload.progress} />
               </div>
             ) : upload.phase === 'success' ? (
               <div className="cg-fade-up flex flex-wrap items-center justify-between gap-3">

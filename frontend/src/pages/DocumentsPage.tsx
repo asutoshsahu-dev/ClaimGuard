@@ -578,7 +578,7 @@ export function DocumentsPage() {
     }
     upload.start(file.name, file.size)
     try {
-      const uploaded = await api.uploadDocument(file)
+      const uploaded = await api.uploadDocument(file, undefined, upload.reportUploadProgress)
       await load()
       if (uploaded.processing_status === 'failed' && uploaded.processing_error) {
         upload.fail(uploaded.processing_error, uploaded.original_filename, 'inline')
@@ -792,6 +792,7 @@ export function DocumentsPage() {
       <UploadProgressCard
         phase={upload.phase}
         fileName={upload.fileName}
+        progress={upload.progress}
         errorMessage={upload.errorMessage}
         onRetry={lastFileRef.current ? () => void handleUpload(lastFileRef.current!) : undefined}
         onDismiss={upload.reset}

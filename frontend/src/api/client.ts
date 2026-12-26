@@ -157,6 +157,66 @@ async function request<T>(
   return run()
 }
 
+async function uploadWithProgress<T>(
+  path: string,
+  formData: FormData,
+  onProgress?: (ratio: number) => void,
+): Promise<T> {
+  if (!onProgress || import.meta.env.MODE === 'test' || typeof XMLHttpRequest === 'undefined') {
+    return request<T>(path, { method: 'POST', body: formData })
+  }
+
+  clearApiCache()
+  const token = getStoredToken()
+  return new Promise<T>((resolve, reject) => {
+    const xhr = new XMLHttpRequest()
+    xhr.open('POST', `${API_BASE}/api/v1${path}`)
+    if (token) xhr.setRequestHeader('Authorization', `Bearer ${token}`)
+
+    xhr.upload.onprogress = (ev) => {
+      if (ev.lengthComputable && ev.total > 0) {
+        onProgress(Math.max(0, Math.min(1, ev.loaded / ev.total)))
+      }
+    }
+    xhr.upload.onload = () => {
+      onProgress(1)
+    }
+
+    xhr.onerror = () => {
+      reject(new ApiError(0, 'NETWORK_ERROR', 'Upload failed. Please check your connection and try again.'))
+    }
+    xhr.ontimeout = () => {
+      reject(new ApiError(408, 'TIMEOUT', 'Upload timed out. Please try again.'))
+    }
+    xhr.onload = () => {
+      const contentType = (xhr.getResponseHeader('content-type') || '').toLowerCase()
+      const isJson = contentType.includes('application/json')
+      let payload: unknown = null
+      if (isJson && xhr.responseText) {
+        try {
+          payload = JSON.parse(xhr.responseText)
+        } catch {
+          payload = null
+        }
+      }
+      if (xhr.status >= 200 && xhr.status < 300) {
+        resolve(payload as T)
+        return
+      }
+      const err = (payload as { error?: { code?: string; message?: string; details?: Array<{ field?: string; message?: string }> } } | null)?.error
+      reject(
+        new ApiError(
+          xhr.status,
+          err?.code || 'REQUEST_FAILED',
+          err?.message || `Request failed with status ${xhr.status}`,
+          err?.details,
+        ),
+      )
+    }
+    xhr.send(formData)
+  })
+}
+
 export const api = {
   // Auth
   register: (body: { name: string; email: string; password: string; timezone?: string }) =>
@@ -281,16 +341,16 @@ export const api = {
     const s = qs.toString()
     return request<DocumentRecord[]>(`/documents${s ? `?${s}` : ''}`)
   },
-  uploadDocument: (file: File, itemId?: string) => {
+  uploadDocument: (file: File, itemId?: string, onProgress?: (ratio: number) => void) => {
     const fd = new FormData()
     fd.append('file', file)
     if (itemId) fd.append('item_id', itemId)
-    return request<DocumentRecord>('/documents', { method: 'POST', body: fd })
+    return uploadWithProgress<DocumentRecord>('/documents', fd, onProgress)
   },
-  parseInvoiceFile: (file: File) => {
+  parseInvoiceFile: (file: File, onProgress?: (ratio: number) => void) => {
     const fd = new FormData()
     fd.append('file', file)
-    return request<ParseInvoiceResult>('/parse-invoice', { method: 'POST', body: fd })
+    return uploadWithProgress<ParseInvoiceResult>('/parse-invoice', fd, onProgress)
   },
   parseInvoiceText: (text: string, filename = 'pasted-order.txt') =>
     request<ParseInvoiceResult>('/parse-invoice-text', {
