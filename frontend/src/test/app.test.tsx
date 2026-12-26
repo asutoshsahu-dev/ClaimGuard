@@ -764,6 +764,25 @@ describe('ClaimGuard UI', () => {
             { status: 200, headers: { 'Content-Type': 'application/json' } },
           )
         }
+        if (url.endsWith('/api/v1/assistant/ask')) {
+          return new Response(
+            JSON.stringify({
+              answer: '12 months manufacturer warranty is stated.',
+              citations: [
+                {
+                  document_id: 'd-1',
+                  document_name: 'thinkpad_invoice.txt',
+                  page_number: 2,
+                  excerpt: '12 months warranty',
+                },
+              ],
+              insufficient_evidence: false,
+              retrieval_mode: 'keyword',
+              notice: null,
+            }),
+            { status: 200, headers: { 'Content-Type': 'application/json' } },
+          )
+        }
         if (url.endsWith('/api/v1/documents')) {
           return new Response(
             JSON.stringify([
@@ -822,8 +841,24 @@ describe('ClaimGuard UI', () => {
 
     expect(await screen.findByText('thinkpad_invoice.txt')).toBeInTheDocument()
     expect(screen.getByText('ThinkPad X1')).toBeInTheDocument()
+    expect(screen.queryByText(/#abcdef12/i)).not.toBeInTheDocument()
+    expect(screen.queryByText('AI extracted')).not.toBeInTheDocument()
     expect(screen.getByRole('button', { name: /retry processing/i })).toBeInTheDocument()
     expect(screen.getByLabelText(/ask a question about your documents/i)).not.toBeDisabled()
+
+    // More actions menu exposes Download, Reprocess, Change type, Delete
+    await user.click(screen.getByRole('button', { name: /more actions for thinkpad_invoice\.txt/i }))
+    expect(screen.getByRole('menuitem', { name: 'Download' })).toBeInTheDocument()
+    expect(screen.getByRole('menuitem', { name: 'Reprocess' })).toBeInTheDocument()
+    expect(screen.getByRole('menuitem', { name: /change type/i })).toBeInTheDocument()
+    expect(screen.getByRole('menuitem', { name: 'Delete' })).toBeInTheDocument()
+    await user.keyboard('{Escape}')
+
+    // Clicking a suggestion pill populates & submits the question immediately
+    await user.click(
+      screen.getByRole('button', { name: /what warranty terms are stated in my uploaded documents\?/i }),
+    )
+    expect(await screen.findByText('12 months manufacturer warranty is stated.')).toBeInTheDocument()
 
     await user.click(screen.getByRole('button', { name: /preview thinkpad_invoice\.txt/i }))
     expect(await screen.findByRole('dialog')).toBeInTheDocument()

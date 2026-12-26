@@ -1,15 +1,19 @@
 import { useCallback, useEffect, useMemo, useRef, useState, type FormEvent } from 'react'
 import { Link } from 'react-router-dom'
 import {
+  Check,
+  ChevronRight,
   Download,
   ExternalLink,
   Eye,
   FileImage,
   FileText,
   MessageSquare,
+  MoreHorizontal,
   RefreshCw,
   Search,
   Send,
+  Tag as TagIcon,
   Trash2,
   Upload,
 } from 'lucide-react'
@@ -71,6 +75,167 @@ function docIcon(mime: string) {
     return <FileImage className="h-4 w-4 shrink-0 text-[var(--accent)]" strokeWidth={1.6} aria-hidden="true" />
   }
   return <FileText className="h-4 w-4 shrink-0 text-[var(--accent)]" strokeWidth={1.6} aria-hidden="true" />
+}
+
+const DOC_TYPE_LABEL: Record<string, string> = Object.fromEntries(
+  DOC_TYPES.map((t) => [t.value, t.label]),
+)
+
+const SUGGESTED_QUESTIONS = [
+  'What warranty terms are stated in my uploaded documents?',
+  'What return or replacement policy is mentioned?',
+]
+
+function DocumentActionsMenu({
+  doc,
+  isFailed,
+  retrying,
+  onDownload,
+  onReprocess,
+  onChangeType,
+  onDelete,
+}: {
+  doc: DocumentRecord
+  isFailed: boolean
+  retrying: boolean
+  onDownload: () => void
+  onReprocess: () => void
+  onChangeType: (nextType: string) => void
+  onDelete: () => void
+}) {
+  const [open, setOpen] = useState(false)
+  const [showTypes, setShowTypes] = useState(false)
+  const rootRef = useRef<HTMLDivElement>(null)
+
+  useEffect(() => {
+    if (!open) {
+      setShowTypes(false)
+      return
+    }
+    const onPointerDown = (e: MouseEvent) => {
+      if (rootRef.current && !rootRef.current.contains(e.target as Node)) {
+        setOpen(false)
+      }
+    }
+    const onKeyDown = (e: KeyboardEvent) => {
+      if (e.key === 'Escape') setOpen(false)
+    }
+    document.addEventListener('mousedown', onPointerDown)
+    document.addEventListener('keydown', onKeyDown)
+    return () => {
+      document.removeEventListener('mousedown', onPointerDown)
+      document.removeEventListener('keydown', onKeyDown)
+    }
+  }, [open])
+
+  return (
+    <div ref={rootRef} className="relative">
+      <button
+        type="button"
+        aria-haspopup="menu"
+        aria-expanded={open}
+        aria-label={`More actions for ${doc.original_filename}`}
+        onClick={() => setOpen((v) => !v)}
+        className="flex h-8 w-8 items-center justify-center rounded-lg text-[var(--ink-muted)] transition-colors duration-150 hover:bg-[var(--bg-subtle)] hover:text-[var(--ink-primary)] cursor-pointer"
+      >
+        <MoreHorizontal className="h-4 w-4" strokeWidth={1.7} aria-hidden="true" />
+      </button>
+
+      {open ? (
+        <div
+          role="menu"
+          aria-label={`Actions for ${doc.original_filename}`}
+          className="cg-fade-up absolute right-0 z-30 mt-1.5 w-[196px] overflow-hidden rounded-lg border border-[var(--border-strong)] bg-[var(--bg-surface)] py-1 shadow-lg"
+        >
+          {showTypes ? (
+            <>
+              <button
+                type="button"
+                onClick={() => setShowTypes(false)}
+                className="flex w-full items-center gap-2 border-b border-[var(--border-subtle)] px-3 py-1.5 text-left text-[12px] font-medium text-[var(--ink-muted)] hover:bg-[var(--bg-subtle)] hover:text-[var(--ink-primary)] cursor-pointer"
+              >
+                <span>Back</span>
+              </button>
+              {DOC_TYPES.map((t) => {
+                const active = doc.document_type === t.value
+                return (
+                  <button
+                    key={t.value}
+                    type="button"
+                    role="menuitemradio"
+                    aria-checked={active}
+                    onClick={() => {
+                      onChangeType(t.value)
+                      setOpen(false)
+                    }}
+                    className={`flex w-full items-center justify-between gap-2 px-3 py-1.5 text-left text-[13px] hover:bg-[var(--bg-subtle)] cursor-pointer ${
+                      active ? 'font-medium text-[var(--ink-primary)]' : 'text-[var(--ink-secondary)]'
+                    }`}
+                  >
+                    <span>{t.label}</span>
+                    {active ? <Check className="h-3.5 w-3.5 text-[var(--accent)]" aria-hidden="true" /> : null}
+                  </button>
+                )
+              })}
+            </>
+          ) : (
+            <>
+              <button
+                type="button"
+                role="menuitem"
+                onClick={() => {
+                  onDownload()
+                  setOpen(false)
+                }}
+                className="flex w-full items-center gap-2.5 px-3 py-1.5 text-left text-[13px] text-[var(--ink-secondary)] hover:bg-[var(--bg-subtle)] hover:text-[var(--ink-primary)] cursor-pointer"
+              >
+                <Download className="h-3.5 w-3.5 shrink-0" strokeWidth={1.6} aria-hidden="true" />
+                <span>Download</span>
+              </button>
+              <button
+                type="button"
+                role="menuitem"
+                disabled={retrying}
+                onClick={() => {
+                  onReprocess()
+                  setOpen(false)
+                }}
+                className="flex w-full items-center gap-2.5 px-3 py-1.5 text-left text-[13px] text-[var(--ink-secondary)] hover:bg-[var(--bg-subtle)] hover:text-[var(--ink-primary)] disabled:opacity-50 cursor-pointer"
+              >
+                <RefreshCw className="h-3.5 w-3.5 shrink-0" strokeWidth={1.6} aria-hidden="true" />
+                <span>{isFailed ? 'Retry processing' : 'Reprocess'}</span>
+              </button>
+              <button
+                type="button"
+                role="menuitem"
+                onClick={() => setShowTypes(true)}
+                className="flex w-full items-center justify-between gap-2 px-3 py-1.5 text-left text-[13px] text-[var(--ink-secondary)] hover:bg-[var(--bg-subtle)] hover:text-[var(--ink-primary)] cursor-pointer"
+              >
+                <span className="flex items-center gap-2.5">
+                  <TagIcon className="h-3.5 w-3.5 shrink-0" strokeWidth={1.6} aria-hidden="true" />
+                  <span>Change type</span>
+                </span>
+                <ChevronRight className="h-3.5 w-3.5 text-[var(--ink-muted)]" aria-hidden="true" />
+              </button>
+              <div className="my-1 border-t border-[var(--border-subtle)]" />
+              <button
+                type="button"
+                role="menuitem"
+                onClick={() => {
+                  onDelete()
+                  setOpen(false)
+                }}
+                className="flex w-full items-center gap-2.5 px-3 py-1.5 text-left text-[13px] text-[var(--crit-ink)] hover:bg-[var(--crit-bg)] cursor-pointer"
+              >
+                <Trash2 className="h-3.5 w-3.5 shrink-0" strokeWidth={1.6} aria-hidden="true" />
+                <span>Delete</span>
+              </button>
+            </>
+          )}
+        </div>
+      ) : null}
+    </div>
+  )
 }
 
 export function DocumentsPage() {
@@ -199,18 +364,24 @@ export function DocumentsPage() {
     }
   }
 
-  const handleAsk = async (e: FormEvent) => {
-    e.preventDefault()
-    if (!assistantEnabled || question.trim().length < 2) return
+  const submitQuestion = async (rawQuestion: string) => {
+    const trimmed = rawQuestion.trim()
+    if (!assistantEnabled || trimmed.length < 2) return
+    setQuestion(trimmed)
     setAsking(true)
     setAskError(null)
     try {
-      setAskResult(await api.askAssistant(question.trim(), selectedDocId || undefined))
+      setAskResult(await api.askAssistant(trimmed, selectedDocId || undefined))
     } catch (err) {
       setAskError(err instanceof ApiError ? err.message : 'Could not search documents.')
     } finally {
       setAsking(false)
     }
+  }
+
+  const handleAsk = async (e: FormEvent) => {
+    e.preventDefault()
+    await submitQuestion(question)
   }
 
   const handleClosePreview = useCallback(() => setPreviewDoc(null), [])
@@ -275,13 +446,17 @@ export function DocumentsPage() {
           </Card>
           <Card className="p-3.5">
             <p className="text-[12px] text-[var(--ink-muted)]">Searchable</p>
-            <p className="font-mono-data mt-1 text-[20px] font-semibold leading-none text-[var(--accent-ink)]">
+            <p className="font-mono-data mt-1 text-[20px] font-semibold leading-none text-[var(--ink-primary)]">
               {processedDocs.length}
             </p>
           </Card>
           <Card className="p-3.5">
             <p className="text-[12px] text-[var(--ink-muted)]">Needs review</p>
-            <p className="font-mono-data mt-1 text-[20px] font-semibold leading-none text-[var(--soon-ink)]">
+            <p
+              className={`font-mono-data mt-1 text-[20px] font-semibold leading-none ${
+                reviewCount > 0 ? 'text-[var(--soon-ink)]' : 'text-[var(--ink-primary)]'
+              }`}
+            >
               {reviewCount}
             </p>
           </Card>
@@ -400,11 +575,12 @@ export function DocumentsPage() {
               }
             />
           ) : (
-            <Card className="overflow-hidden">
+            <Card>
               <ul className="divide-y divide-[var(--border-subtle)]" role="list">
                 {filteredDocs.map((doc) => {
                   const isProcessed = doc.has_text && doc.processing_status !== 'failed'
                   const isFailed = doc.processing_status === 'failed'
+                  const typeLabel = DOC_TYPE_LABEL[doc.document_type] || doc.document_type
                   return (
                     <li key={doc.id} className="space-y-2.5 p-4">
                       <div className="flex flex-col gap-2.5 sm:flex-row sm:items-start sm:justify-between">
@@ -421,35 +597,12 @@ export function DocumentsPage() {
                             <Tag tone={STATUS_TONE[doc.processing_status] || 'neutral'}>
                               {STATUS_LABEL[doc.processing_status] || doc.processing_status.replace('_', ' ')}
                             </Tag>
-                            {doc.has_extraction ? (
-                              <Tag tone="accent">
-                                {doc.extraction_provider === 'groq' ? 'AI extracted' : 'Extracted'}
-                              </Tag>
-                            ) : null}
                           </div>
 
-                          <div className="flex flex-wrap items-center gap-x-3 gap-y-1.5 text-[12px] text-[var(--ink-muted)]">
-                            <Select
-                              compact
-                              aria-label={`Document type for ${doc.original_filename}`}
-                              value={doc.document_type}
-                              onChange={(e) => {
-                                void api
-                                  .updateDocumentType(doc.id, e.target.value)
-                                  .then(() => load())
-                                  .catch((err) =>
-                                    setError(err instanceof ApiError ? err.message : 'Could not update document type.'),
-                                  )
-                              }}
-                            >
-                              {DOC_TYPES.map((t) => (
-                                <option key={t.value} value={t.value}>
-                                  {t.label}
-                                </option>
-                              ))}
-                            </Select>
+                          <div className="flex flex-wrap items-center gap-x-2.5 gap-y-1 text-[12px] text-[var(--ink-muted)]">
                             <span className="font-mono-data">
-                              {formatFileSize(doc.file_size_bytes)} · {formatDate(doc.uploaded_at)} · #{doc.sha256.slice(0, 8)}
+                              {formatFileSize(doc.file_size_bytes)} · {formatDate(doc.uploaded_at)} ·{' '}
+                              <span className="font-sans">{typeLabel}</span>
                             </span>
                             {doc.item_id && doc.item_name ? (
                               <Link
@@ -463,7 +616,7 @@ export function DocumentsPage() {
                           </div>
                         </div>
 
-                        <div className="flex flex-wrap items-center gap-1 shrink-0">
+                        <div className="flex shrink-0 items-center gap-1.5">
                           <Button
                             size="sm"
                             variant="secondary"
@@ -476,38 +629,30 @@ export function DocumentsPage() {
                           {isProcessed ? (
                             <Button
                               size="sm"
-                              variant="ghost"
+                              variant={selectedDocId === doc.id ? 'secondary' : 'ghost'}
                               onClick={() => setSelectedDocId(doc.id === selectedDocId ? '' : doc.id)}
                             >
                               {selectedDocId === doc.id ? 'Selected' : 'Ask'}
                             </Button>
                           ) : null}
-                          <Button
-                            size="sm"
-                            variant="ghost"
-                            aria-label={`Download ${doc.original_filename}`}
-                            onClick={() => void api.downloadDocument(doc)}
-                          >
-                            <Download className="h-4 w-4" strokeWidth={1.5} />
-                          </Button>
-                          <Button
-                            size="sm"
-                            variant={isFailed ? 'secondary' : 'ghost'}
-                            loading={retryingId === doc.id}
-                            aria-label={isFailed ? `Retry ${doc.original_filename}` : `Reprocess ${doc.original_filename}`}
-                            onClick={() => void handleReprocess(doc.id)}
-                          >
-                            <RefreshCw className="h-3.5 w-3.5" strokeWidth={1.6} aria-hidden="true" />
-                            {isFailed ? <span>Retry</span> : null}
-                          </Button>
-                          <Button
-                            size="sm"
-                            variant="ghost"
-                            aria-label={`Delete ${doc.original_filename}`}
-                            onClick={() => setDeleteTarget(doc)}
-                          >
-                            <Trash2 className="h-4 w-4 text-[var(--crit-ink)]" strokeWidth={1.5} />
-                          </Button>
+                          <DocumentActionsMenu
+                            doc={doc}
+                            isFailed={isFailed}
+                            retrying={retryingId === doc.id}
+                            onDownload={() => void api.downloadDocument(doc)}
+                            onReprocess={() => void handleReprocess(doc.id)}
+                            onChangeType={(nextType) => {
+                              void api
+                                .updateDocumentType(doc.id, nextType)
+                                .then(() => load())
+                                .catch((err) =>
+                                  setError(
+                                    err instanceof ApiError ? err.message : 'Could not update document type.',
+                                  ),
+                                )
+                            }}
+                            onDelete={() => setDeleteTarget(doc)}
+                          />
                         </div>
                       </div>
 
@@ -583,7 +728,7 @@ export function DocumentsPage() {
               </div>
             ) : null}
 
-            <form onSubmit={handleAsk} className="flex gap-2">
+            <form onSubmit={handleAsk} className="flex items-center gap-2">
               <Input
                 aria-label="Ask a question about your documents"
                 value={question}
@@ -594,12 +739,14 @@ export function DocumentsPage() {
                     ? 'Ask about terms, serial numbers, or dates'
                     : 'Upload a document first to ask questions'
                 }
+                className="flex-1"
               />
               <Button
                 type="submit"
                 disabled={!assistantEnabled || loading || question.trim().length < 2}
                 loading={asking}
                 aria-label="Submit question"
+                className="h-10 w-10 shrink-0 px-0"
               >
                 <Send className="h-4 w-4" aria-hidden="true" />
               </Button>
@@ -657,22 +804,21 @@ export function DocumentsPage() {
                 ) : null}
               </div>
             ) : assistantEnabled ? (
-              <div className="space-y-1.5 text-[12px] text-[var(--ink-muted)]">
+              <div className="space-y-2 text-[12px]">
                 <p className="font-medium text-[var(--ink-secondary)]">Try asking:</p>
-                <button
-                  type="button"
-                  onClick={() => setQuestion('What warranty terms are stated in my uploaded documents?')}
-                  className="block text-left hover:text-[var(--accent-ink)] hover:underline cursor-pointer"
-                >
-                  “What warranty terms are stated in my uploaded documents?”
-                </button>
-                <button
-                  type="button"
-                  onClick={() => setQuestion('What return or replacement policy is mentioned?')}
-                  className="block text-left hover:text-[var(--accent-ink)] hover:underline cursor-pointer"
-                >
-                  “What return or replacement policy is mentioned?”
-                </button>
+                <div className="flex flex-wrap gap-2">
+                  {SUGGESTED_QUESTIONS.map((promptText) => (
+                    <button
+                      key={promptText}
+                      type="button"
+                      disabled={asking}
+                      onClick={() => void submitQuestion(promptText)}
+                      className="rounded-full border border-[var(--border-subtle)] bg-[var(--bg-subtle)] px-3 py-1.5 text-left text-[12px] text-[var(--ink-secondary)] transition-colors duration-150 hover:border-[var(--border-strong)] hover:bg-[var(--bg-hover)] hover:text-[var(--ink-primary)] disabled:opacity-50 cursor-pointer"
+                    >
+                      {promptText}
+                    </button>
+                  ))}
+                </div>
               </div>
             ) : null}
           </Card>
