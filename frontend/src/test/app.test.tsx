@@ -1416,7 +1416,23 @@ describe('ClaimGuard UI', () => {
 
     await user.type(screen.getByLabelText(/service name/i), 'Music Pro')
     await user.type(screen.getByLabelText(/estimated renewal/i), '199')
-    await user.type(screen.getByLabelText(/next charge date & time/i), '2027-01-10T10:00')
+
+    // Custom Date & Time Picker popover: pick Today, adjust Hour/Minute/AM, confirm with OK
+    const dateTrigger = screen.getByLabelText(/next charge date & time/i)
+    await user.click(dateTrigger)
+    expect(screen.getByRole('dialog', { name: /choose date and time/i })).toBeInTheDocument()
+    await user.click(screen.getByRole('button', { name: /^today$/i }))
+    await user.click(screen.getByRole('listbox', { name: /^hour$/i }).querySelectorAll('button')[9]) // 10
+    await user.click(screen.getByRole('listbox', { name: /^minute$/i }).querySelectorAll('button')[30]) // 30
+    await user.click(screen.getByRole('listbox', { name: /am or pm/i }).querySelectorAll('button')[0]) // AM
+    await user.click(screen.getByRole('button', { name: /^ok$/i }))
+    expect(dateTrigger.textContent).toMatch(/\d{2}-\d{2}-\d{4} 10:30 AM/)
+
+    // Escape closes without breaking committed date
+    await user.click(dateTrigger)
+    await user.click(screen.getByRole('button', { name: /^clear$/i }).parentElement!.nextElementSibling!.querySelector('button')!) // Cancel
+    expect(dateTrigger.textContent).toMatch(/\d{2}-\d{2}-\d{4} 10:30 AM/)
+
     await user.selectOptions(screen.getByLabelText(/billing cycle/i), 'monthly')
     await user.click(screen.getByRole('button', { name: /save subscription/i }))
 

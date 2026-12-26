@@ -3,6 +3,7 @@ import { ExternalLink, Plus, Repeat, Trash2, X } from 'lucide-react'
 import { api, ApiError } from '../api/client'
 import type { BillingCycle, Subscription, SubscriptionAnalysis } from '../api/types'
 import { useAuth } from '../app/AuthContext'
+import { DateTimePicker } from '../components/DateTimePicker'
 import {
   Button,
   Card,
@@ -277,11 +278,10 @@ export function SubscriptionsPage() {
                 </div>
               </Field>
               <Field id="sub-date" label="Next charge date & time" required>
-                <Input
+                <DateTimePicker
                   id="sub-date"
-                  type="datetime-local"
                   value={nextChargeLocal}
-                  onChange={(e) => setNextChargeLocal(e.target.value)}
+                  onChange={setNextChargeLocal}
                 />
               </Field>
               <Field id="sub-cycle" label="Billing cycle">
