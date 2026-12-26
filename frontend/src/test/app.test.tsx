@@ -1068,6 +1068,10 @@ describe('ClaimGuard UI', () => {
     expect(screen.getByRole('heading', { name: /data & account/i })).toBeInTheDocument()
     expect(screen.queryByRole('heading', { name: /system status/i })).not.toBeInTheDocument()
     expect(screen.getByText('In-app only')).toBeInTheDocument()
+    const emailSwitch = await screen.findByRole('switch', { name: /email reminders/i })
+    expect(emailSwitch).toBeDisabled()
+    expect(emailSwitch).toHaveAttribute('aria-checked', 'false')
+    expect(screen.getByRole('button', { name: /show confirm password/i })).toBeInTheDocument()
     expect(screen.getByLabelText(/email address/i)).toHaveAttribute('readonly')
     expect(screen.getByText(/used for remaining-day calculations and reminder timing\./i)).toBeInTheDocument()
 

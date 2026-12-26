@@ -95,6 +95,7 @@ export function SettingsPage() {
   const [confirmPassword, setConfirmPassword] = useState('')
   const [showCurrentPw, setShowCurrentPw] = useState(false)
   const [showNewPw, setShowNewPw] = useState(false)
+  const [showConfirmPw, setShowConfirmPw] = useState(false)
   const [updatingPassword, setUpdatingPassword] = useState(false)
   const [passwordError, setPasswordError] = useState<string | null>(null)
 
@@ -167,6 +168,12 @@ export function SettingsPage() {
       await refreshUser()
       showToast('Preferences saved.')
     } catch (err) {
+      if (patch.in_app_notifications_enabled !== undefined) {
+        setInAppEnabled(!patch.in_app_notifications_enabled)
+      }
+      if (patch.email_notifications_enabled !== undefined) {
+        setEmailEnabled(!patch.email_notifications_enabled)
+      }
       showToast(err instanceof ApiError ? err.message : 'Could not update reminder settings.', 'error')
     }
   }
@@ -206,6 +213,7 @@ export function SettingsPage() {
       setConfirmPassword('')
       setShowCurrentPw(false)
       setShowNewPw(false)
+      setShowConfirmPw(false)
       showToast('Password updated.')
     } catch (err) {
       setPasswordError(err instanceof ApiError ? err.message : 'Could not update password.')
@@ -395,8 +403,10 @@ export function SettingsPage() {
             <ToggleSwitch
               id="toggle-email"
               label="Email reminders"
-              checked={emailEnabled}
+              checked={emailConfigured === false ? false : emailEnabled}
+              disabled={emailConfigured === false}
               onChange={(next) => {
+                if (emailConfigured === false) return
                 setEmailEnabled(next)
                 void updateNotificationPref({ email_notifications_enabled: next })
               }}
@@ -486,13 +496,28 @@ export function SettingsPage() {
               </div>
             </Field>
             <Field id="pw-confirm" label="Confirm new password">
-              <Input
-                id="pw-confirm"
-                type={showNewPw ? 'text' : 'password'}
-                autoComplete="new-password"
-                value={confirmPassword}
-                onChange={(e) => setConfirmPassword(e.target.value)}
-              />
+              <div className="relative">
+                <Input
+                  id="pw-confirm"
+                  type={showConfirmPw ? 'text' : 'password'}
+                  autoComplete="new-password"
+                  value={confirmPassword}
+                  onChange={(e) => setConfirmPassword(e.target.value)}
+                  className="pr-10"
+                />
+                <button
+                  type="button"
+                  onClick={() => setShowConfirmPw((v) => !v)}
+                  aria-label={showConfirmPw ? 'Hide confirm password' : 'Show confirm password'}
+                  className="absolute right-2 top-1/2 -translate-y-1/2 rounded-md p-1.5 text-[var(--ink-muted)] hover:bg-[var(--bg-subtle)] cursor-pointer"
+                >
+                  {showConfirmPw ? (
+                    <EyeOff className="h-4 w-4" strokeWidth={1.6} />
+                  ) : (
+                    <Eye className="h-4 w-4" strokeWidth={1.6} />
+                  )}
+                </button>
+              </div>
             </Field>
           </div>
 
