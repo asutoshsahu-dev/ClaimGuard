@@ -812,9 +812,9 @@ export function PurchaseDetailPage() {
                     <div className="space-y-1">
                       <div className="h-1.5 w-full overflow-hidden rounded-full bg-[var(--ring-track)]">
                         <div
-                          className="h-full rounded-full transition-[width] duration-300 ease-[cubic-bezier(0.22,1,0.36,1)]"
+                          className="cg-progress-fill transition-transform duration-300 ease-[cubic-bezier(0.22,1,0.36,1)]"
                           style={{
-                            width: `${remainPct > 0 ? Math.max(3, remainPct) : 0}%`,
+                            transform: `scaleX(${(remainPct > 0 ? Math.max(3, remainPct) : 0) / 100})`,
                             backgroundColor: barColor,
                           }}
                         />

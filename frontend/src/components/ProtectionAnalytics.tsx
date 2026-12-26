@@ -178,9 +178,9 @@ export function ProtectionAnalyticsSection({
                         <div className="h-2 w-full overflow-hidden rounded-full bg-[var(--ring-track)]">
                           {!isNa ? (
                             <div
-                              className="h-2 rounded-full"
+                              className="cg-progress-fill transition-transform duration-300 ease-[cubic-bezier(0.22,1,0.36,1)]"
                               style={{
-                                width: `${Math.max(metric.score! > 0 ? 4 : 0, metric.score!)}%`,
+                                transform: `scaleX(${Math.max(metric.score! > 0 ? 4 : 0, metric.score!) / 100})`,
                                 backgroundColor: barColor,
                               }}
                             />

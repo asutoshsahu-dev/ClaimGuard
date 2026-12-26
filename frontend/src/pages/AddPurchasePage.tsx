@@ -425,10 +425,7 @@ export function AddPurchasePage() {
                       </p>
                     ) : null}
                   </div>
-                  <span
-                    key={upload.phase}
-                    className="cg-status-fade shrink-0 text-[12px] font-medium text-[var(--ink-secondary)]"
-                  >
+                  <span className="min-w-[106px] shrink-0 text-right text-[12px] font-medium text-[var(--ink-secondary)] transition-opacity duration-200">
                     {upload.phase === 'extracting' ? 'Reading invoice...' : 'Uploading...'}
                   </span>
                 </div>

@@ -420,8 +420,8 @@ export function DashboardPage() {
               </div>
               <div className="mt-2.5 h-1.5 w-full overflow-hidden rounded-full bg-[var(--ring-track)]">
                 <div
-                  className="h-full rounded-full bg-[var(--accent)] transition-[width] duration-300 ease-[cubic-bezier(0.22,1,0.36,1)]"
-                  style={{ width: `${(completedCount / 4) * 100}%` }}
+                  className="cg-progress-fill bg-[var(--accent)] transition-transform duration-300 ease-[cubic-bezier(0.22,1,0.36,1)]"
+                  style={{ transform: `scaleX(${completedCount / 4})` }}
                 />
               </div>
               <ul className="mt-3 space-y-2 text-[13px]">

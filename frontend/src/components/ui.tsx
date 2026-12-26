@@ -321,8 +321,14 @@ export function SkeletonRows({ count = 4 }: { count?: number }) {
       {Array.from({ length: count }).map((_, i) => (
         <div
           key={i}
-          className="h-14 rounded-lg border border-[var(--border-subtle)] bg-[var(--bg-subtle)]"
-        />
+          className="flex h-14 items-center justify-between gap-4 rounded-lg border border-[var(--border-subtle)] bg-[var(--bg-surface)] px-4"
+        >
+          <div className="min-w-0 flex-1 space-y-2">
+            <div className="cg-skeleton h-3 w-2/5 max-w-[190px] rounded" />
+            <div className="cg-skeleton h-2.5 w-3/5 max-w-[280px] rounded" />
+          </div>
+          <div className="cg-skeleton h-5 w-16 shrink-0 rounded-md" />
+        </div>
       ))}
     </div>
   )

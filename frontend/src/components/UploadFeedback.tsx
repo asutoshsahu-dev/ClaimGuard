@@ -361,48 +361,28 @@ export function useUploadFeedback() {
 }
 
 export function UploadProgressBar({ phase }: { phase: UploadPhase }) {
-  const [scale, setScale] = useState(() => (phase === 'success' ? 1 : phase === 'extracting' ? 0.42 : 0.08))
-  const didMountRef = useRef(false)
-
-  useEffect(() => {
-    const target = phase === 'success' ? 1 : phase === 'extracting' ? 0.88 : 0.42
-    if (didMountRef.current) {
-      setScale(target)
-      return
-    }
-    didMountRef.current = true
-    let raf2 = 0
-    const raf1 = window.requestAnimationFrame(() => {
-      raf2 = window.requestAnimationFrame(() => {
-        setScale(target)
-      })
-    })
-    return () => {
-      window.cancelAnimationFrame(raf1)
-      if (raf2) window.cancelAnimationFrame(raf2)
-    }
-  }, [phase])
-
-  const fillClass =
-    phase === 'success'
-      ? 'cg-progress-fill--success'
-      : phase === 'extracting'
-        ? 'cg-progress-fill--extracting'
-        : 'cg-progress-fill--uploading'
+  const isSuccess = phase === 'success'
+  const label = isSuccess
+    ? 'Upload complete'
+    : phase === 'extracting'
+      ? 'Reading invoice'
+      : 'Uploading document'
 
   return (
     <div
       className="cg-progress-track"
       role="progressbar"
-      aria-valuemin={0}
-      aria-valuemax={100}
-      aria-valuenow={Math.round(scale * 100)}
-      aria-label={phase === 'extracting' ? 'Reading invoice' : 'Uploading document'}
+      aria-label={label}
+      aria-valuetext={label}
     >
-      <div
-        className={`cg-progress-fill ${fillClass}`}
-        style={{ transform: `scaleX(${scale})` }}
-      />
+      {isSuccess ? (
+        <div
+          className="cg-progress-fill bg-[var(--success-icon)] transition-transform duration-200"
+          style={{ transform: 'scaleX(1)' }}
+        />
+      ) : (
+        <div className="cg-progress-indeterminate" />
+      )}
     </div>
   )
 }
@@ -476,10 +456,7 @@ export function UploadProgressCard({
           />
           <span className="truncate font-medium">{fileName || 'Document'}</span>
         </div>
-        <span
-          key={statusText}
-          className="cg-status-fade shrink-0 text-[12px] font-medium text-[var(--ink-secondary)]"
-        >
+        <span className="min-w-[106px] shrink-0 text-right text-[12px] font-medium text-[var(--ink-secondary)] transition-opacity duration-200">
           {statusText}
         </span>
       </div>

@@ -175,10 +175,10 @@ export function InsightsPage() {
                             {formatPaise(c.amount_paise, currency)}
                           </span>
                         </div>
-                        <div className="h-1.5 w-full rounded-full bg-[var(--bg-subtle)]">
+                        <div className="h-1.5 w-full overflow-hidden rounded-full bg-[var(--bg-subtle)]">
                           <div
-                            className="h-1.5 rounded-full bg-[var(--accent)]"
-                            style={{ width: `${pct}%` }}
+                            className="cg-progress-fill bg-[var(--accent)] transition-transform duration-300 ease-[cubic-bezier(0.22,1,0.36,1)]"
+                            style={{ transform: `scaleX(${pct / 100})` }}
                           />
                         </div>
                       </li>
