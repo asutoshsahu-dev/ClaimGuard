@@ -531,16 +531,14 @@ def process_document(
 
         extractor = get_invoice_extractor(settings)
         extraction_result = extractor.extract(pages)
-        from app.services.ai.document_classifier import classify_document
+        from app.services.ai.document_classifier import heuristic_classify
 
-        doc_type, conf, cls_source, _reason = classify_document(
-            settings,
-            filename=doc.original_filename,
-            text=serialized,
-        )
+        # Use instant deterministic classification during upload to avoid a 3rd serial LLM round-trip;
+        # users can run AI classification anytime via /documents/{id}/classify.
+        doc_type, conf, _reason = heuristic_classify(doc.original_filename, serialized)
         doc.document_type = doc_type
         doc.classification_confidence = conf
-        doc.classification_source = cls_source
+        doc.classification_source = "heuristic"
         extraction = DocumentExtraction(
             document_id=doc.id,
             schema_version="v1",

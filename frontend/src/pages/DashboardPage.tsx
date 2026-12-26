@@ -1,4 +1,4 @@
-import { useCallback, useEffect, useState } from 'react'
+import { useCallback, useEffect, useMemo, useState } from 'react'
 import { Link } from 'react-router-dom'
 import {
   AlertCircle,
@@ -14,15 +14,14 @@ import {
   Upload,
   X,
 } from 'lucide-react'
-import { api, ApiError } from '../api/client'
-import type { DashboardSummary, Item, Subscription, TimelineEvent } from '../api/types'
+import { api, ApiError, peekApiCache } from '../api/client'
+import type { DashboardSummary, Item, PaginatedItems, Subscription, TimelineEvent } from '../api/types'
 import { useAuth } from '../app/AuthContext'
 import {
   Button,
   Card,
   NoticeBanner,
   PageHeader,
-  SkeletonRows,
   Tag,
   UrgencyBadge,
 } from '../components/ui'
@@ -58,10 +57,19 @@ export function DashboardPage() {
   const currency = user?.default_currency || 'INR'
   const checklistDismissKey = user?.id ? `claimguard_checklist_dismissed_${user.id}` : null
 
-  const [summary, setSummary] = useState<DashboardSummary | null>(null)
-  const [events, setEvents] = useState<TimelineEvent[]>([])
-  const [items, setItems] = useState<Item[]>([])
-  const [subs, setSubs] = useState<Subscription[]>([])
+  const [summary, setSummary] = useState<DashboardSummary | null>(() =>
+    peekApiCache<DashboardSummary>('/dashboard/summary'),
+  )
+  const [allEvents, setAllEvents] = useState<TimelineEvent[] | null>(() =>
+    peekApiCache<TimelineEvent[]>('/timeline'),
+  )
+  const [items, setItems] = useState<Item[] | null>(() => {
+    const cached = peekApiCache<PaginatedItems>('/items?page_size=4')
+    return cached ? cached.data : null
+  })
+  const [subs, setSubs] = useState<Subscription[] | null>(() =>
+    peekApiCache<Subscription[]>('/subscriptions'),
+  )
   const [typeFilter, setTypeFilter] = useState('')
   const [includeExpired, setIncludeExpired] = useState(false)
   const [checklistDismissed, setChecklistDismissed] = useState<boolean>(() => {
@@ -72,21 +80,22 @@ export function DashboardPage() {
       return false
     }
   })
-  const [loading, setLoading] = useState(true)
+  const [loading, setLoading] = useState<boolean>(
+    () => !peekApiCache<DashboardSummary>('/dashboard/summary'),
+  )
   const [error, setError] = useState<string | null>(null)
 
   const load = useCallback(async () => {
-    setLoading(true)
     setError(null)
     try {
       const [s, t, i, subList] = await Promise.all([
         api.summary(),
-        api.timeline({ includeExpired, eventType: typeFilter || undefined }),
+        api.timeline({ includeExpired: true }),
         api.listItems({ pageSize: 4 }),
         api.listSubscriptions(),
       ])
       setSummary(s)
-      setEvents(t)
+      setAllEvents(t)
       setItems(i.data)
       setSubs(subList)
     } catch (err) {
@@ -94,11 +103,20 @@ export function DashboardPage() {
     } finally {
       setLoading(false)
     }
-  }, [includeExpired, typeFilter])
+  }, [])
 
   useEffect(() => {
     void load()
   }, [load])
+
+  const events = useMemo(() => {
+    if (!allEvents) return []
+    return allEvents.filter((ev) => {
+      if (!includeExpired && ev.urgency === 'EXPIRED') return false
+      if (typeFilter && ev.event_type !== typeFilter) return false
+      return true
+    })
+  }, [allEvents, includeExpired, typeFilter])
 
   const dismissChecklist = () => {
     setChecklistDismissed(true)
@@ -124,7 +142,7 @@ export function DashboardPage() {
   const checklistDone = checklistSteps.length > 0 && completedCount === checklistSteps.length
   const showChecklist = Boolean(checklist && !checklistDone && !checklistDismissed)
 
-  const chargingSoon = subs.filter(
+  const chargingSoon = (subs ?? []).filter(
     (sub) =>
       sub.high_risk_trial ||
       ((sub.status === 'trial_active' || sub.status === 'paid_active') &&
@@ -182,7 +200,11 @@ export function DashboardPage() {
             <RotateCcw className="h-4 w-4 text-[var(--ink-muted)]" strokeWidth={1.6} aria-hidden="true" />
           </div>
           <p className="font-mono-data mt-2.5 text-[24px] font-semibold leading-none text-[var(--ink-primary)] sm:text-[26px]">
-            {summary ? summary.returns_closing_soon : '—'}
+            {summary ? (
+              summary.returns_closing_soon
+            ) : (
+              <span className="cg-skeleton inline-block h-6 w-8 rounded align-top" aria-hidden="true" />
+            )}
           </p>
           <p className="mt-2 text-[12px] text-[var(--ink-muted)]">
             Closing within 15 days
@@ -199,7 +221,11 @@ export function DashboardPage() {
             <ShieldCheck className="h-4 w-4 text-[var(--ink-muted)]" strokeWidth={1.6} aria-hidden="true" />
           </div>
           <p className="font-mono-data mt-2.5 text-[24px] font-semibold leading-none text-[var(--ink-primary)] sm:text-[26px]">
-            {summary ? summary.warranties_active : '—'}
+            {summary ? (
+              summary.warranties_active
+            ) : (
+              <span className="cg-skeleton inline-block h-6 w-8 rounded align-top" aria-hidden="true" />
+            )}
           </p>
           <p className="mt-2 text-[12px] text-[var(--ink-muted)]">
             Current coverage records
@@ -216,7 +242,11 @@ export function DashboardPage() {
             <Clock className="h-4 w-4 text-[var(--ink-muted)]" strokeWidth={1.6} aria-hidden="true" />
           </div>
           <p className="font-mono-data mt-2.5 text-[24px] font-semibold leading-none text-[var(--ink-primary)] sm:text-[26px]">
-            {summary ? summary.trials_charging_soon : '—'}
+            {summary ? (
+              summary.trials_charging_soon
+            ) : (
+              <span className="cg-skeleton inline-block h-6 w-8 rounded align-top" aria-hidden="true" />
+            )}
           </p>
           <p className="mt-2 text-[12px] text-[var(--ink-muted)]">
             Due within 72 hours
@@ -233,7 +263,11 @@ export function DashboardPage() {
             <Repeat className="h-4 w-4 text-[var(--ink-muted)]" strokeWidth={1.6} aria-hidden="true" />
           </div>
           <p className="font-mono-data mt-2.5 break-words text-[24px] font-semibold leading-none text-[var(--ink-primary)] sm:text-[26px]">
-            {summary ? formatPaise(summary.trial_amount_at_risk_paise, currency) : '—'}
+            {summary ? (
+              formatPaise(summary.trial_amount_at_risk_paise, currency)
+            ) : (
+              <span className="cg-skeleton inline-block h-6 w-12 rounded align-top" aria-hidden="true" />
+            )}
           </p>
           <p className="mt-2 text-[12px] text-[var(--ink-muted)]">
             Trials renewing in 72 hours
@@ -283,8 +317,19 @@ export function DashboardPage() {
               </div>
             </div>
 
-            {loading ? (
-              <SkeletonRows count={4} />
+            {loading && !allEvents ? (
+              <Card className="p-4">
+                <div className="space-y-3" role="status" aria-busy="true" aria-label="Loading">
+                  <div className="flex items-center justify-between gap-4">
+                    <div className="cg-skeleton h-3.5 w-2/5 max-w-[180px] rounded" />
+                    <div className="cg-skeleton h-5 w-14 shrink-0 rounded-md" />
+                  </div>
+                  <div className="flex items-center justify-between gap-4">
+                    <div className="cg-skeleton h-3 w-3/5 max-w-[260px] rounded" />
+                    <div className="cg-skeleton h-5 w-14 shrink-0 rounded-md" />
+                  </div>
+                </div>
+              </Card>
             ) : events.length === 0 ? (
               <Card className="flex flex-col items-center justify-center px-6 py-10 text-center">
                 <CalendarClock
@@ -358,7 +403,11 @@ export function DashboardPage() {
               </Link>
             </div>
             <Card className="overflow-hidden">
-              {items.length === 0 ? (
+              {loading && !items ? (
+                <div className="px-4 py-3.5" role="status" aria-busy="true" aria-label="Loading">
+                  <div className="cg-skeleton h-3.5 w-1/3 max-w-[160px] rounded" />
+                </div>
+              ) : !items || items.length === 0 ? (
                 <p className="px-4 py-3.5 text-[13px] text-[var(--ink-muted)]">
                   No purchases recorded yet.
                 </p>
@@ -398,7 +447,16 @@ export function DashboardPage() {
 
         {/* Right Column (Action Rail): Setup checklist + Charging within 72 hours */}
         <aside className="min-w-0 space-y-5">
-          {showChecklist ? (
+          {loading && !summary && !checklistDismissed ? (
+            <Card className="p-4">
+              <div className="space-y-2.5" role="status" aria-busy="true" aria-label="Loading checklist">
+                <div className="cg-skeleton h-3.5 w-1/2 rounded" />
+                <div className="cg-skeleton h-1.5 w-full rounded-full" />
+                <div className="cg-skeleton h-3 w-4/5 rounded" />
+                <div className="cg-skeleton h-3 w-3/4 rounded" />
+              </div>
+            </Card>
+          ) : showChecklist ? (
             <Card className="p-4">
               <div className="flex items-start justify-between gap-2">
                 <div className="min-w-0">
@@ -466,7 +524,11 @@ export function DashboardPage() {
                 Manage
               </Link>
             </div>
-            {chargingSoon.length === 0 ? (
+            {loading && !subs ? (
+              <div className="mt-2.5" role="status" aria-busy="true" aria-label="Loading charges">
+                <div className="cg-skeleton h-3.5 w-2/3 rounded" />
+              </div>
+            ) : chargingSoon.length === 0 ? (
               <p className="mt-2.5 text-[13px] text-[var(--ink-muted)]">
                 No charges due in the next 72 hours.
               </p>

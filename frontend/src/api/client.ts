@@ -34,6 +34,28 @@ import type {
 const TOKEN_KEY = 'claimguard_access_token'
 const API_BASE = (import.meta.env.VITE_API_BASE_URL ?? '').replace(/\/$/, '')
 
+const _getCache = new Map<string, { data: unknown; fetchedAt: number }>()
+const _inflightGets = new Map<string, Promise<unknown>>()
+
+export function clearApiCache(): void {
+  _getCache.clear()
+  _inflightGets.clear()
+}
+
+export function peekApiCache<T>(path: string): T | null {
+  const token = getStoredToken()
+  if (!token) return null
+  const entry = _getCache.get(`${token}::${path}`)
+  return entry ? (entry.data as T) : null
+}
+
+export function isApiCacheFresh(path: string, maxAgeMs: number): boolean {
+  const token = getStoredToken()
+  if (!token) return false
+  const entry = _getCache.get(`${token}::${path}`)
+  return Boolean(entry && Date.now() - entry.fetchedAt < maxAgeMs)
+}
+
 export class ApiError extends Error {
   status: number
   code: string
@@ -61,6 +83,7 @@ export function getStoredToken(): string | null {
 }
 
 export function setStoredToken(token: string | null): void {
+  clearApiCache()
   try {
     if (token) localStorage.setItem(TOKEN_KEY, token)
     else localStorage.removeItem(TOKEN_KEY)
@@ -74,29 +97,57 @@ async function request<T>(
   options: RequestInit = {},
 ): Promise<T> {
   const token = getStoredToken()
-  const headers = new Headers(options.headers)
-  if (token) headers.set('Authorization', `Bearer ${token}`)
-  if (!(options.body instanceof FormData) && options.body && !headers.has('Content-Type')) {
-    headers.set('Content-Type', 'application/json')
+  const method = (options.method || 'GET').toUpperCase()
+  const isGet = method === 'GET'
+  const cacheKey = isGet && token ? `${token}::${path}` : null
+
+  if (!isGet) {
+    clearApiCache()
+  } else if (cacheKey) {
+    const inflight = _inflightGets.get(cacheKey)
+    if (inflight) {
+      return inflight as Promise<T>
+    }
   }
 
-  const res = await fetch(`${API_BASE}/api/v1${path}`, { ...options, headers })
-  if (res.status === 204) return undefined as T
+  const run = async (): Promise<T> => {
+    const headers = new Headers(options.headers)
+    if (token) headers.set('Authorization', `Bearer ${token}`)
+    if (!(options.body instanceof FormData) && options.body && !headers.has('Content-Type')) {
+      headers.set('Content-Type', 'application/json')
+    }
 
-  const contentType = res.headers.get('content-type') || ''
-  const isJson = contentType.includes('application/json')
-  const payload = isJson ? await res.json() : null
+    const res = await fetch(`${API_BASE}/api/v1${path}`, { ...options, headers })
+    if (res.status === 204) return undefined as T
 
-  if (!res.ok) {
-    const err = payload?.error
-    throw new ApiError(
-      res.status,
-      err?.code || 'REQUEST_FAILED',
-      err?.message || `Request failed with status ${res.status}`,
-      err?.details,
-    )
+    const contentType = res.headers.get('content-type') || ''
+    const isJson = contentType.includes('application/json')
+    const payload = isJson ? await res.json() : null
+
+    if (!res.ok) {
+      const err = payload?.error
+      throw new ApiError(
+        res.status,
+        err?.code || 'REQUEST_FAILED',
+        err?.message || `Request failed with status ${res.status}`,
+        err?.details,
+      )
+    }
+    if (cacheKey) {
+      _getCache.set(cacheKey, { data: payload, fetchedAt: Date.now() })
+    }
+    return payload as T
   }
-  return payload as T
+
+  if (cacheKey) {
+    const promise = run().finally(() => {
+      _inflightGets.delete(cacheKey)
+    })
+    _inflightGets.set(cacheKey, promise)
+    return promise
+  }
+
+  return run()
 }
 
 export const api = {

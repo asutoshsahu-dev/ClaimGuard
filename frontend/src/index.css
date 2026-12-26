@@ -299,22 +299,20 @@ html[data-theme="dark"] {
 
 @keyframes cg-progress-glide {
   0% {
-    transform: translate3d(-40%, 0, 0) scaleX(0.32);
-  }
-  50% {
-    transform: translate3d(26%, 0, 0) scaleX(0.52);
+    transform: translate3d(-105%, 0, 0);
   }
   100% {
-    transform: translate3d(105%, 0, 0) scaleX(0.32);
+    transform: translate3d(270%, 0, 0);
   }
 }
 
-@keyframes cg-skeleton-sweep {
-  0% {
-    transform: translate3d(-100%, 0, 0);
-  }
+@keyframes cg-skeleton-breath {
+  0%,
   100% {
-    transform: translate3d(100%, 0, 0);
+    opacity: 0.55;
+  }
+  50% {
+    opacity: 0.95;
   }
 }
 
@@ -391,20 +389,17 @@ html[data-theme="dark"] {
   overflow: hidden;
   border-radius: 9999px;
   background-color: var(--ring-track);
-  contain: layout paint;
 }
 
 .cg-progress-indeterminate {
   position: absolute;
-  inset: 0;
-  width: 100%;
-  height: 100%;
+  top: 0;
+  bottom: 0;
+  left: 0;
+  width: 38%;
   border-radius: 9999px;
   background-color: var(--accent);
-  transform-origin: left center;
-  will-change: transform;
-  backface-visibility: hidden;
-  animation: cg-progress-glide 1.45s cubic-bezier(0.65, 0, 0.35, 1) infinite;
+  animation: cg-progress-glide 1.35s cubic-bezier(0.4, 0, 0.2, 1) infinite;
 }
 
 .cg-progress-fill {
@@ -412,41 +407,11 @@ html[data-theme="dark"] {
   width: 100%;
   border-radius: 9999px;
   transform-origin: left center;
-  will-change: transform;
-  backface-visibility: hidden;
 }
 
 .cg-skeleton {
-  position: relative;
-  overflow: hidden;
-  contain: paint;
-  background-color: var(--bg-subtle);
-}
-
-.cg-skeleton::after {
-  content: "";
-  position: absolute;
-  inset: 0;
-  background: linear-gradient(
-    90deg,
-    transparent 0%,
-    rgba(255, 255, 255, 0.52) 50%,
-    transparent 100%
-  );
-  transform: translate3d(-100%, 0, 0);
-  will-change: transform;
-  backface-visibility: hidden;
-  animation: cg-skeleton-sweep 1.65s cubic-bezier(0.4, 0, 0.6, 1) infinite;
-  pointer-events: none;
-}
-
-html[data-theme="dark"] .cg-skeleton::after {
-  background: linear-gradient(
-    90deg,
-    transparent 0%,
-    rgba(255, 255, 255, 0.055) 50%,
-    transparent 100%
-  );
+  background-color: var(--ring-track);
+  animation: cg-skeleton-breath 1.5s ease-in-out infinite;
 }
 
 .cg-check-draw {

@@ -2,6 +2,7 @@ import { describe, expect, it, vi, beforeEach } from 'vitest'
 import { render, screen, waitFor, within } from '@testing-library/react'
 import userEvent from '@testing-library/user-event'
 import { App } from '../app/App'
+import { clearApiCache } from '../api/client'
 import { addCalendarMonthsIso, formatPaise, formatRelativeTime, normalizeExtractedDate, rupeesInputToPaise } from '../lib/format'
 import {
   friendlyUploadError,
@@ -57,6 +58,7 @@ describe('currency and date helpers', () => {
 describe('ClaimGuard UI', () => {
   beforeEach(() => {
     localStorage.clear()
+    clearApiCache()
     vi.restoreAllMocks()
   })
 

@@ -1,10 +1,10 @@
 from datetime import UTC, datetime
 
 from sqlalchemy import func, select
-from sqlalchemy.orm import Session, selectinload
+from sqlalchemy.orm import Session, joinedload
 
 from app.config import Settings
-from app.models import Document, Item, Notification, Subscription, User, WarrantyCoverage
+from app.models import Document, Item, Notification, Subscription, User
 from app.schemas import DashboardSummary, OnboardingChecklist, TimelineEvent
 from app.services.date_service import (
     classify_urgency_date,
@@ -29,11 +29,15 @@ def build_timeline_events(
     today = local_today(user.timezone, ref_now)
     events: list[TimelineEvent] = []
 
-    items = db.scalars(
-        select(Item)
-        .options(selectinload(Item.coverages))
-        .where(Item.user_id == user.id, Item.archived_at.is_(None))
-    ).all()
+    items = (
+        db.scalars(
+            select(Item)
+            .options(joinedload(Item.coverages))
+            .where(Item.user_id == user.id, Item.archived_at.is_(None))
+        )
+        .unique()
+        .all()
+    )
 
     for item in items:
         if item.return_deadline_date and event_type in (None, "return"):
@@ -131,55 +135,53 @@ def build_dashboard_summary(
     ref_now = now or datetime.now(UTC)
     today = local_today(user.timezone, ref_now)
 
-    total_purchases = db.scalar(
-        select(func.count(Item.id)).where(Item.user_id == user.id, Item.archived_at.is_(None))
-    ) or 0
-    total_documents = db.scalar(
-        select(func.count(Document.id)).where(Document.user_id == user.id)
-    ) or 0
-    total_coverages = db.scalar(
-        select(func.count(WarrantyCoverage.id))
-        .join(Item, WarrantyCoverage.item_id == Item.id)
-        .where(Item.user_id == user.id, Item.archived_at.is_(None))
-    ) or 0
-    total_subs = db.scalar(
-        select(func.count(Subscription.id)).where(Subscription.user_id == user.id)
-    ) or 0
-    unread = db.scalar(
-        select(func.count(Notification.id)).where(
-            Notification.user_id == user.id, Notification.is_read.is_(False)
+    # Batch document + unread notification counts into 1 DB round-trip (crucial for cross-region Postgres).
+    total_documents, unread = db.execute(
+        select(
+            select(func.count(Document.id)).where(Document.user_id == user.id).scalar_subquery(),
+            select(func.count(Notification.id))
+            .where(Notification.user_id == user.id, Notification.is_read.is_(False))
+            .scalar_subquery(),
         )
-    ) or 0
+    ).one()
+    total_documents = int(total_documents or 0)
+    unread = int(unread or 0)
 
+    # Single JOIN round-trip loads items and coverages together.
+    items = (
+        db.scalars(
+            select(Item)
+            .options(joinedload(Item.coverages))
+            .where(Item.user_id == user.id, Item.archived_at.is_(None))
+        )
+        .unique()
+        .all()
+    )
+    total_purchases = len(items)
+    total_coverages = 0
     returns_closing_soon = 0
-    items = db.scalars(
-        select(Item)
-        .options(selectinload(Item.coverages))
-        .where(Item.user_id == user.id, Item.archived_at.is_(None))
-    ).all()
     warranties_active = 0
     for item in items:
         if item.return_deadline_date:
             diff = days_remaining(item.return_deadline_date, today)
             if 0 <= diff < 15:
                 returns_closing_soon += 1
+        total_coverages += len(item.coverages)
         for cov in item.coverages:
             if cov.status not in {"void", "claimed"} and cov.expires_on >= today:
                 warranties_active += 1
 
+    # Single round-trip computes both total subscription count and active trials due in 72h.
+    subs = db.scalars(select(Subscription).where(Subscription.user_id == user.id)).all()
+    total_subs = len(subs)
     trials_soon = 0
     risk_paise = 0
-    active_trials = db.scalars(
-        select(Subscription).where(
-            Subscription.user_id == user.id,
-            Subscription.status == "trial_active",
-        )
-    ).all()
-    for sub in active_trials:
-        hrs = hours_remaining(sub.next_charge_at, ref_now)
-        if 0 <= hrs <= 72:
-            trials_soon += 1
-            risk_paise += sub.renewal_amount_paise
+    for sub in subs:
+        if sub.status == "trial_active":
+            hrs = hours_remaining(sub.next_charge_at, ref_now)
+            if 0 <= hrs <= 72:
+                trials_soon += 1
+                risk_paise += sub.renewal_amount_paise
 
     return DashboardSummary(
         returns_closing_soon=returns_closing_soon,

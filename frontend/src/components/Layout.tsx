@@ -16,7 +16,8 @@ import {
   Sun,
   X,
 } from 'lucide-react'
-import { api } from '../api/client'
+import { api, isApiCacheFresh, peekApiCache } from '../api/client'
+import type { DashboardSummary } from '../api/types'
 import { useAuth } from '../app/AuthContext'
 import { BrandMark } from './ui'
 
@@ -76,6 +77,11 @@ export function Layout() {
 
   useEffect(() => {
     let active = true
+    const cached = peekApiCache<DashboardSummary>('/dashboard/summary')
+    if (cached) {
+      setUnreadCount(cached.unread_notifications)
+      if (isApiCacheFresh('/dashboard/summary', 15_000)) return
+    }
     api
       .summary()
       .then((s) => {
