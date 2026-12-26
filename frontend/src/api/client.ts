@@ -303,9 +303,23 @@ export const api = {
       { method: 'PATCH', body: JSON.stringify(body) },
     ),
 
-  // Document classification
+  // Document classification & metadata
   classifyDocument: (docId: string) =>
     request<DocumentRecord>(`/documents/${docId}/classify`, { method: 'POST' }),
+  updateDocument: (
+    docId: string,
+    body: {
+      original_filename?: string
+      document_type?: string
+      item_id?: string | null
+      notes?: string | null
+      processing_status?: 'completed' | 'needs_review'
+    },
+  ) =>
+    request<DocumentRecord>(`/documents/${docId}`, {
+      method: 'PATCH',
+      body: JSON.stringify(body),
+    }),
   updateDocumentType: (docId: string, documentType: string) =>
     request<DocumentRecord>(`/documents/${docId}`, {
       method: 'PATCH',

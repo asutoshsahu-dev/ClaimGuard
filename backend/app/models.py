@@ -259,6 +259,7 @@ class Document(Base):
     processing_status: Mapped[str] = mapped_column(String(30), nullable=False, default="uploaded")
     extracted_text: Mapped[str | None] = mapped_column(Text)
     processing_error: Mapped[str | None] = mapped_column(Text)
+    notes: Mapped[str | None] = mapped_column(Text)
     uploaded_at: Mapped[datetime] = mapped_column(UTCDateTime(), nullable=False, default=utcnow)
     processed_at: Mapped[datetime | None] = mapped_column(UTCDateTime())
 

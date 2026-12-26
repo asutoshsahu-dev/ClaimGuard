@@ -654,6 +654,7 @@ describe('ClaimGuard UI', () => {
   })
 
   it('disables Document Q&A and hides battery suggestions when no processed documents exist', async () => {
+    const user = userEvent.setup()
     localStorage.setItem('claimguard_access_token', 'tok-nodocs')
     vi.stubGlobal(
       'fetch',
@@ -703,7 +704,9 @@ describe('ClaimGuard UI', () => {
     render(<App />)
 
     expect(await screen.findByText(/your document vault is empty/i)).toBeInTheDocument()
-    const input = screen.getByLabelText(/ask a question about your documents/i)
+    // Drawer opens from header "Ask documents" button
+    await user.click(screen.getByRole('button', { name: /ask documents/i }))
+    const input = await screen.findByLabelText(/ask a question about your documents/i)
     expect(input).toBeDisabled()
     expect(screen.getByRole('button', { name: /submit question/i })).toBeDisabled()
     expect(screen.queryByText(/battery pack warranty/i)).not.toBeInTheDocument()
@@ -720,9 +723,56 @@ describe('ClaimGuard UI', () => {
     if (!URL.revokeObjectURL) {
       URL.revokeObjectURL = vi.fn()
     }
+    const patchedDoc: { body: Record<string, unknown> | null } = { body: null }
+    let docsList = [
+      {
+        id: 'd-1',
+        item_id: 'item-1',
+        item_name: 'ThinkPad X1',
+        original_filename: 'thinkpad_invoice.txt',
+        mime_type: 'text/plain',
+        file_size_bytes: 2048,
+        document_type: 'invoice',
+        classification_confidence: 0.95,
+        classification_source: 'heuristic',
+        sha256: 'abcdef1234567890',
+        processing_status: 'needs_review',
+        processing_error: null,
+        notes: null as string | null,
+        uploaded_at: '2026-12-25T00:00:00Z',
+        processed_at: '2026-12-25T00:00:00Z',
+        duplicate_of_existing: false,
+        has_text: true,
+        has_extraction: true,
+        extraction_provider: 'groq',
+        extraction_model: 'openai/gpt-oss-120b',
+      },
+      {
+        id: 'd-2',
+        item_id: null as string | null,
+        item_name: null as string | null,
+        original_filename: 'scan_blurry.pdf',
+        mime_type: 'application/pdf',
+        file_size_bytes: 4096,
+        document_type: 'receipt',
+        classification_confidence: 0.5,
+        classification_source: 'heuristic',
+        sha256: '9999991234567890',
+        processing_status: 'failed',
+        processing_error: 'Scanned PDF has no selectable text layer.',
+        notes: null as string | null,
+        uploaded_at: '2026-12-24T00:00:00Z',
+        processed_at: null,
+        duplicate_of_existing: false,
+        has_text: false,
+        has_extraction: false,
+        extraction_provider: null,
+        extraction_model: null,
+      },
+    ]
     vi.stubGlobal(
       'fetch',
-      vi.fn(async (input: RequestInfo | URL) => {
+      vi.fn(async (input: RequestInfo | URL, init?: RequestInit) => {
         const url = String(input)
         if (url.endsWith('/api/v1/auth/me')) {
           return new Response(
@@ -734,6 +784,41 @@ describe('ClaimGuard UI', () => {
               email_notifications_enabled: false,
               reminder_days_json: [30, 7, 3, 1, 0],
               created_at: '2026-12-25T00:00:00Z',
+            }),
+            { status: 200, headers: { 'Content-Type': 'application/json' } },
+          )
+        }
+        if (url.includes('/api/v1/items')) {
+          return new Response(
+            JSON.stringify({
+              data: [
+                {
+                  id: 'item-1',
+                  name: 'ThinkPad X1',
+                  brand: 'Lenovo',
+                  merchant: 'TechMart',
+                  category: 'Laptop',
+                  purchase_date: '2026-12-01',
+                  date_basis: 'purchase_date',
+                  return_deadline_date: null,
+                  return_policy_type: null,
+                  return_policy_source: null,
+                  price_paise: 7849000,
+                  currency: 'INR',
+                  serial_number: null,
+                  invoice_number: 'INV-42',
+                  notes: null,
+                  document_id: 'd-1',
+                  archived_at: null,
+                  coverages: [],
+                  created_at: '2026-12-01T00:00:00Z',
+                  updated_at: '2026-12-01T00:00:00Z',
+                },
+              ],
+              page: 1,
+              page_size: 100,
+              total: 1,
+              total_pages: 1,
             }),
             { status: 200, headers: { 'Content-Type': 'application/json' } },
           )
@@ -753,6 +838,16 @@ describe('ClaimGuard UI', () => {
             }),
             { status: 200, headers: { 'Content-Type': 'application/json' } },
           )
+        }
+        if (url.endsWith('/api/v1/documents/d-1') && init?.method === 'PATCH') {
+          patchedDoc.body = JSON.parse(String(init.body || '{}'))
+          docsList = docsList.map((d) =>
+            d.id === 'd-1' ? { ...d, ...patchedDoc.body } : d,
+          )
+          return new Response(JSON.stringify(docsList[0]), {
+            status: 200,
+            headers: { 'Content-Type': 'application/json' },
+          })
         }
         if (url.endsWith('/api/v1/documents/d-1/preview')) {
           return new Response('Invoice text preview body', {
@@ -806,53 +901,10 @@ describe('ClaimGuard UI', () => {
           )
         }
         if (url.endsWith('/api/v1/documents')) {
-          return new Response(
-            JSON.stringify([
-              {
-                id: 'd-1',
-                item_id: 'item-1',
-                item_name: 'ThinkPad X1',
-                original_filename: 'thinkpad_invoice.txt',
-                mime_type: 'text/plain',
-                file_size_bytes: 2048,
-                document_type: 'invoice',
-                classification_confidence: 0.95,
-                classification_source: 'heuristic',
-                sha256: 'abcdef1234567890',
-                processing_status: 'completed',
-                processing_error: null,
-                uploaded_at: '2026-12-25T00:00:00Z',
-                processed_at: '2026-12-25T00:00:00Z',
-                duplicate_of_existing: false,
-                has_text: true,
-                has_extraction: true,
-                extraction_provider: 'groq',
-                extraction_model: 'openai/gpt-oss-120b',
-              },
-              {
-                id: 'd-2',
-                item_id: null,
-                item_name: null,
-                original_filename: 'scan_blurry.pdf',
-                mime_type: 'application/pdf',
-                file_size_bytes: 4096,
-                document_type: 'receipt',
-                classification_confidence: 0.5,
-                classification_source: 'heuristic',
-                sha256: '9999991234567890',
-                processing_status: 'failed',
-                processing_error: 'Scanned PDF has no selectable text layer.',
-                uploaded_at: '2026-12-24T00:00:00Z',
-                processed_at: null,
-                duplicate_of_existing: false,
-                has_text: false,
-                has_extraction: false,
-                extraction_provider: null,
-                extraction_model: null,
-              },
-            ]),
-            { status: 200, headers: { 'Content-Type': 'application/json' } },
-          )
+          return new Response(JSON.stringify(docsList), {
+            status: 200,
+            headers: { 'Content-Type': 'application/json' },
+          })
         }
         return new Response(JSON.stringify({}), { status: 200, headers: { 'Content-Type': 'application/json' } })
       }),
@@ -863,32 +915,56 @@ describe('ClaimGuard UI', () => {
 
     expect(await screen.findByText('thinkpad_invoice.txt')).toBeInTheDocument()
     expect(screen.getByText('ThinkPad X1')).toBeInTheDocument()
+    expect(screen.getByRole('button', { name: /\+?\s*link purchase/i })).toBeInTheDocument()
     expect(screen.queryByText(/#abcdef12/i)).not.toBeInTheDocument()
     expect(screen.queryByText('AI extracted')).not.toBeInTheDocument()
     expect(screen.getByRole('button', { name: /retry processing/i })).toBeInTheDocument()
-    expect(screen.getByLabelText(/ask a question about your documents/i)).not.toBeDisabled()
 
-    // More actions menu exposes Download, Reprocess, Change type, Delete
+    // Interactive stat cards filter the library
+    await user.click(screen.getByRole('button', { name: /failed/i }))
+    expect(screen.queryByText('thinkpad_invoice.txt')).not.toBeInTheDocument()
+    expect(screen.getByText('scan_blurry.pdf')).toBeInTheDocument()
+    await user.click(screen.getByRole('button', { name: /failed/i }))
+    expect(screen.getByText('thinkpad_invoice.txt')).toBeInTheDocument()
+
+    // Upgraded overflow menu exposes exact ordered actions without Change type submenu
     await user.click(screen.getByRole('button', { name: /more actions for thinkpad_invoice\.txt/i }))
-    expect(screen.getByRole('menuitem', { name: 'Download' })).toBeInTheDocument()
-    expect(screen.getByRole('menuitem', { name: 'Reprocess' })).toBeInTheDocument()
-    expect(screen.getByRole('menuitem', { name: /change type/i })).toBeInTheDocument()
-    expect(screen.getByRole('menuitem', { name: 'Delete' })).toBeInTheDocument()
-    await user.keyboard('{Escape}')
+    const menuItems = screen.getAllByRole('menuitem').map((el) => el.textContent?.trim())
+    expect(menuItems).toEqual([
+      'Edit details / Rename',
+      'Link to purchase',
+      'Mark as reviewed',
+      'Download',
+      'Re-scan document',
+      'Delete',
+    ])
+    await user.click(screen.getByRole('menuitem', { name: 'Edit details / Rename' }))
+    const editDialog = await screen.findByRole('dialog', { name: /edit document details/i })
+    await user.type(within(editDialog).getByLabelText(/notes/i), 'Laptop invoice')
+    await user.click(within(editDialog).getByRole('button', { name: /save changes/i }))
+    await waitFor(() => {
+      expect(patchedDoc.body?.notes).toBe('Laptop invoice')
+    })
 
-    // Clicking a suggestion pill populates & submits the question immediately
+    // Slide-over Ask documents drawer opens on click and suggestion pill submits
+    await user.click(screen.getByRole('button', { name: /ask documents/i }))
+    expect(await screen.findByLabelText(/ask a question about your documents/i)).not.toBeDisabled()
     await user.click(
       screen.getByRole('button', { name: /what warranty terms are stated in my uploaded documents\?/i }),
     )
     expect(await screen.findByText('12 months manufacturer warranty is stated.')).toBeInTheDocument()
+    await user.click(screen.getByRole('button', { name: /close ask documents$/i }))
 
+    // Split preview modal supports zoom, editable metadata, and Extracted details tab
     await user.click(screen.getByRole('button', { name: /preview thinkpad_invoice\.txt/i }))
-    expect(await screen.findByRole('dialog')).toBeInTheDocument()
-    expect(await screen.findByText('Invoice text preview body')).toBeInTheDocument()
+    const previewDialog = await screen.findByRole('dialog')
+    expect(await within(previewDialog).findByText('Invoice text preview body')).toBeInTheDocument()
+    await user.click(within(previewDialog).getByRole('button', { name: /zoom in/i }))
+    expect(within(previewDialog).getByRole('button', { name: /reset zoom/i })).toHaveTextContent('125%')
 
-    await user.click(screen.getByRole('tab', { name: /extracted details/i }))
-    expect(await screen.findByText('TechMart')).toBeInTheDocument()
-    expect(screen.getByText('INV-42')).toBeInTheDocument()
+    await user.click(within(previewDialog).getByRole('tab', { name: /extracted details/i }))
+    expect(await within(previewDialog).findByText('TechMart')).toBeInTheDocument()
+    expect(within(previewDialog).getByText('INV-42')).toBeInTheDocument()
     window.history.pushState({}, '', '/')
   })
 

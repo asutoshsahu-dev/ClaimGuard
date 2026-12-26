@@ -1116,7 +1116,14 @@ export function PurchaseDetailPage() {
         </form>
       </Modal>
 
-      <DocumentPreviewModal doc={previewDoc} onClose={handleClosePreview} />
+      <DocumentPreviewModal
+        doc={previewDoc}
+        onClose={handleClosePreview}
+        onUpdated={(updated) => {
+          setPreviewDoc(updated)
+          void load()
+        }}
+      />
 
       <ConfirmDialog
         open={confirmDelete}

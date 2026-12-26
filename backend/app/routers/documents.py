@@ -10,11 +10,12 @@ from app.database import get_db
 from app.dependencies import get_current_user
 from app.errors import AppError
 from app.integrations.storage import get_storage_backend
-from app.models import Document, DocumentExtraction, Item, User
+from app.models import Document, DocumentExtraction, Item, User, utcnow
 from app.schemas import (
     ConfirmExtractionRequest,
     DocumentExtractionOut,
     DocumentOut,
+    DocumentUpdate,
     InvoiceExtraction,
     ItemOut,
     ParseTextRequest,
@@ -57,6 +58,7 @@ def _serialize_doc(
         sha256=doc.sha256,
         processing_status=doc.processing_status,
         processing_error=doc.processing_error,
+        notes=doc.notes,
         uploaded_at=doc.uploaded_at,
         processed_at=doc.processed_at,
         duplicate_of_existing=duplicate,
@@ -335,24 +337,81 @@ def classify_document_route(
 @router.patch("/documents/{document_id}", response_model=DocumentOut)
 def patch_document(
     document_id: UUID,
-    payload: dict[str, str | None],
+    payload: DocumentUpdate,
     current_user: User = Depends(get_current_user),
     db: Session = Depends(get_db),
 ) -> DocumentOut:
     from app.services.ai.document_classifier import VALID_DOCUMENT_TYPES
 
     doc = get_owned_document(db, current_user, document_id)
-    new_type = payload.get("document_type")
-    if new_type is not None:
-        if new_type not in VALID_DOCUMENT_TYPES:
+    fields = payload.model_fields_set
+
+    if "original_filename" in fields and payload.original_filename is not None:
+        cleaned = (
+            payload.original_filename.replace("/", " ")
+            .replace("\\", " ")
+            .replace("\r", "")
+            .replace("\n", "")
+            .replace("\x00", "")
+            .strip()
+        )
+        if not cleaned:
+            raise AppError(
+                "INVALID_FILENAME",
+                "Filename cannot be empty.",
+                status.HTTP_422_UNPROCESSABLE_CONTENT,
+            )
+        doc.original_filename = cleaned[:255]
+
+    if "document_type" in fields and payload.document_type is not None:
+        if payload.document_type not in VALID_DOCUMENT_TYPES:
             raise AppError(
                 "INVALID_DOCUMENT_TYPE",
                 f"Document type must be one of: {', '.join(VALID_DOCUMENT_TYPES)}.",
                 status.HTTP_422_UNPROCESSABLE_CONTENT,
             )
-        doc.document_type = new_type
+        doc.document_type = payload.document_type
         doc.classification_source = "user"
         doc.classification_confidence = 1.0
+
+    if "notes" in fields:
+        note_text = payload.notes.strip() if payload.notes is not None else ""
+        doc.notes = note_text or None
+
+    if "item_id" in fields:
+        if payload.item_id is None:
+            doc.item_id = None
+            for old_item in db.scalars(
+                select(Item).where(Item.user_id == current_user.id, Item.document_id == doc.id)
+            ):
+                old_item.document_id = None
+        else:
+            target_item = db.scalar(
+                select(Item).where(Item.id == payload.item_id, Item.user_id == current_user.id)
+            )
+            if target_item is None:
+                raise AppError("NOT_FOUND", "Purchase not found.", status.HTTP_404_NOT_FOUND)
+            for old_item in db.scalars(
+                select(Item).where(
+                    Item.user_id == current_user.id,
+                    Item.document_id == doc.id,
+                    Item.id != target_item.id,
+                )
+            ):
+                old_item.document_id = None
+            doc.item_id = target_item.id
+
+    if "processing_status" in fields and payload.processing_status is not None:
+        if doc.processing_status == "failed" and payload.processing_status == "completed":
+            raise AppError(
+                "INVALID_STATUS_TRANSITION",
+                "Failed documents must be re-scanned before marking as reviewed.",
+                status.HTTP_422_UNPROCESSABLE_CONTENT,
+            )
+        doc.processing_status = payload.processing_status
+        if payload.processing_status == "completed" and doc.processed_at is None:
+            doc.processed_at = utcnow()
+
     db.commit()
     db.refresh(doc)
     return _serialize_doc_with_context(db, current_user.id, doc)

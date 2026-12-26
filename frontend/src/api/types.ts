@@ -182,6 +182,7 @@ export interface DocumentRecord {
   sha256: string
   processing_status: string
   processing_error: string | null
+  notes?: string | null
   uploaded_at: string
   processed_at: string | null
   duplicate_of_existing: boolean

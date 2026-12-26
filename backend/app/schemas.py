@@ -387,6 +387,7 @@ class DocumentOut(BaseModel):
     sha256: str
     processing_status: str
     processing_error: str | None
+    notes: str | None = None
     uploaded_at: datetime
     processed_at: datetime | None
     duplicate_of_existing: bool = False
@@ -394,6 +395,14 @@ class DocumentOut(BaseModel):
     has_extraction: bool = False
     extraction_provider: str | None = None
     extraction_model: str | None = None
+
+
+class DocumentUpdate(BaseModel):
+    original_filename: str | None = Field(default=None, min_length=1, max_length=255)
+    document_type: str | None = Field(default=None, max_length=40)
+    item_id: UUID | None = None
+    notes: str | None = Field(default=None, max_length=4000)
+    processing_status: Literal["completed", "needs_review"] | None = None
 
 
 class DocumentExtractionOut(BaseModel):

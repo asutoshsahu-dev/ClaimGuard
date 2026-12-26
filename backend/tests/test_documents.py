@@ -109,5 +109,47 @@ def test_upload_security_duplicates_and_deletion(client: TestClient) -> None:
         files={"file": ("linked.pdf", pdf2, "application/pdf")},
     )
     assert linked_up.status_code == 201
+    linked_doc_id = linked_up.json()["id"]
     assert linked_up.json()["item_id"] == item_id
     assert linked_up.json()["item_name"] == "Latitude Laptop"
+
+    # Rename, add notes, mark reviewed, unlink, and cross-user link rejection
+    renamed = client.patch(
+        f"/api/v1/documents/{linked_doc_id}",
+        headers=alice,
+        json={
+            "original_filename": "folder/Dell Receipt.pdf",
+            "notes": "Keep for 2-year warranty claim",
+            "processing_status": "completed",
+        },
+    )
+    assert renamed.status_code == 200
+    assert renamed.json()["original_filename"] == "folder Dell Receipt.pdf"
+    assert renamed.json()["notes"] == "Keep for 2-year warranty claim"
+    assert renamed.json()["processing_status"] == "completed"
+
+    # Unlinking clears item_id and item_name
+    unlinked = client.patch(
+        f"/api/v1/documents/{linked_doc_id}",
+        headers=alice,
+        json={"item_id": None, "notes": ""},
+    )
+    assert unlinked.status_code == 200
+    assert unlinked.json()["item_id"] is None
+    assert unlinked.json()["item_name"] is None
+    assert unlinked.json()["notes"] is None
+
+    # Bob cannot link Alice's purchase to Bob's document
+    bob_pdf = make_minimal_pdf([["Bob file"]])
+    bob_doc = client.post(
+        "/api/v1/documents",
+        headers=bob,
+        files={"file": ("bob.pdf", bob_pdf, "application/pdf")},
+    )
+    assert bob_doc.status_code == 201
+    cross_link = client.patch(
+        f"/api/v1/documents/{bob_doc.json()['id']}",
+        headers=bob,
+        json={"item_id": item_id},
+    )
+    assert cross_link.status_code == 404

@@ -1,25 +1,36 @@
-import { useCallback, useEffect, useMemo, useRef, useState, type FormEvent } from 'react'
+import {
+  useCallback,
+  useEffect,
+  useMemo,
+  useRef,
+  useState,
+  type DragEvent,
+  type FormEvent,
+} from 'react'
 import { Link } from 'react-router-dom'
 import {
-  Check,
-  ChevronRight,
+  CheckCircle2,
   Download,
   ExternalLink,
   Eye,
   FileImage,
   FileText,
+  Link2,
   MessageSquare,
   MoreHorizontal,
+  Pencil,
+  Plus,
   RefreshCw,
   Search,
   Send,
-  Tag as TagIcon,
   Trash2,
   Upload,
+  X,
 } from 'lucide-react'
 import { api, ApiError } from '../api/client'
-import type { AskResponse, DocumentRecord } from '../api/types'
-import { DocumentPreviewModal } from '../components/DocumentPreviewModal'
+import type { AskResponse, DocumentRecord, Item } from '../api/types'
+import { DOC_TYPES, DOC_TYPE_LABEL } from '../components/documentMeta'
+import { DocumentPreviewModal, PurchasePickerModal } from '../components/DocumentPreviewModal'
 import {
   friendlyUploadError,
   UploadProgressCard,
@@ -32,86 +43,89 @@ import {
   Card,
   ConfirmDialog,
   EmptyState,
+  Field,
   Input,
   NoticeBanner,
   PageHeader,
   Select,
   SkeletonRows,
   Tag,
+  Textarea,
 } from '../components/ui'
 import { formatDate, formatFileSize } from '../lib/format'
 
-const STATUS_TONE: Record<string, 'neutral' | 'accent' | 'success' | 'warn' | 'danger'> = {
-  completed: 'success',
-  needs_review: 'warn',
-  failed: 'danger',
-  processing: 'accent',
-  uploaded: 'neutral',
-  queued: 'neutral',
-}
-
-const STATUS_LABEL: Record<string, string> = {
-  completed: 'Processed',
-  needs_review: 'Needs review',
-  failed: 'Failed',
-  processing: 'Processing',
-  uploaded: 'Uploaded',
-  queued: 'Queued',
-}
-
-const DOC_TYPES: Array<{ value: string; label: string }> = [
-  { value: 'invoice', label: 'Invoice' },
-  { value: 'receipt', label: 'Receipt' },
-  { value: 'warranty_card', label: 'Warranty card' },
-  { value: 'user_manual', label: 'User manual' },
-  { value: 'service_record', label: 'Service record' },
-  { value: 'return_policy', label: 'Return policy' },
-  { value: 'subscription_receipt', label: 'Subscription receipt' },
-  { value: 'other', label: 'Other' },
-]
-
-function docIcon(mime: string) {
-  if (mime.startsWith('image/')) {
-    return <FileImage className="h-4 w-4 shrink-0 text-[var(--accent)]" strokeWidth={1.6} aria-hidden="true" />
-  }
-  return <FileText className="h-4 w-4 shrink-0 text-[var(--accent)]" strokeWidth={1.6} aria-hidden="true" />
-}
-
-const DOC_TYPE_LABEL: Record<string, string> = Object.fromEntries(
-  DOC_TYPES.map((t) => [t.value, t.label]),
-)
+type StatFilter = 'all' | 'searchable' | 'needs_review' | 'failed'
 
 const SUGGESTED_QUESTIONS = [
   'What warranty terms are stated in my uploaded documents?',
   'What return or replacement policy is mentioned?',
 ]
 
+function DocumentThumbnail({ doc }: { doc: DocumentRecord }) {
+  const [thumbUrl, setThumbUrl] = useState<string | null>(null)
+  const isImage = doc.mime_type.startsWith('image/')
+
+  useEffect(() => {
+    if (!isImage) return
+    let active = true
+    let objectUrl: string | null = null
+    api
+      .fetchDocumentPreview(doc.id)
+      .then(({ blob }) => {
+        if (!active || !blob) return
+        objectUrl = URL.createObjectURL(blob)
+        setThumbUrl(objectUrl)
+      })
+      .catch(() => {
+        // Fallback to icon
+      })
+    return () => {
+      active = false
+      if (objectUrl) URL.revokeObjectURL(objectUrl)
+    }
+  }, [doc.id, isImage])
+
+  return (
+    <span
+      aria-hidden="true"
+      className="flex h-10 w-10 shrink-0 items-center justify-center overflow-hidden rounded-lg border border-[var(--border-subtle)] bg-[var(--bg-subtle)]"
+    >
+      {thumbUrl ? (
+        <img src={thumbUrl} alt="" className="h-full w-full object-cover" />
+      ) : isImage ? (
+        <FileImage className="h-4 w-4 text-[var(--accent)]" strokeWidth={1.6} />
+      ) : (
+        <FileText className="h-4 w-4 text-[var(--accent)]" strokeWidth={1.6} />
+      )}
+    </span>
+  )
+}
+
 function DocumentActionsMenu({
   doc,
-  isFailed,
   retrying,
+  onEdit,
+  onLinkPurchase,
+  onMarkReviewed,
   onDownload,
-  onReprocess,
-  onChangeType,
+  onRescan,
   onDelete,
 }: {
   doc: DocumentRecord
-  isFailed: boolean
   retrying: boolean
+  onEdit: () => void
+  onLinkPurchase: () => void
+  onMarkReviewed: () => void
   onDownload: () => void
-  onReprocess: () => void
-  onChangeType: (nextType: string) => void
+  onRescan: () => void
   onDelete: () => void
 }) {
   const [open, setOpen] = useState(false)
-  const [showTypes, setShowTypes] = useState(false)
   const rootRef = useRef<HTMLDivElement>(null)
+  const isNeedsReview = doc.processing_status === 'needs_review'
 
   useEffect(() => {
-    if (!open) {
-      setShowTypes(false)
-      return
-    }
+    if (!open) return
     const onPointerDown = (e: MouseEvent) => {
       if (rootRef.current && !rootRef.current.contains(e.target as Node)) {
         setOpen(false)
@@ -136,7 +150,7 @@ function DocumentActionsMenu({
         aria-expanded={open}
         aria-label={`More actions for ${doc.original_filename}`}
         onClick={() => setOpen((v) => !v)}
-        className="flex h-8 w-8 items-center justify-center rounded-lg text-[var(--ink-muted)] transition-colors duration-150 hover:bg-[var(--bg-subtle)] hover:text-[var(--ink-primary)] cursor-pointer"
+        className="flex h-8 w-8 items-center justify-center rounded-md text-[var(--ink-muted)] transition-colors duration-150 hover:bg-[var(--bg-subtle)] hover:text-[var(--ink-primary)] cursor-pointer"
       >
         <MoreHorizontal className="h-4 w-4" strokeWidth={1.7} aria-hidden="true" />
       </button>
@@ -145,115 +159,268 @@ function DocumentActionsMenu({
         <div
           role="menu"
           aria-label={`Actions for ${doc.original_filename}`}
-          className="cg-fade-up absolute right-0 z-30 mt-1.5 w-[196px] overflow-hidden rounded-lg border border-[var(--border-strong)] bg-[var(--bg-surface)] py-1 shadow-lg"
+          className="cg-fade-up absolute right-0 top-full z-30 mt-1.5 w-[206px] origin-top-right overflow-hidden rounded-lg border border-[var(--border-strong)] bg-[var(--bg-surface)] py-1 shadow-lg"
         >
-          {showTypes ? (
-            <>
-              <button
-                type="button"
-                onClick={() => setShowTypes(false)}
-                className="flex w-full items-center gap-2 border-b border-[var(--border-subtle)] px-3 py-1.5 text-left text-[12px] font-medium text-[var(--ink-muted)] hover:bg-[var(--bg-subtle)] hover:text-[var(--ink-primary)] cursor-pointer"
-              >
-                <span>Back</span>
-              </button>
-              {DOC_TYPES.map((t) => {
-                const active = doc.document_type === t.value
-                return (
-                  <button
-                    key={t.value}
-                    type="button"
-                    role="menuitemradio"
-                    aria-checked={active}
-                    onClick={() => {
-                      onChangeType(t.value)
-                      setOpen(false)
-                    }}
-                    className={`flex w-full items-center justify-between gap-2 px-3 py-1.5 text-left text-[13px] hover:bg-[var(--bg-subtle)] cursor-pointer ${
-                      active ? 'font-medium text-[var(--ink-primary)]' : 'text-[var(--ink-secondary)]'
-                    }`}
-                  >
-                    <span>{t.label}</span>
-                    {active ? <Check className="h-3.5 w-3.5 text-[var(--accent)]" aria-hidden="true" /> : null}
-                  </button>
-                )
-              })}
-            </>
-          ) : (
-            <>
-              <button
-                type="button"
-                role="menuitem"
-                onClick={() => {
-                  onDownload()
-                  setOpen(false)
-                }}
-                className="flex w-full items-center gap-2.5 px-3 py-1.5 text-left text-[13px] text-[var(--ink-secondary)] hover:bg-[var(--bg-subtle)] hover:text-[var(--ink-primary)] cursor-pointer"
-              >
-                <Download className="h-3.5 w-3.5 shrink-0" strokeWidth={1.6} aria-hidden="true" />
-                <span>Download</span>
-              </button>
-              <button
-                type="button"
-                role="menuitem"
-                disabled={retrying}
-                onClick={() => {
-                  onReprocess()
-                  setOpen(false)
-                }}
-                className="flex w-full items-center gap-2.5 px-3 py-1.5 text-left text-[13px] text-[var(--ink-secondary)] hover:bg-[var(--bg-subtle)] hover:text-[var(--ink-primary)] disabled:opacity-50 cursor-pointer"
-              >
-                <RefreshCw className="h-3.5 w-3.5 shrink-0" strokeWidth={1.6} aria-hidden="true" />
-                <span>{isFailed ? 'Retry processing' : 'Reprocess'}</span>
-              </button>
-              <button
-                type="button"
-                role="menuitem"
-                onClick={() => setShowTypes(true)}
-                className="flex w-full items-center justify-between gap-2 px-3 py-1.5 text-left text-[13px] text-[var(--ink-secondary)] hover:bg-[var(--bg-subtle)] hover:text-[var(--ink-primary)] cursor-pointer"
-              >
-                <span className="flex items-center gap-2.5">
-                  <TagIcon className="h-3.5 w-3.5 shrink-0" strokeWidth={1.6} aria-hidden="true" />
-                  <span>Change type</span>
-                </span>
-                <ChevronRight className="h-3.5 w-3.5 text-[var(--ink-muted)]" aria-hidden="true" />
-              </button>
-              <div className="my-1 border-t border-[var(--border-subtle)]" />
-              <button
-                type="button"
-                role="menuitem"
-                onClick={() => {
-                  onDelete()
-                  setOpen(false)
-                }}
-                className="flex w-full items-center gap-2.5 px-3 py-1.5 text-left text-[13px] text-[var(--crit-ink)] hover:bg-[var(--crit-bg)] cursor-pointer"
-              >
-                <Trash2 className="h-3.5 w-3.5 shrink-0" strokeWidth={1.6} aria-hidden="true" />
-                <span>Delete</span>
-              </button>
-            </>
-          )}
+          <button
+            type="button"
+            role="menuitem"
+            onClick={() => {
+              setOpen(false)
+              onEdit()
+            }}
+            className="flex w-full items-center gap-2.5 px-3 py-1.5 text-left text-[13px] text-[var(--ink-secondary)] transition-colors hover:bg-[var(--bg-subtle)] hover:text-[var(--ink-primary)] cursor-pointer"
+          >
+            <Pencil className="h-3.5 w-3.5 shrink-0" strokeWidth={1.6} aria-hidden="true" />
+            <span>Edit details / Rename</span>
+          </button>
+          <button
+            type="button"
+            role="menuitem"
+            onClick={() => {
+              setOpen(false)
+              onLinkPurchase()
+            }}
+            className="flex w-full items-center gap-2.5 px-3 py-1.5 text-left text-[13px] text-[var(--ink-secondary)] transition-colors hover:bg-[var(--bg-subtle)] hover:text-[var(--ink-primary)] cursor-pointer"
+          >
+            <Link2 className="h-3.5 w-3.5 shrink-0" strokeWidth={1.6} aria-hidden="true" />
+            <span>Link to purchase</span>
+          </button>
+          {isNeedsReview ? (
+            <button
+              type="button"
+              role="menuitem"
+              onClick={() => {
+                setOpen(false)
+                onMarkReviewed()
+              }}
+              className="flex w-full items-center gap-2.5 px-3 py-1.5 text-left text-[13px] text-[var(--ink-secondary)] transition-colors hover:bg-[var(--bg-subtle)] hover:text-[var(--ink-primary)] cursor-pointer"
+            >
+              <CheckCircle2 className="h-3.5 w-3.5 shrink-0" strokeWidth={1.6} aria-hidden="true" />
+              <span>Mark as reviewed</span>
+            </button>
+          ) : null}
+          <button
+            type="button"
+            role="menuitem"
+            onClick={() => {
+              setOpen(false)
+              onDownload()
+            }}
+            className="flex w-full items-center gap-2.5 px-3 py-1.5 text-left text-[13px] text-[var(--ink-secondary)] transition-colors hover:bg-[var(--bg-subtle)] hover:text-[var(--ink-primary)] cursor-pointer"
+          >
+            <Download className="h-3.5 w-3.5 shrink-0" strokeWidth={1.6} aria-hidden="true" />
+            <span>Download</span>
+          </button>
+          <button
+            type="button"
+            role="menuitem"
+            disabled={retrying}
+            onClick={() => {
+              setOpen(false)
+              onRescan()
+            }}
+            className="flex w-full items-center gap-2.5 px-3 py-1.5 text-left text-[13px] text-[var(--ink-secondary)] transition-colors hover:bg-[var(--bg-subtle)] hover:text-[var(--ink-primary)] disabled:opacity-50 cursor-pointer"
+          >
+            <RefreshCw className="h-3.5 w-3.5 shrink-0" strokeWidth={1.6} aria-hidden="true" />
+            <span>Re-scan document</span>
+          </button>
+          <div className="my-1 border-t border-[var(--border-subtle)]" />
+          <button
+            type="button"
+            role="menuitem"
+            onClick={() => {
+              setOpen(false)
+              onDelete()
+            }}
+            className="flex w-full items-center gap-2.5 px-3 py-1.5 text-left text-[13px] text-[var(--crit-ink)] transition-colors hover:bg-[var(--crit-bg)] cursor-pointer"
+          >
+            <Trash2 className="h-3.5 w-3.5 shrink-0" strokeWidth={1.6} aria-hidden="true" />
+            <span>Delete</span>
+          </button>
         </div>
       ) : null}
     </div>
   )
 }
 
+function EditDocumentModal({
+  doc,
+  onSave,
+  onClose,
+}: {
+  doc: DocumentRecord | null
+  onSave: (
+    docId: string,
+    payload: { original_filename: string; document_type: string; notes: string | null },
+  ) => Promise<void>
+  onClose: () => void
+}) {
+  const [name, setName] = useState('')
+  const [docType, setDocType] = useState('invoice')
+  const [notes, setNotes] = useState('')
+  const [saving, setSaving] = useState(false)
+  const [error, setError] = useState<string | null>(null)
+
+  useEffect(() => {
+    if (!doc) return
+    setName(doc.original_filename)
+    setDocType(doc.document_type)
+    setNotes(doc.notes ?? '')
+    setError(null)
+    const onKey = (e: KeyboardEvent) => {
+      if (e.key === 'Escape') onClose()
+    }
+    window.addEventListener('keydown', onKey)
+    return () => window.removeEventListener('keydown', onKey)
+  }, [doc, onClose])
+
+  if (!doc) return null
+
+  const handleSubmit = async (e: FormEvent) => {
+    e.preventDefault()
+    if (!name.trim()) {
+      setError('Enter a filename.')
+      return
+    }
+    setSaving(true)
+    setError(null)
+    try {
+      await onSave(doc.id, {
+        original_filename: name.trim(),
+        document_type: docType,
+        notes: notes.trim() || null,
+      })
+      onClose()
+    } catch (err) {
+      setError(err instanceof ApiError ? err.message : 'Could not save document details.')
+    } finally {
+      setSaving(false)
+    }
+  }
+
+  return (
+    <div
+      className="fixed inset-0 z-50 flex items-center justify-center bg-black/45 p-4"
+      role="dialog"
+      aria-modal="true"
+      aria-label="Edit document details"
+      onClick={(e) => {
+        if (e.target === e.currentTarget) onClose()
+      }}
+    >
+      <div
+        style={{ boxShadow: 'var(--card-highlight)' }}
+        className="cg-fade-up w-full max-w-[460px] rounded-xl border border-[var(--border-strong)] bg-[var(--bg-surface)] p-5 shadow-xl"
+      >
+        <div className="mb-4 flex items-center justify-between gap-3">
+          <h2 className="text-[16px] font-semibold text-[var(--ink-primary)]">
+            Edit document details
+          </h2>
+          <button
+            type="button"
+            onClick={onClose}
+            aria-label="Close edit details"
+            className="rounded-md p-1.5 text-[var(--ink-muted)] hover:bg-[var(--bg-subtle)] hover:text-[var(--ink-primary)] cursor-pointer"
+          >
+            <X className="h-4 w-4" strokeWidth={1.7} />
+          </button>
+        </div>
+
+        <form onSubmit={handleSubmit} className="space-y-4">
+          {error ? <NoticeBanner tone="danger">{error}</NoticeBanner> : null}
+          <Field id="edit-doc-name" label="Filename" required>
+            <Input
+              id="edit-doc-name"
+              value={name}
+              onChange={(e) => setName(e.target.value)}
+            />
+          </Field>
+          <Field id="edit-doc-type" label="Document type">
+            <Select
+              id="edit-doc-type"
+              value={docType}
+              onChange={(e) => setDocType(e.target.value)}
+            >
+              {DOC_TYPES.map((t) => (
+                <option key={t.value} value={t.value}>
+                  {t.label}
+                </option>
+              ))}
+            </Select>
+          </Field>
+          <Field id="edit-doc-notes" label="Notes">
+            <Textarea
+              id="edit-doc-notes"
+              rows={3}
+              value={notes}
+              onChange={(e) => setNotes(e.target.value)}
+              placeholder="Optional note about this file..."
+            />
+          </Field>
+          <div className="flex justify-end gap-2 pt-1">
+            <Button variant="secondary" onClick={onClose}>
+              Cancel
+            </Button>
+            <Button type="submit" loading={saving}>
+              Save changes
+            </Button>
+          </div>
+        </form>
+      </div>
+    </div>
+  )
+}
+
+function renderStatusBadge(doc: DocumentRecord, onReview: () => void) {
+  if (doc.processing_status === 'needs_review') {
+    return (
+      <button
+        type="button"
+        onClick={onReview}
+        aria-label={`Review ${doc.original_filename}`}
+        className="inline-flex items-center rounded-md border border-[var(--soon-border)] bg-[var(--soon-bg)] px-2 py-0.5 text-[11px] font-medium text-[var(--soon-ink)] transition-opacity hover:opacity-85 cursor-pointer whitespace-nowrap"
+      >
+        Needs review
+      </button>
+    )
+  }
+  if (doc.processing_status === 'completed') {
+    return <Tag tone="success">Verified</Tag>
+  }
+  if (doc.processing_status === 'failed') {
+    return <Tag tone="danger">Failed</Tag>
+  }
+  if (doc.processing_status === 'processing') {
+    return <Tag tone="accent">Processing</Tag>
+  }
+  return <Tag>{doc.processing_status === 'queued' ? 'Queued' : 'Uploaded'}</Tag>
+}
+
 export function DocumentsPage() {
   const fileRef = useRef<HTMLInputElement>(null)
   const lastFileRef = useRef<File | null>(null)
+  const dragCounterRef = useRef(0)
   const upload = useUploadFeedback()
+
   const [allDocs, setAllDocs] = useState<DocumentRecord[]>([])
+  const [purchases, setPurchases] = useState<Item[]>([])
   const [q, setQ] = useState('')
   const [typeFilter, setTypeFilter] = useState('')
-  const [statusFilter, setStatusFilter] = useState('')
+  const [statFilter, setStatFilter] = useState<StatFilter>('all')
   const [loading, setLoading] = useState(true)
   const [retryingId, setRetryingId] = useState<string | null>(null)
   const [error, setError] = useState<string | null>(null)
+  const [isDragging, setIsDragging] = useState(false)
+
+  // Modals
   const [previewDoc, setPreviewDoc] = useState<DocumentRecord | null>(null)
+  const [editDoc, setEditDoc] = useState<DocumentRecord | null>(null)
+  const [linkDoc, setLinkDoc] = useState<DocumentRecord | null>(null)
   const [deleteTarget, setDeleteTarget] = useState<DocumentRecord | null>(null)
   const [deleting, setDeleting] = useState(false)
 
-  // Grounded assistant panel
+  // Slide-over Ask documents drawer
+  const [drawerOpen, setDrawerOpen] = useState(false)
   const [question, setQuestion] = useState('')
   const [asking, setAsking] = useState(false)
   const [selectedDocId, setSelectedDocId] = useState<string>('')
@@ -264,8 +431,12 @@ export function DocumentsPage() {
     setLoading(true)
     setError(null)
     try {
-      // Load full user document list so assistant gating and counts stay accurate while filtering locally
-      setAllDocs(await api.listDocuments())
+      const [docsRes, itemsRes] = await Promise.all([
+        api.listDocuments(),
+        api.listItems({ pageSize: 100 }).catch(() => ({ data: [] as Item[] })),
+      ])
+      setAllDocs(docsRes)
+      setPurchases(itemsRes.data || [])
     } catch (err) {
       setError(err instanceof ApiError ? err.message : 'Could not load documents.')
     } finally {
@@ -276,6 +447,17 @@ export function DocumentsPage() {
   useEffect(() => {
     void load()
   }, [load])
+
+  useEffect(() => {
+    if (!drawerOpen) return
+    const onKey = (e: KeyboardEvent) => {
+      if (e.key === 'Escape' && !previewDoc && !editDoc && !linkDoc && !deleteTarget) {
+        setDrawerOpen(false)
+      }
+    }
+    window.addEventListener('keydown', onKey)
+    return () => window.removeEventListener('keydown', onKey)
+  }, [drawerOpen, previewDoc, editDoc, linkDoc, deleteTarget])
 
   const processedDocs = useMemo(
     () => allDocs.filter((d) => d.has_text && d.processing_status !== 'failed'),
@@ -293,17 +475,21 @@ export function DocumentsPage() {
   const filteredDocs = useMemo(() => {
     const query = q.trim().toLowerCase()
     return allDocs.filter((doc) => {
+      if (statFilter === 'searchable' && !(doc.has_text && doc.processing_status !== 'failed')) {
+        return false
+      }
+      if (statFilter === 'needs_review' && doc.processing_status !== 'needs_review') return false
+      if (statFilter === 'failed' && doc.processing_status !== 'failed') return false
       if (typeFilter && doc.document_type !== typeFilter) return false
-      if (statusFilter && doc.processing_status !== statusFilter) return false
       if (query) {
-        const hay = `${doc.original_filename} ${doc.item_name ?? ''} ${doc.document_type}`.toLowerCase()
+        const hay = `${doc.original_filename} ${doc.item_name ?? ''} ${doc.document_type} ${doc.notes ?? ''}`.toLowerCase()
         if (!hay.includes(query)) return false
       }
       return true
     })
-  }, [allDocs, q, typeFilter, statusFilter])
+  }, [allDocs, q, typeFilter, statFilter])
 
-  const hasActiveFilters = Boolean(q.trim() || typeFilter || statusFilter)
+  const hasActiveFilters = Boolean(q.trim() || typeFilter || statFilter !== 'all')
   const assistantEnabled = processedDocs.length > 0
 
   useEffect(() => {
@@ -335,14 +521,78 @@ export function DocumentsPage() {
     }
   }
 
-  const handleReprocess = async (docId: string) => {
+  const onDragEnter = (e: DragEvent<HTMLElement>) => {
+    e.preventDefault()
+    e.stopPropagation()
+    dragCounterRef.current += 1
+    if (e.dataTransfer.types.includes('Files')) {
+      setIsDragging(true)
+    }
+  }
+
+  const onDragOver = (e: DragEvent<HTMLElement>) => {
+    e.preventDefault()
+    e.stopPropagation()
+    if (!isDragging && e.dataTransfer.types.includes('Files')) {
+      setIsDragging(true)
+    }
+  }
+
+  const onDragLeave = (e: DragEvent<HTMLElement>) => {
+    e.preventDefault()
+    e.stopPropagation()
+    dragCounterRef.current -= 1
+    if (dragCounterRef.current <= 0) {
+      dragCounterRef.current = 0
+      setIsDragging(false)
+    }
+  }
+
+  const onDrop = (e: DragEvent<HTMLElement>) => {
+    e.preventDefault()
+    e.stopPropagation()
+    dragCounterRef.current = 0
+    setIsDragging(false)
+    const file = e.dataTransfer.files?.[0]
+    if (file) void handleUpload(file)
+  }
+
+  const replaceDocInState = useCallback((updated: DocumentRecord) => {
+    setAllDocs((prev) => prev.map((d) => (d.id === updated.id ? updated : d)))
+    setPreviewDoc((prev) => (prev?.id === updated.id ? updated : prev))
+  }, [])
+
+  const handleMarkReviewed = async (doc: DocumentRecord) => {
+    setError(null)
+    try {
+      const updated = await api.updateDocument(doc.id, { processing_status: 'completed' })
+      replaceDocInState(updated)
+    } catch (err) {
+      setError(err instanceof ApiError ? err.message : 'Could not mark document as reviewed.')
+    }
+  }
+
+  const handleSaveEdit = async (
+    docId: string,
+    payload: { original_filename: string; document_type: string; notes: string | null },
+  ) => {
+    const updated = await api.updateDocument(docId, payload)
+    replaceDocInState(updated)
+  }
+
+  const handleLinkPurchase = async (docId: string, itemId: string | null) => {
+    const updated = await api.updateDocument(docId, { item_id: itemId })
+    replaceDocInState(updated)
+  }
+
+  const handleRescan = async (docId: string) => {
     setRetryingId(docId)
     setError(null)
     try {
-      await api.reprocessDocument(docId)
-      await load()
+      const updated = await api.reprocessDocument(docId)
+      replaceDocInState(updated)
     } catch (err) {
-      setError(err instanceof ApiError ? err.message : 'Could not reprocess document.')
+      setError(err instanceof ApiError ? err.message : 'Could not re-scan document.')
     } finally {
       setRetryingId(null)
     }
@@ -385,19 +635,30 @@ export function DocumentsPage() {
   }
 
   const handleClosePreview = useCallback(() => setPreviewDoc(null), [])
+  const handleCloseEdit = useCallback(() => setEditDoc(null), [])
+  const handleCloseLink = useCallback(() => setLinkDoc(null), [])
 
   const openCitationDoc = (docId: string) => {
     const match = allDocs.find((d) => d.id === docId)
     if (match) setPreviewDoc(match)
   }
 
+  const openDrawerForDoc = useCallback((doc: DocumentRecord) => {
+    setSelectedDocId(doc.id)
+    setDrawerOpen(true)
+  }, [])
+
+  const toggleStatFilter = (next: StatFilter) => {
+    setStatFilter((curr) => (curr === next && next !== 'all' ? 'all' : next))
+  }
+
   return (
-    <div className="space-y-6">
+    <div className="space-y-5">
       <PageHeader
         title="Documents"
         subtitle="Store invoices, receipts, and warranty cards securely."
         actions={
-          <>
+          <div className="flex flex-wrap items-center gap-2">
             <input
               ref={fileRef}
               type="file"
@@ -410,15 +671,19 @@ export function DocumentsPage() {
                 e.target.value = ''
               }}
             />
+            <Button variant="secondary" onClick={() => setDrawerOpen(true)}>
+              <MessageSquare className="h-4 w-4" strokeWidth={1.7} aria-hidden="true" />
+              <span>Ask documents</span>
+            </Button>
             <Button
               loading={upload.isBusy}
               disabled={upload.isBusy}
               onClick={() => fileRef.current?.click()}
             >
-              <Upload className="h-4 w-4" aria-hidden="true" />
+              <Upload className="h-4 w-4" strokeWidth={1.7} aria-hidden="true" />
               <span>Upload document</span>
             </Button>
-          </>
+          </div>
         }
       />
 
@@ -432,303 +697,449 @@ export function DocumentsPage() {
 
       {error ? <NoticeBanner tone="danger">{error}</NoticeBanner> : null}
 
-      {/* Summary strip when files exist */}
+      {/* Compact, interactive stat strip */}
       {allDocs.length > 0 ? (
         <section
           aria-label="Document library summary"
           className="grid grid-cols-2 gap-3 sm:grid-cols-4"
         >
-          <Card className="p-3.5">
-            <p className="text-[12px] text-[var(--ink-muted)]">Total stored</p>
-            <p className="font-mono-data mt-1 text-[20px] font-semibold leading-none text-[var(--ink-primary)]">
-              {allDocs.length}
-            </p>
-          </Card>
-          <Card className="p-3.5">
-            <p className="text-[12px] text-[var(--ink-muted)]">Searchable</p>
-            <p className="font-mono-data mt-1 text-[20px] font-semibold leading-none text-[var(--ink-primary)]">
-              {processedDocs.length}
-            </p>
-          </Card>
-          <Card className="p-3.5">
-            <p className="text-[12px] text-[var(--ink-muted)]">Needs review</p>
-            <p
-              className={`font-mono-data mt-1 text-[20px] font-semibold leading-none ${
-                reviewCount > 0 ? 'text-[var(--soon-ink)]' : 'text-[var(--ink-primary)]'
-              }`}
-            >
-              {reviewCount}
-            </p>
-          </Card>
-          <Card className="p-3.5">
-            <p className="text-[12px] text-[var(--ink-muted)]">Failed</p>
-            <p
-              className={`font-mono-data mt-1 text-[20px] font-semibold leading-none ${
-                failedCount > 0 ? 'text-[var(--crit-ink)]' : 'text-[var(--ink-primary)]'
-              }`}
-            >
-              {failedCount}
-            </p>
-          </Card>
+          {(
+            [
+              {
+                id: 'all' as const,
+                label: 'Total stored',
+                value: allDocs.length,
+                valueClass: 'text-[var(--ink-primary)]',
+              },
+              {
+                id: 'searchable' as const,
+                label: 'Searchable',
+                value: processedDocs.length,
+                valueClass: 'text-[var(--ink-primary)]',
+              },
+              {
+                id: 'needs_review' as const,
+                label: 'Needs review',
+                value: reviewCount,
+                valueClass: reviewCount > 0 ? 'text-[var(--soon-ink)]' : 'text-[var(--ink-primary)]',
+              },
+              {
+                id: 'failed' as const,
+                label: 'Failed',
+                value: failedCount,
+                valueClass: failedCount > 0 ? 'text-[var(--crit-ink)]' : 'text-[var(--ink-primary)]',
+              },
+            ]
+          ).map((stat) => {
+            const active = statFilter === stat.id
+            return (
+              <button
+                key={stat.id}
+                type="button"
+                aria-pressed={active}
+                onClick={() => toggleStatFilter(stat.id)}
+                style={{ boxShadow: 'var(--card-highlight)' }}
+                className={`rounded-xl border bg-[var(--bg-surface)] px-3.5 py-2.5 text-left transition-colors duration-150 cursor-pointer ${
+                  active
+                    ? 'border-[var(--accent)] ring-1 ring-[var(--accent-border)]'
+                    : 'border-[var(--border-subtle)] hover:border-[var(--border-strong)]'
+                }`}
+              >
+                <p className="text-[12px] text-[var(--ink-muted)]">{stat.label}</p>
+                <p className={`font-mono-data mt-1 text-[20px] font-semibold leading-none ${stat.valueClass}`}>
+                  {stat.value}
+                </p>
+              </button>
+            )
+          })}
         </section>
       ) : null}
 
-      <div className="grid grid-cols-1 gap-6 lg:grid-cols-12">
-        {/* Document library */}
-        <section className="min-w-0 space-y-4 lg:col-span-7" aria-labelledby="vault-list-heading">
-          <div className="space-y-3">
-            <div className="flex flex-wrap items-center justify-between gap-2">
-              <h2 id="vault-list-heading" className="text-[16px] font-semibold text-[var(--ink-primary)]">
-                Document library
-              </h2>
-              {hasActiveFilters ? (
-                <button
-                  type="button"
-                  onClick={() => {
-                    setQ('')
-                    setTypeFilter('')
-                    setStatusFilter('')
-                  }}
-                  className="text-[12px] font-medium text-[var(--accent-ink)] hover:underline cursor-pointer"
-                >
-                  Clear filters
-                </button>
-              ) : null}
+      {/* Full-width Document Library with Drag & Drop */}
+      <section
+        aria-labelledby="vault-list-heading"
+        onDragEnter={onDragEnter}
+        onDragOver={onDragOver}
+        onDragLeave={onDragLeave}
+        onDrop={onDrop}
+        className="relative min-w-0 space-y-3"
+      >
+        {isDragging ? (
+          <div
+            aria-live="polite"
+            className="pointer-events-none fixed inset-4 z-30 flex items-center justify-center rounded-2xl border-2 border-dashed border-[var(--accent)] bg-[var(--accent-soft)]/90 backdrop-blur-[2px] sm:absolute sm:-inset-2 sm:rounded-xl"
+          >
+            <div className="flex flex-col items-center gap-2 text-center">
+              <Upload className="h-7 w-7 text-[var(--accent)]" strokeWidth={1.6} aria-hidden="true" />
+              <p className="text-[14px] font-medium text-[var(--ink-primary)]">
+                Drop file to upload
+              </p>
+              <p className="text-[12px] text-[var(--ink-muted)]">
+                PDF, JPG, PNG, or WebP up to 10 MB
+              </p>
             </div>
+          </div>
+        ) : null}
 
+        <div className="flex flex-wrap items-center justify-between gap-2">
+          <div className="flex items-center gap-2">
+            <h2 id="vault-list-heading" className="text-[15px] font-semibold text-[var(--ink-primary)]">
+              Document library
+            </h2>
             {allDocs.length > 0 ? (
-              <div className="grid grid-cols-1 gap-2 sm:grid-cols-12">
-                <div className="relative sm:col-span-6">
-                  <Search
-                    className="pointer-events-none absolute left-3 top-1/2 h-4 w-4 -translate-y-1/2 text-[var(--ink-muted)]"
-                    strokeWidth={1.5}
-                    aria-hidden="true"
-                  />
-                  <Input
-                    type="search"
-                    aria-label="Search documents by filename or purchase"
-                    value={q}
-                    onChange={(e) => setQ(e.target.value)}
-                    placeholder="Search filename or purchase"
-                    className="h-9 pl-9 text-[13px]"
-                  />
-                </div>
-                <Select
-                  aria-label="Filter by document type"
-                  value={typeFilter}
-                  onChange={(e) => setTypeFilter(e.target.value)}
-                  className="h-9 text-[13px] sm:col-span-3"
-                >
-                  <option value="">All types</option>
-                  {DOC_TYPES.map((t) => (
-                    <option key={t.value} value={t.value}>
-                      {t.label}
-                    </option>
-                  ))}
-                </Select>
-                <Select
-                  aria-label="Filter by processing status"
-                  value={statusFilter}
-                  onChange={(e) => setStatusFilter(e.target.value)}
-                  className="h-9 text-[13px] sm:col-span-3"
-                >
-                  <option value="">All statuses</option>
-                  <option value="completed">Processed</option>
-                  <option value="needs_review">Needs review</option>
-                  <option value="failed">Failed</option>
-                  <option value="processing">Processing</option>
-                </Select>
-              </div>
+              <span className="font-mono-data text-[12px] text-[var(--ink-muted)]">
+                {filteredDocs.length}
+              </span>
             ) : null}
           </div>
+          {hasActiveFilters ? (
+            <button
+              type="button"
+              onClick={() => {
+                setQ('')
+                setTypeFilter('')
+                setStatFilter('all')
+              }}
+              className="text-[12px] font-medium text-[var(--accent-ink)] hover:underline cursor-pointer"
+            >
+              Clear filters
+            </button>
+          ) : null}
+        </div>
 
-          {loading ? (
-            <SkeletonRows count={3} />
-          ) : allDocs.length === 0 ? (
-            <EmptyState
-              icon={<FileText className="h-9 w-9" strokeWidth={1.3} />}
-              title="Your document vault is empty"
-              description="Upload invoices, receipts, or warranty cards (PDF, JPG, PNG, WebP)."
-              action={
-                <Button disabled={upload.isBusy} loading={upload.isBusy} onClick={() => fileRef.current?.click()}>
-                  <Upload className="h-4 w-4" aria-hidden="true" />
-                  <span>Upload your first document</span>
-                </Button>
-              }
-            />
-          ) : filteredDocs.length === 0 ? (
-            <EmptyState
-              icon={<Search className="h-8 w-8" strokeWidth={1.3} />}
-              title="No documents match your filters"
-              description="Try clearing the search query or switching the type and status filters."
-              action={
-                <Button
-                  variant="secondary"
-                  onClick={() => {
-                    setQ('')
-                    setTypeFilter('')
-                    setStatusFilter('')
-                  }}
-                >
-                  Clear filters
-                </Button>
-              }
-            />
-          ) : (
-            <Card>
-              <ul className="divide-y divide-[var(--border-subtle)]" role="list">
-                {filteredDocs.map((doc) => {
-                  const isProcessed = doc.has_text && doc.processing_status !== 'failed'
-                  const isFailed = doc.processing_status === 'failed'
-                  const typeLabel = DOC_TYPE_LABEL[doc.document_type] || doc.document_type
-                  return (
-                    <li key={doc.id} className="space-y-2.5 p-4">
-                      <div className="flex flex-col gap-2.5 sm:flex-row sm:items-start sm:justify-between">
-                        <div className="min-w-0 flex-1 space-y-1.5">
+        {allDocs.length > 0 ? (
+          <div className="flex flex-col gap-2 sm:flex-row sm:items-center">
+            <div className="relative flex-1">
+              <Search
+                className="pointer-events-none absolute left-3 top-1/2 h-4 w-4 -translate-y-1/2 text-[var(--ink-muted)]"
+                strokeWidth={1.5}
+                aria-hidden="true"
+              />
+              <Input
+                type="search"
+                aria-label="Search documents by filename or purchase"
+                value={q}
+                onChange={(e) => setQ(e.target.value)}
+                placeholder="Search filename, purchase, or notes"
+                className="h-9 pl-9 text-[13px]"
+              />
+            </div>
+            <Select
+              aria-label="Filter by document type"
+              value={typeFilter}
+              onChange={(e) => setTypeFilter(e.target.value)}
+              className="h-9 text-[13px] sm:w-[190px]"
+            >
+              <option value="">All types</option>
+              {DOC_TYPES.map((t) => (
+                <option key={t.value} value={t.value}>
+                  {t.label}
+                </option>
+              ))}
+            </Select>
+          </div>
+        ) : null}
+
+        {loading ? (
+          <SkeletonRows count={3} />
+        ) : allDocs.length === 0 ? (
+          <EmptyState
+            icon={<FileText className="h-8 w-8" strokeWidth={1.3} />}
+            title="Your document vault is empty"
+            description="Upload invoices, receipts, or warranty cards (PDF, JPG, PNG, WebP) — or drag and drop a file here."
+            action={
+              <Button
+                variant="secondary"
+                disabled={upload.isBusy}
+                loading={upload.isBusy}
+                onClick={() => fileRef.current?.click()}
+              >
+                <Upload className="h-4 w-4" aria-hidden="true" />
+                <span>Upload your first document</span>
+              </Button>
+            }
+          />
+        ) : filteredDocs.length === 0 ? (
+          <EmptyState
+            icon={<Search className="h-8 w-8" strokeWidth={1.3} />}
+            title="No documents match your filters"
+            description="Try clearing the search query or switching the stat or type filter."
+            action={
+              <Button
+                variant="secondary"
+                onClick={() => {
+                  setQ('')
+                  setTypeFilter('')
+                  setStatFilter('all')
+                }}
+              >
+                Clear filters
+              </Button>
+            }
+          />
+        ) : (
+          <Card>
+            <ul className="divide-y divide-[var(--border-subtle)]" role="list">
+              {filteredDocs.map((doc) => {
+                const typeLabel = DOC_TYPE_LABEL[doc.document_type] || doc.document_type
+                return (
+                  <li
+                    key={doc.id}
+                    className="space-y-2.5 px-4 py-3.5 transition-colors duration-150 hover:bg-[var(--bg-subtle)]/45 sm:px-5"
+                  >
+                    <div className="flex flex-col gap-3 sm:flex-row sm:items-center sm:justify-between">
+                      {/* Left: Thumbnail/icon + bold filename + type tag + linked purchase pill + metadata */}
+                      <div className="flex min-w-0 flex-1 items-center gap-3">
+                        <DocumentThumbnail doc={doc} />
+                        <div className="min-w-0 flex-1">
                           <div className="flex flex-wrap items-center gap-2">
-                            {docIcon(doc.mime_type)}
                             <button
                               type="button"
                               onClick={() => setPreviewDoc(doc)}
-                              className="max-w-full truncate text-left text-[14px] font-medium text-[var(--ink-primary)] hover:text-[var(--accent-ink)] hover:underline cursor-pointer"
+                              className="max-w-full truncate text-left text-[14px] font-semibold text-[var(--ink-primary)] hover:text-[var(--accent-ink)] hover:underline cursor-pointer"
                             >
                               {doc.original_filename}
                             </button>
-                            <Tag tone={STATUS_TONE[doc.processing_status] || 'neutral'}>
-                              {STATUS_LABEL[doc.processing_status] || doc.processing_status.replace('_', ' ')}
-                            </Tag>
-                          </div>
-
-                          <div className="flex flex-wrap items-center gap-x-2.5 gap-y-1 text-[12px] text-[var(--ink-muted)]">
-                            <span className="font-mono-data">
-                              {formatFileSize(doc.file_size_bytes)} · {formatDate(doc.uploaded_at)} ·{' '}
-                              <span className="font-sans">{typeLabel}</span>
-                            </span>
+                            <Tag>{typeLabel}</Tag>
                             {doc.item_id && doc.item_name ? (
                               <Link
                                 to={`/purchases/${doc.item_id}`}
-                                className="inline-flex items-center gap-1 font-medium text-[var(--accent-ink)] hover:underline"
+                                className="inline-flex items-center gap-1 rounded-md border border-[var(--accent-border)] bg-[var(--accent-soft)] px-2 py-0.5 text-[11px] font-medium text-[var(--accent-ink)] hover:underline"
                               >
-                                <span className="max-w-[180px] truncate">{doc.item_name}</span>
+                                <span className="max-w-[160px] truncate">{doc.item_name}</span>
                                 <ExternalLink className="h-3 w-3 shrink-0" aria-hidden="true" />
                               </Link>
-                            ) : null}
+                            ) : (
+                              <button
+                                type="button"
+                                onClick={() => setLinkDoc(doc)}
+                                className="inline-flex items-center gap-1 rounded-md border border-dashed border-[var(--border-strong)] px-2 py-0.5 text-[11px] font-medium text-[var(--ink-muted)] transition-colors hover:border-[var(--ink-secondary)] hover:text-[var(--ink-primary)] cursor-pointer"
+                              >
+                                <Plus className="h-3 w-3" strokeWidth={1.8} aria-hidden="true" />
+                                <span>Link purchase</span>
+                              </button>
+                            )}
                           </div>
-                        </div>
-
-                        <div className="flex shrink-0 items-center gap-1.5">
-                          <Button
-                            size="sm"
-                            variant="secondary"
-                            aria-label={`Preview ${doc.original_filename}`}
-                            onClick={() => setPreviewDoc(doc)}
-                          >
-                            <Eye className="h-3.5 w-3.5" aria-hidden="true" />
-                            <span>Preview</span>
-                          </Button>
-                          {isProcessed ? (
-                            <Button
-                              size="sm"
-                              variant={selectedDocId === doc.id ? 'secondary' : 'ghost'}
-                              onClick={() => setSelectedDocId(doc.id === selectedDocId ? '' : doc.id)}
-                            >
-                              {selectedDocId === doc.id ? 'Selected' : 'Ask'}
-                            </Button>
-                          ) : null}
-                          <DocumentActionsMenu
-                            doc={doc}
-                            isFailed={isFailed}
-                            retrying={retryingId === doc.id}
-                            onDownload={() => void api.downloadDocument(doc)}
-                            onReprocess={() => void handleReprocess(doc.id)}
-                            onChangeType={(nextType) => {
-                              void api
-                                .updateDocumentType(doc.id, nextType)
-                                .then(() => load())
-                                .catch((err) =>
-                                  setError(
-                                    err instanceof ApiError ? err.message : 'Could not update document type.',
-                                  ),
-                                )
-                            }}
-                            onDelete={() => setDeleteTarget(doc)}
-                          />
+                          <p className="font-mono-data mt-0.5 text-[12px] text-[var(--ink-muted)]">
+                            {formatFileSize(doc.file_size_bytes)} · {formatDate(doc.uploaded_at)}
+                          </p>
                         </div>
                       </div>
 
-                      {doc.processing_error ? (
-                        <NoticeBanner tone="warn">
-                          <div className="flex flex-wrap items-center justify-between gap-2">
-                            <span>{doc.processing_error}</span>
-                            <Button
-                              size="sm"
-                              variant="secondary"
-                              loading={retryingId === doc.id}
-                              onClick={() => void handleReprocess(doc.id)}
-                            >
-                              Retry processing
-                            </Button>
-                          </div>
-                        </NoticeBanner>
-                      ) : null}
-                    </li>
-                  )
-                })}
-              </ul>
-            </Card>
-          )}
-        </section>
+                      {/* Right: Status badge + Preview + ... menu */}
+                      <div className="flex shrink-0 flex-wrap items-center gap-2 pl-[52px] sm:flex-nowrap sm:pl-0">
+                        {renderStatusBadge(doc, () => setPreviewDoc(doc))}
+                        <Button
+                          size="sm"
+                          variant="secondary"
+                          aria-label={`Preview ${doc.original_filename}`}
+                          onClick={() => setPreviewDoc(doc)}
+                        >
+                          <Eye className="h-3.5 w-3.5" aria-hidden="true" />
+                          <span>Preview</span>
+                        </Button>
+                        <DocumentActionsMenu
+                          doc={doc}
+                          retrying={retryingId === doc.id}
+                          onEdit={() => setEditDoc(doc)}
+                          onLinkPurchase={() => setLinkDoc(doc)}
+                          onMarkReviewed={() => void handleMarkReviewed(doc)}
+                          onDownload={() => void api.downloadDocument(doc)}
+                          onRescan={() => void handleRescan(doc.id)}
+                          onDelete={() => setDeleteTarget(doc)}
+                        />
+                      </div>
+                    </div>
 
-        {/* Grounded Document AI Assistant */}
-        <section className="min-w-0 space-y-3 lg:col-span-5" aria-labelledby="ask-heading">
-          <h2 id="ask-heading" className="text-[16px] font-semibold text-[var(--ink-primary)]">
-            Ask my documents
-          </h2>
-          <Card className="space-y-4 p-5">
-            <p className="text-[13px] text-[var(--ink-secondary)]">
-              Answers cite your uploaded files directly.
-            </p>
+                    {doc.processing_error ? (
+                      <NoticeBanner tone="warn">
+                        <div className="flex flex-wrap items-center justify-between gap-2">
+                          <span>{doc.processing_error}</span>
+                          <Button
+                            size="sm"
+                            variant="secondary"
+                            loading={retryingId === doc.id}
+                            onClick={() => void handleRescan(doc.id)}
+                          >
+                            Retry processing
+                          </Button>
+                        </div>
+                      </NoticeBanner>
+                    ) : null}
+                  </li>
+                )
+              })}
+            </ul>
+          </Card>
+        )}
+      </section>
 
-            {!loading && !assistantEnabled ? (
-              <div className="rounded-xl border border-dashed border-[var(--border-strong)] bg-[var(--bg-subtle)] p-4 text-center">
-                <MessageSquare
-                  className="mx-auto h-7 w-7 text-[var(--ink-muted)]"
-                  strokeWidth={1.4}
-                  aria-hidden="true"
-                />
-                <h3 className="mt-2.5 text-[14px] font-medium text-[var(--ink-primary)]">
-                  Upload a document to start asking questions.
-                </h3>
-                {failedCount > 0 ? (
-                  <p className="mt-1 text-[12px] text-[var(--ink-secondary)]">
-                    {failedCount} file(s) failed extraction — retry or upload a readable PDF.
-                  </p>
-                ) : null}
-                <div className="mt-3.5">
-                  <Button size="sm" disabled={upload.isBusy} loading={upload.isBusy} onClick={() => fileRef.current?.click()}>
-                    <Upload className="h-3.5 w-3.5" aria-hidden="true" />
-                    <span>Upload document</span>
-                  </Button>
-                </div>
-              </div>
-            ) : null}
-
-            {assistantEnabled && selectedDocId ? (
-              <div className="flex items-center justify-between gap-2 rounded-lg bg-[var(--accent-soft)] px-3 py-2 text-[12px] text-[var(--accent-ink)]">
-                <span className="truncate">
-                  Scoped to: {processedDocs.find((d) => d.id === selectedDocId)?.original_filename || 'document'}
-                </span>
-                <button
-                  type="button"
-                  onClick={() => setSelectedDocId('')}
-                  className="shrink-0 font-medium underline cursor-pointer"
+      {/* Collapsible Slide-Over "Ask documents" Drawer */}
+      {drawerOpen ? (
+        <div className="fixed inset-0 z-40 flex justify-end">
+          <button
+            type="button"
+            aria-label="Close Ask documents drawer"
+            className="fixed inset-0 bg-black/35"
+            onClick={() => setDrawerOpen(false)}
+          />
+          <aside
+            role="dialog"
+            aria-modal="true"
+            aria-labelledby="ask-drawer-heading"
+            style={{ boxShadow: 'var(--card-highlight)' }}
+            className="cg-drawer-in relative z-10 flex h-full w-full max-w-[440px] flex-col border-l border-[var(--border-strong)] bg-[var(--bg-surface)] shadow-2xl"
+          >
+            <div className="flex items-start justify-between gap-3 border-b border-[var(--border-subtle)] px-5 py-4">
+              <div>
+                <h2
+                  id="ask-drawer-heading"
+                  className="text-[16px] font-semibold text-[var(--ink-primary)]"
                 >
-                  All files
-                </button>
+                  Ask documents
+                </h2>
+                <p className="mt-0.5 text-[12px] text-[var(--ink-muted)]">
+                  Answers cite your uploaded files directly.
+                </p>
               </div>
-            ) : null}
+              <button
+                type="button"
+                onClick={() => setDrawerOpen(false)}
+                aria-label="Close Ask documents"
+                className="rounded-md p-1.5 text-[var(--ink-muted)] hover:bg-[var(--bg-subtle)] hover:text-[var(--ink-primary)] cursor-pointer"
+              >
+                <X className="h-4 w-4" strokeWidth={1.7} />
+              </button>
+            </div>
 
-            <form onSubmit={handleAsk} className="flex items-center gap-2">
+            <div className="flex-1 space-y-4 overflow-y-auto p-5">
+              {!loading && !assistantEnabled ? (
+                <div className="rounded-xl border border-dashed border-[var(--border-strong)] bg-[var(--bg-subtle)] p-5 text-center">
+                  <MessageSquare
+                    className="mx-auto h-7 w-7 text-[var(--ink-muted)]"
+                    strokeWidth={1.4}
+                    aria-hidden="true"
+                  />
+                  <h3 className="mt-2.5 text-[14px] font-medium text-[var(--ink-primary)]">
+                    Upload a document to start asking questions.
+                  </h3>
+                  {failedCount > 0 ? (
+                    <p className="mt-1 text-[12px] text-[var(--ink-secondary)]">
+                      {failedCount} file(s) failed extraction — re-scan or upload a readable PDF.
+                    </p>
+                  ) : null}
+                  <div className="mt-3.5">
+                    <Button
+                      size="sm"
+                      variant="secondary"
+                      disabled={upload.isBusy}
+                      loading={upload.isBusy}
+                      onClick={() => fileRef.current?.click()}
+                    >
+                      <Upload className="h-3.5 w-3.5" aria-hidden="true" />
+                      <span>Upload document</span>
+                    </Button>
+                  </div>
+                </div>
+              ) : (
+                <div className="space-y-1.5">
+                  <label
+                    htmlFor="ask-scope-select"
+                    className="text-[12px] font-medium text-[var(--ink-secondary)]"
+                  >
+                    Search scope
+                  </label>
+                  <Select
+                    id="ask-scope-select"
+                    value={selectedDocId}
+                    onChange={(e) => setSelectedDocId(e.target.value)}
+                    className="h-9 text-[13px]"
+                  >
+                    <option value="">All searchable documents ({processedDocs.length})</option>
+                    {processedDocs.map((d) => (
+                      <option key={d.id} value={d.id}>
+                        {d.original_filename}
+                      </option>
+                    ))}
+                  </Select>
+                </div>
+              )}
+
+              {askError ? <NoticeBanner tone="danger">{askError}</NoticeBanner> : null}
+
+              {askResult ? (
+                <div className="space-y-3 rounded-xl border border-[var(--border-subtle)] bg-[var(--bg-subtle)]/40 p-4">
+                  <div className="flex flex-wrap items-center gap-2">
+                    <Tag tone={askResult.insufficient_evidence ? 'warn' : 'success'}>
+                      {askResult.insufficient_evidence ? 'Insufficient evidence' : 'Grounded'}
+                    </Tag>
+                    <Tag mono>{askResult.retrieval_mode}</Tag>
+                  </div>
+                  <p className="whitespace-pre-line text-[13px] leading-relaxed text-[var(--ink-primary)]">
+                    {askResult.answer}
+                  </p>
+                  {askResult.citations.length > 0 ? (
+                    <div className="space-y-2 border-t border-[var(--border-subtle)] pt-3">
+                      <p className="text-[12px] font-medium text-[var(--ink-secondary)]">Sources</p>
+                      {askResult.citations.map((c, idx) => (
+                        <div
+                          key={idx}
+                          className="rounded-lg border border-[var(--border-subtle)] bg-[var(--bg-surface)] p-3 text-[12px]"
+                        >
+                          <div className="flex flex-wrap items-center justify-between gap-2">
+                            <div className="flex flex-wrap items-center gap-2">
+                              <button
+                                type="button"
+                                onClick={() => openCitationDoc(c.document_id)}
+                                className="font-medium text-[var(--accent-ink)] hover:underline cursor-pointer"
+                              >
+                                {c.document_name}
+                              </button>
+                              {c.page_number ? <Tag mono>p.{c.page_number}</Tag> : null}
+                            </div>
+                            {selectedDocId !== c.document_id ? (
+                              <button
+                                type="button"
+                                onClick={() => setSelectedDocId(c.document_id)}
+                                className="text-[12px] font-medium text-[var(--accent-ink)] hover:underline cursor-pointer"
+                              >
+                                Focus file
+                              </button>
+                            ) : null}
+                          </div>
+                          <p className="mt-1 text-[var(--ink-secondary)]">“{c.excerpt}”</p>
+                        </div>
+                      ))}
+                    </div>
+                  ) : null}
+                  {askResult.notice ? (
+                    <p className="text-[12px] text-[var(--ink-muted)]">{askResult.notice}</p>
+                  ) : null}
+                </div>
+              ) : assistantEnabled ? (
+                <div className="space-y-2 text-[12px]">
+                  <p className="font-medium text-[var(--ink-secondary)]">Try asking:</p>
+                  <div className="flex flex-wrap gap-2">
+                    {SUGGESTED_QUESTIONS.map((promptText) => (
+                      <button
+                        key={promptText}
+                        type="button"
+                        disabled={asking}
+                        onClick={() => void submitQuestion(promptText)}
+                        className="rounded-full border border-[var(--border-subtle)] bg-[var(--bg-subtle)] px-3 py-1.5 text-left text-[12px] text-[var(--ink-secondary)] transition-colors duration-150 hover:border-[var(--border-strong)] hover:bg-[var(--bg-hover)] hover:text-[var(--ink-primary)] disabled:opacity-50 cursor-pointer"
+                      >
+                        {promptText}
+                      </button>
+                    ))}
+                  </div>
+                </div>
+              ) : null}
+            </div>
+
+            <form
+              onSubmit={handleAsk}
+              className="flex items-center gap-2 border-t border-[var(--border-subtle)] p-4"
+            >
               <Input
                 aria-label="Ask a question about your documents"
                 value={question}
@@ -746,86 +1157,36 @@ export function DocumentsPage() {
                 disabled={!assistantEnabled || loading || question.trim().length < 2}
                 loading={asking}
                 aria-label="Submit question"
-                className="h-10 w-10 shrink-0 px-0"
+                className="h-9 w-9 shrink-0 px-0"
               >
                 <Send className="h-4 w-4" aria-hidden="true" />
               </Button>
             </form>
+          </aside>
+        </div>
+      ) : null}
 
-            {askError ? <NoticeBanner tone="danger">{askError}</NoticeBanner> : null}
+      <DocumentPreviewModal
+        doc={previewDoc}
+        purchases={purchases}
+        onClose={handleClosePreview}
+        onUpdated={replaceDocInState}
+        onAskAboutDoc={openDrawerForDoc}
+      />
 
-            {askResult ? (
-              <div className="space-y-3 border-t border-[var(--border-subtle)] pt-4">
-                <div className="flex flex-wrap items-center gap-2">
-                  <Tag tone={askResult.insufficient_evidence ? 'warn' : 'success'}>
-                    {askResult.insufficient_evidence ? 'Insufficient evidence' : 'Grounded'}
-                  </Tag>
-                  <Tag mono>{askResult.retrieval_mode}</Tag>
-                </div>
-                <p className="whitespace-pre-line text-[13px] leading-relaxed text-[var(--ink-primary)]">
-                  {askResult.answer}
-                </p>
-                {askResult.citations.length > 0 ? (
-                  <div className="space-y-2">
-                    <p className="text-[12px] font-medium text-[var(--ink-secondary)]">Sources</p>
-                    {askResult.citations.map((c, idx) => (
-                      <div
-                        key={idx}
-                        className="rounded-lg border border-[var(--border-subtle)] bg-[var(--bg-subtle)] p-3 text-[12px]"
-                      >
-                        <div className="flex flex-wrap items-center justify-between gap-2">
-                          <div className="flex flex-wrap items-center gap-2">
-                            <button
-                              type="button"
-                              onClick={() => openCitationDoc(c.document_id)}
-                              className="font-medium text-[var(--accent-ink)] hover:underline cursor-pointer"
-                            >
-                              {c.document_name}
-                            </button>
-                            {c.page_number ? <Tag mono>p.{c.page_number}</Tag> : null}
-                          </div>
-                          {selectedDocId !== c.document_id ? (
-                            <button
-                              type="button"
-                              onClick={() => setSelectedDocId(c.document_id)}
-                              className="text-[12px] font-medium text-[var(--accent-ink)] hover:underline cursor-pointer"
-                            >
-                              Focus file
-                            </button>
-                          ) : null}
-                        </div>
-                        <p className="mt-1 text-[var(--ink-secondary)]">“{c.excerpt}”</p>
-                      </div>
-                    ))}
-                  </div>
-                ) : null}
-                {askResult.notice ? (
-                  <p className="text-[12px] text-[var(--ink-muted)]">{askResult.notice}</p>
-                ) : null}
-              </div>
-            ) : assistantEnabled ? (
-              <div className="space-y-2 text-[12px]">
-                <p className="font-medium text-[var(--ink-secondary)]">Try asking:</p>
-                <div className="flex flex-wrap gap-2">
-                  {SUGGESTED_QUESTIONS.map((promptText) => (
-                    <button
-                      key={promptText}
-                      type="button"
-                      disabled={asking}
-                      onClick={() => void submitQuestion(promptText)}
-                      className="rounded-full border border-[var(--border-subtle)] bg-[var(--bg-subtle)] px-3 py-1.5 text-left text-[12px] text-[var(--ink-secondary)] transition-colors duration-150 hover:border-[var(--border-strong)] hover:bg-[var(--bg-hover)] hover:text-[var(--ink-primary)] disabled:opacity-50 cursor-pointer"
-                    >
-                      {promptText}
-                    </button>
-                  ))}
-                </div>
-              </div>
-            ) : null}
-          </Card>
-        </section>
-      </div>
+      <EditDocumentModal
+        doc={editDoc}
+        onSave={handleSaveEdit}
+        onClose={handleCloseEdit}
+      />
 
-      <DocumentPreviewModal doc={previewDoc} onClose={handleClosePreview} />
+      <PurchasePickerModal
+        open={linkDoc !== null}
+        doc={linkDoc}
+        purchases={purchases}
+        onSelect={(itemId) => handleLinkPurchase(linkDoc!.id, itemId)}
+        onClose={handleCloseLink}
+      />
 
       <ConfirmDialog
         open={deleteTarget !== null}

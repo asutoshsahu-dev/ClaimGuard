@@ -338,6 +338,17 @@ html[data-theme="dark"] {
   }
 }
 
+@keyframes cg-drawer-in {
+  0% {
+    opacity: 0.92;
+    transform: translateX(24px);
+  }
+  100% {
+    opacity: 1;
+    transform: translateX(0);
+  }
+}
+
 .cg-progress-fill {
   position: relative;
   height: 100%;
@@ -395,6 +406,10 @@ html[data-theme="dark"] .cg-progress-fill::after {
 
 .cg-toast-in {
   animation: cg-toast-in 260ms var(--ease-spring) forwards;
+}
+
+.cg-drawer-in {
+  animation: cg-drawer-in 240ms var(--ease-spring) forwards;
 }
 
 @media (prefers-reduced-motion: reduce) {
