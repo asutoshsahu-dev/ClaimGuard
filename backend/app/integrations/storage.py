@@ -1,8 +1,24 @@
+import os
 import uuid
 from pathlib import Path
 from typing import Protocol
 
 from app.config import Settings
+
+_ALLOWED_EXTENSIONS = {".pdf", ".jpg", ".jpeg", ".png", ".webp", ".txt"}
+
+
+def _safe_extension(extension: str) -> str:
+    safe_ext = "".join(ch for ch in extension.lower() if ch.isalnum() or ch == ".")
+    if safe_ext and not safe_ext.startswith("."):
+        safe_ext = f".{safe_ext}"
+    if safe_ext not in _ALLOWED_EXTENSIONS:
+        safe_ext = ".bin"
+    return safe_ext
+
+
+def _build_key(user_id: uuid.UUID, extension: str) -> str:
+    return f"{user_id.hex}/{uuid.uuid4().hex}{_safe_extension(extension)}"
 
 
 class StorageBackend(Protocol):
@@ -25,12 +41,7 @@ class LocalStorageBackend:
         return candidate
 
     def save(self, user_id: uuid.UUID, extension: str, data: bytes) -> str:
-        safe_ext = "".join(ch for ch in extension.lower() if ch.isalnum() or ch == ".")
-        if safe_ext and not safe_ext.startswith("."):
-            safe_ext = f".{safe_ext}"
-        if safe_ext not in {".pdf", ".jpg", ".jpeg", ".png", ".webp", ".txt"}:
-            safe_ext = ".bin"
-        key = f"{user_id.hex}/{uuid.uuid4().hex}{safe_ext}"
+        key = _build_key(user_id, extension)
         target = self._resolve_safe(key)
         target.parent.mkdir(parents=True, exist_ok=True)
         target.write_bytes(data)
@@ -46,6 +57,49 @@ class LocalStorageBackend:
             target.unlink()
 
 
+class VercelBlobStorageBackend:
+    """Private Vercel Blob storage for stateless serverless deployments."""
+
+    def __init__(self, token: str = "") -> None:
+        # Ensure SDK picks up configured token when provided outside default env wiring.
+        if token and not os.environ.get("BLOB_READ_WRITE_TOKEN"):
+            os.environ["BLOB_READ_WRITE_TOKEN"] = token
+
+    @staticmethod
+    def _validate_key(storage_key: str) -> str:
+        cleaned = storage_key.lstrip("/")
+        if not cleaned or ".." in Path(cleaned).parts:
+            raise ValueError("Invalid storage key")
+        return cleaned
+
+    def save(self, user_id: uuid.UUID, extension: str, data: bytes) -> str:
+        from vercel.blob import sync as blob
+
+        key = _build_key(user_id, extension)
+        blob.put_blob(
+            key,
+            data,
+            access="private",
+            content_length=len(data),
+            add_random_suffix=False,
+            allow_overwrite=True,
+        )
+        return key
+
+    def read(self, storage_key: str) -> bytes:
+        from vercel.blob import sync as blob
+
+        key = self._validate_key(storage_key)
+        return blob.get_blob(key, access="private").body
+
+    def delete(self, storage_key: str) -> None:
+        from vercel.blob import sync as blob
+
+        key = self._validate_key(storage_key)
+        blob.delete_blob(key)
+
+
 def get_storage_backend(settings: Settings) -> StorageBackend:
-    # shortcut: local storage only; add S3StorageBackend with boto3 when deploying to stateless hosts
+    if settings.storage_backend.lower() in {"vercel_blob", "blob"}:
+        return VercelBlobStorageBackend(token=settings.blob_read_write_token)
     return LocalStorageBackend(settings.storage_root)

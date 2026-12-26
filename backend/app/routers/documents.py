@@ -1,6 +1,7 @@
 from uuid import UUID
 
 from fastapi import APIRouter, Depends, File, Form, Query, Request, Response, UploadFile, status
+from fastapi.concurrency import run_in_threadpool
 from fastapi.responses import Response as RawResponse
 from sqlalchemy import select
 from sqlalchemy.orm import Session
@@ -201,16 +202,20 @@ async def upload_document(
         if linked_item is None:
             raise AppError("NOT_FOUND", "Purchase not found.", status.HTTP_404_NOT_FOUND)
     data = await file.read(settings.max_upload_bytes + 1)
-    doc, duplicate = ingest_uploaded_document(
-        db, current_user, settings, filename=file.filename, data=data
-    )
-    if linked_item is not None and doc.item_id != linked_item.id:
-        doc.item_id = linked_item.id
-        db.commit()
-        db.refresh(doc)
-    if not duplicate:
-        doc, _ = process_document(db, current_user, doc, settings)
-    return _serialize_doc_with_context(db, current_user.id, doc, duplicate=duplicate)
+
+    def _ingest_and_process() -> DocumentOut:
+        doc, duplicate = ingest_uploaded_document(
+            db, current_user, settings, filename=file.filename, data=data
+        )
+        if linked_item is not None and doc.item_id != linked_item.id:
+            doc.item_id = linked_item.id
+            db.commit()
+            db.refresh(doc)
+        if not duplicate:
+            doc, _ = process_document(db, current_user, doc, settings)
+        return _serialize_doc_with_context(db, current_user.id, doc, duplicate=duplicate)
+
+    return await run_in_threadpool(_ingest_and_process)
 
 
 @router.get("/documents/{document_id}", response_model=DocumentOut)
@@ -439,16 +444,20 @@ async def parse_invoice_file(
     if settings.rate_limit_enabled:
         rate_limiter.check(f"parse:{current_user.id}", limit=25, window_seconds=60)
     data = await file.read(settings.max_upload_bytes + 1)
-    doc, duplicate = ingest_uploaded_document(
-        db, current_user, settings, filename=file.filename, data=data
-    )
-    ext = _latest_extraction(db, doc.id) if duplicate else None
-    if not duplicate or ext is None:
-        doc, ext = process_document(db, current_user, doc, settings)
-    return {
-        "document": _serialize_doc(doc, duplicate=duplicate).model_dump(mode="json"),
-        "extraction": _serialize_extraction(ext).model_dump(mode="json") if ext else None,
-    }
+
+    def _parse() -> dict[str, object]:
+        doc, duplicate = ingest_uploaded_document(
+            db, current_user, settings, filename=file.filename, data=data
+        )
+        ext = _latest_extraction(db, doc.id) if duplicate else None
+        if not duplicate or ext is None:
+            doc, ext = process_document(db, current_user, doc, settings)
+        return {
+            "document": _serialize_doc(doc, duplicate=duplicate).model_dump(mode="json"),
+            "extraction": _serialize_extraction(ext).model_dump(mode="json") if ext else None,
+        }
+
+    return await run_in_threadpool(_parse)
 
 
 @router.post("/parse-invoice-text")

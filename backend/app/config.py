@@ -35,6 +35,7 @@ class Settings(BaseSettings):
 
     storage_backend: str = "local"
     local_storage_path: str = "./private_uploads"
+    blob_read_write_token: str = ""
     max_upload_mb: int = 10
 
     ocr_engine: str = "tesseract"
@@ -67,6 +68,17 @@ class Settings(BaseSettings):
     default_timezone: str = "Asia/Kolkata"
     reminder_timezone: str = "Asia/Kolkata"
     rate_limit_enabled: bool = True
+
+    @field_validator("database_url", mode="after")
+    @classmethod
+    def normalize_database_url(cls, value: str) -> str:
+        # Neon and other managed Postgres providers supply postgres:// or postgresql://;
+        # SQLAlchemy needs the explicit psycopg v3 dialect.
+        if value.startswith("postgres://"):
+            return "postgresql+psycopg://" + value[len("postgres://") :]
+        if value.startswith("postgresql://"):
+            return "postgresql+psycopg://" + value[len("postgresql://") :]
+        return value
 
     @field_validator("max_upload_mb")
     @classmethod

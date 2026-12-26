@@ -32,7 +32,8 @@ logger = logging.getLogger("claimguard")
 async def lifespan(_app: FastAPI):
     settings = get_settings()
     settings.validate_startup()
-    settings.storage_root.mkdir(parents=True, exist_ok=True)
+    if settings.storage_backend == "local":
+        settings.storage_root.mkdir(parents=True, exist_ok=True)
     logger.info(
         "Starting %s (env=%s, llm=%s, embeddings=%s, email=%s)",
         settings.app_name,

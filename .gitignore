@@ -36,3 +36,9 @@ frontend/coverage/
 .DS_Store
 Thumbs.db
 *.log
+
+# Vercel
+.vercel/
+
+.vercel
+.env*
