@@ -1,5 +1,6 @@
 import hashlib
 import io
+import logging
 import os
 import re
 import shutil
@@ -20,6 +21,8 @@ from app.integrations.embeddings import get_embedding_provider
 from app.integrations.llm import get_invoice_extractor
 from app.integrations.storage import get_storage_backend
 from app.models import Document, DocumentChunk, DocumentExtraction, User, utcnow
+
+logger = logging.getLogger("claimguard.pipeline")
 
 ALLOWED_SIGNATURES: dict[str, tuple[str, str]] = {
     "pdf": ("application/pdf", ".pdf"),
@@ -347,8 +350,12 @@ def process_document(
         if embedder.enabled and chunks:
             try:
                 vectors = embedder.embed_texts([str(c["content"]) for c in chunks])
-            except Exception:
+            except Exception as exc:
                 # Non-fatal: retain keyword search fallback when embedding API fails
+                logger.warning(
+                    "Embedding generation failed; retaining keyword fallback: %s",
+                    type(exc).__name__,
+                )
                 vectors = []
 
         for idx, ch in enumerate(chunks):
@@ -418,5 +425,5 @@ def delete_document(db: Session, user: User, document_id: uuid.UUID, settings: S
     db.commit()
     try:
         get_storage_backend(settings).delete(storage_key)
-    except Exception:
-        pass
+    except Exception as exc:
+        logger.warning("Failed to delete stored file key=%s: %s", storage_key, type(exc).__name__)

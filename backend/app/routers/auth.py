@@ -1,6 +1,8 @@
 import csv
+import hashlib
 import io
 import json
+import logging
 from datetime import UTC, datetime
 
 from fastapi import APIRouter, Depends, Query, Request, Response, status
@@ -46,6 +48,7 @@ from app.services.auth_service import (
 )
 
 router = APIRouter(prefix="/auth", tags=["auth"])
+logger = logging.getLogger("claimguard.auth")
 
 
 def _client_key(request: Request, suffix: str) -> str:
@@ -111,8 +114,6 @@ def logout(
     db: Session = Depends(get_db),
 ) -> Response:
     if payload is not None and payload.refresh_token:
-        import hashlib
-
         digest = hashlib.sha256(payload.refresh_token.encode("utf-8")).hexdigest()
         row = db.scalar(select(RefreshToken).where(RefreshToken.token_hash == digest))
         if row is not None:
@@ -422,8 +423,8 @@ def clear_my_data(
     for key in keys:
         try:
             storage.delete(key)
-        except Exception:
-            pass
+        except Exception as exc:
+            logger.warning("Failed to delete stored file key=%s: %s", key, type(exc).__name__)
     return Response(status_code=status.HTTP_204_NO_CONTENT)
 
 
@@ -434,12 +435,14 @@ def delete_me(
     settings: Settings = Depends(get_settings),
 ) -> Response:
     storage = get_storage_backend(settings)
-    keys = db.scalars(select(Document.storage_key).where(Document.user_id == current_user.id)).all()
+    keys = list(
+        db.scalars(select(Document.storage_key).where(Document.user_id == current_user.id)).all()
+    )
     db.delete(current_user)
     db.commit()
     for key in keys:
         try:
             storage.delete(key)
-        except Exception:
-            pass
+        except Exception as exc:
+            logger.warning("Failed to delete stored file key=%s: %s", key, type(exc).__name__)
     return Response(status_code=status.HTTP_204_NO_CONTENT)

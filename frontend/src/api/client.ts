@@ -18,7 +18,6 @@ import type {
   NotificationPreferences,
   PaginatedItems,
   ParseInvoiceResult,
-  PrioritizedDeadline,
   ProtectionOverview,
   ReturnEntry,
   SavedWarrantyClaim,
@@ -26,7 +25,6 @@ import type {
   Subscription,
   SubscriptionAnalysis,
   SubscriptionInput,
-  SystemStatus,
   TimelineEvent,
   User,
   WarrantyCoverage,
@@ -276,11 +274,6 @@ export const api = {
   markAllNotificationsRead: () =>
     request<{ updated: number }>('/notifications/read-all', { method: 'POST' }),
   getPreferences: () => request<NotificationPreferences>('/notification-preferences'),
-  updatePreferences: (body: { email_notifications_enabled?: boolean; timezone?: string }) =>
-    request<NotificationPreferences>('/notification-preferences', {
-      method: 'PATCH',
-      body: JSON.stringify(body),
-    }),
 
   // Search & RAG
   search: (q: string) => request<SearchResponse>(`/search?q=${encodeURIComponent(q)}`),
@@ -303,9 +296,7 @@ export const api = {
       { method: 'PATCH', body: JSON.stringify(body) },
     ),
 
-  // Document classification & metadata
-  classifyDocument: (docId: string) =>
-    request<DocumentRecord>(`/documents/${docId}/classify`, { method: 'POST' }),
+  // Document metadata
   updateDocument: (
     docId: string,
     body: {
@@ -319,11 +310,6 @@ export const api = {
     request<DocumentRecord>(`/documents/${docId}`, {
       method: 'PATCH',
       body: JSON.stringify(body),
-    }),
-  updateDocumentType: (docId: string, documentType: string) =>
-    request<DocumentRecord>(`/documents/${docId}`, {
-      method: 'PATCH',
-      body: JSON.stringify({ document_type: documentType }),
     }),
 
   // AI Copilot & intelligence
@@ -345,14 +331,11 @@ export const api = {
       method: 'POST',
       body: JSON.stringify(body),
     }),
-  listWarrantyClaims: () => request<SavedWarrantyClaim[]>('/ai/warranty/claims'),
   analyzeSubscriptions: () =>
     request<SubscriptionAnalysis>('/ai/subscription/analyze', { method: 'POST' }),
-  prioritizedDeadlines: () => request<PrioritizedDeadline[]>('/ai/deadlines/prioritized'),
 
-  // Insights & system status
+  // Insights
   insightsOverview: () => request<InsightsOverview>('/insights/overview'),
   insightsSpending: () => request<InsightsSpending>('/insights/spending'),
   insightsWarranties: () => request<InsightsWarranties>('/insights/warranties'),
-  systemStatus: () => request<SystemStatus>('/system/status'),
 }

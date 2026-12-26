@@ -108,5 +108,6 @@ class GroqClient:
                         model,
                     )
                     break
-        assert last_err is not None
-        raise last_err
+        if last_err is not None:
+            raise last_err
+        raise RuntimeError("LLM request failed.")

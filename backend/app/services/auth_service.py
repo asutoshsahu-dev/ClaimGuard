@@ -2,7 +2,7 @@ import hashlib
 import secrets
 import threading
 import time
-from collections import defaultdict, deque
+from collections import deque
 from datetime import UTC, datetime, timedelta
 
 import jwt
@@ -141,13 +141,28 @@ class SimpleRateLimiter:
 
     def __init__(self) -> None:
         self._lock = threading.Lock()
-        self._hits: dict[str, deque[float]] = defaultdict(deque)
+        self._hits: dict[str, tuple[deque[float], int]] = {}
+        self._last_sweep = time.monotonic()
+
+    def _sweep(self, now: float) -> None:
+        stale = [key for key, (q, win) in self._hits.items() if not q or q[-1] <= now - win]
+        for key in stale:
+            self._hits.pop(key, None)
+        self._last_sweep = now
 
     def check(self, bucket: str, limit: int, window_seconds: int = 60) -> None:
         now = time.monotonic()
         cutoff = now - window_seconds
         with self._lock:
-            q = self._hits[bucket]
+            if len(self._hits) > 256 or now - self._last_sweep >= 60:
+                self._sweep(now)
+            entry = self._hits.get(bucket)
+            if entry is None:
+                q: deque[float] = deque()
+                self._hits[bucket] = (q, window_seconds)
+            else:
+                q, _ = entry
+                self._hits[bucket] = (q, window_seconds)
             while q and q[0] <= cutoff:
                 q.popleft()
             if len(q) >= limit:
@@ -161,6 +176,7 @@ class SimpleRateLimiter:
     def reset(self) -> None:
         with self._lock:
             self._hits.clear()
+            self._last_sweep = time.monotonic()
 
 
 rate_limiter = SimpleRateLimiter()

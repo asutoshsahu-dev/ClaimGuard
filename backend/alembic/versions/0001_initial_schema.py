@@ -8,9 +8,9 @@ Create Date: 2026-12-25 00:00:00.000000
 from collections.abc import Sequence
 
 import sqlalchemy as sa
-from alembic import op
 from sqlalchemy.dialects import postgresql
 
+from alembic import op
 from app.config import get_settings
 
 revision: str = "0001_initial_schema"

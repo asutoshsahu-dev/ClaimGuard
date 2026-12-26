@@ -453,7 +453,9 @@ async def parse_invoice_file(
         if not duplicate or ext is None:
             doc, ext = process_document(db, current_user, doc, settings)
         return {
-            "document": _serialize_doc(doc, duplicate=duplicate).model_dump(mode="json"),
+            "document": _serialize_doc_with_context(
+                db, current_user.id, doc, duplicate=duplicate
+            ).model_dump(mode="json"),
             "extraction": _serialize_extraction(ext).model_dump(mode="json") if ext else None,
         }
 
@@ -476,6 +478,8 @@ def parse_invoice_text(
     if not duplicate or ext is None:
         doc, ext = process_document(db, current_user, doc, settings)
     return {
-        "document": _serialize_doc(doc, duplicate=duplicate).model_dump(mode="json"),
+        "document": _serialize_doc_with_context(
+            db, current_user.id, doc, duplicate=duplicate
+        ).model_dump(mode="json"),
         "extraction": _serialize_extraction(ext).model_dump(mode="json") if ext else None,
     }

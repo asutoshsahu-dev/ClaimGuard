@@ -8,8 +8,9 @@ Create Date: 2026-12-25 14:00:00.000000
 from collections.abc import Sequence
 
 import sqlalchemy as sa
-from alembic import op
 from sqlalchemy.dialects import postgresql
+
+from alembic import op
 
 revision: str = "0002_ai_copilot_insights"
 down_revision: str | None = "0001_initial_schema"

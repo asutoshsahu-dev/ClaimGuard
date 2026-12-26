@@ -390,22 +390,6 @@ export interface SubscriptionAnalysis {
   notice: string
 }
 
-export interface PrioritizedDeadline {
-  event_type: string
-  target_id: string
-  item_id: string | null
-  title: string
-  deadline_date: string | null
-  deadline_at: string | null
-  days_remaining: number | null
-  hours_remaining: number | null
-  amount_paise: number | null
-  priority_score: number
-  priority_level: 'CRITICAL' | 'HIGH' | 'MEDIUM' | 'LOW' | 'COMPLETED'
-  reasons: string[]
-  action_url: string
-}
-
 export interface InsightsOverview {
   total_purchases: number
   total_purchase_paise: number
@@ -437,17 +421,6 @@ export interface InsightsSpending {
 export interface InsightsWarranties {
   status_counts: Record<string, number>
   by_type: Array<{ coverage_type: string; count: number }>
-}
-
-export interface SystemStatus {
-  llm_enabled: boolean
-  llm_provider: string
-  llm_model: string
-  embeddings_enabled: boolean
-  ocr_available: boolean
-  email_enabled: boolean
-  storage_backend: string
-  database_dialect: string
 }
 
 export interface ProtectionOverview {
