@@ -1,5 +1,5 @@
 import { describe, expect, it, vi, beforeEach } from 'vitest'
-import { render, screen, waitFor } from '@testing-library/react'
+import { render, screen, waitFor, within } from '@testing-library/react'
 import userEvent from '@testing-library/user-event'
 import { App } from '../app/App'
 import { addCalendarMonthsIso, formatPaise, formatRelativeTime, normalizeExtractedDate, rupeesInputToPaise } from '../lib/format'
@@ -389,11 +389,25 @@ describe('ClaimGuard UI', () => {
     window.history.pushState({}, '', '/subscriptions')
     render(<App />)
 
+    expect(await screen.findByText('Monthly Spend')).toBeInTheDocument()
+    expect(screen.getByText('Annualized Spend')).toBeInTheDocument()
+    expect(screen.getByText('Active & Trials')).toBeInTheDocument()
+
+    // Default tab is Active; trial plans live under Trials
+    expect(screen.getByText('No active subscriptions yet')).toBeInTheDocument()
+    await user.click(screen.getByRole('tab', { name: /trials/i }))
     expect(await screen.findByText('CineStream Plus')).toBeInTheDocument()
-    await user.click(screen.getByRole('button', { name: /mark cancelled/i }))
+
+    // Cancelled / Expired tab shows its own clean empty state
+    await user.click(screen.getByRole('tab', { name: /cancelled \/ expired/i }))
+    expect(screen.getByText('No cancelled subscriptions yet')).toBeInTheDocument()
+    await user.click(screen.getByRole('tab', { name: /trials/i }))
+
+    await user.click(screen.getByRole('button', { name: /more actions for cinestream plus/i }))
+    await user.click(await screen.findByRole('menuitem', { name: /mark as cancelled/i }))
     const dialog = await screen.findByRole('dialog')
     expect(dialog).toHaveTextContent(/mark subscription as cancelled/i)
-    await user.click(screen.getAllByRole('button', { name: /mark cancelled/i })[1])
+    await user.click(screen.getByRole('button', { name: /^mark cancelled$/i }))
 
     await waitFor(() => {
       expect(cancelledCalled).toBe(true)
@@ -1329,6 +1343,8 @@ describe('ClaimGuard UI', () => {
   it('hides Analyze plans and empty state when creating a subscription, and derives status from billing cycle', async () => {
     const user = userEvent.setup()
     localStorage.setItem('claimguard_access_token', 'tok-sub-create')
+    let subsState: Array<Record<string, unknown>> = []
+    const patched: { body: Record<string, unknown> | null } = { body: null }
     const captured: { body: Record<string, unknown> | null } = { body: null }
     vi.stubGlobal(
       'fetch',
@@ -1350,33 +1366,43 @@ describe('ClaimGuard UI', () => {
             { status: 200, headers: { 'Content-Type': 'application/json' } },
           )
         }
+        if (url.endsWith('/api/v1/subscriptions/s-new') && init?.method === 'PATCH') {
+          patched.body = JSON.parse(String(init.body || '{}'))
+          subsState = [{ ...subsState[0], ...patched.body }]
+          return new Response(JSON.stringify(subsState[0]), {
+            status: 200,
+            headers: { 'Content-Type': 'application/json' },
+          })
+        }
         if (url.endsWith('/api/v1/subscriptions') && init?.method === 'POST') {
           captured.body = JSON.parse(String(init.body || '{}'))
-          return new Response(
-            JSON.stringify({
-              id: 's-new',
-              service_name: 'Music Pro',
-              payment_method: 'UPI Autopay',
-              billing_cycle: 'monthly',
-              start_date: null,
-              trial_ends_at: null,
-              next_charge_at: '2027-01-10T10:00:00Z',
-              renewal_amount_paise: 19900,
-              currency: 'INR',
-              cancel_url: null,
-              status: 'paid_active',
-              notes: null,
-              hours_until_charge: 300,
-              high_risk_trial: false,
-              urgency: 'SAFE',
-              created_at: '2026-12-25T00:00:00Z',
-              updated_at: '2026-12-25T00:00:00Z',
-            }),
-            { status: 201, headers: { 'Content-Type': 'application/json' } },
-          )
+          const created = {
+            id: 's-new',
+            service_name: 'Music Pro',
+            payment_method: 'UPI Autopay',
+            billing_cycle: 'monthly',
+            start_date: null,
+            trial_ends_at: null,
+            next_charge_at: '2027-01-10T10:00:00Z',
+            renewal_amount_paise: 19900,
+            currency: 'INR',
+            cancel_url: null,
+            status: 'paid_active',
+            notes: null,
+            hours_until_charge: 300,
+            high_risk_trial: false,
+            urgency: 'SAFE',
+            created_at: '2026-12-25T00:00:00Z',
+            updated_at: '2026-12-25T00:00:00Z',
+          }
+          subsState = [created]
+          return new Response(JSON.stringify(created), {
+            status: 201,
+            headers: { 'Content-Type': 'application/json' },
+          })
         }
         if (url.endsWith('/api/v1/subscriptions')) {
-          return new Response(JSON.stringify([]), {
+          return new Response(JSON.stringify(subsState), {
             status: 200,
             headers: { 'Content-Type': 'application/json' },
           })
@@ -1440,6 +1466,19 @@ describe('ClaimGuard UI', () => {
       expect(captured.body?.status).toBe('paid_active')
     })
     expect(captured.body?.payment_method).toBe('UPI Autopay')
+
+    // Verify Edit subscription modal opens and persists PATCH updates
+    await user.click(await screen.findByRole('button', { name: /edit music pro/i }))
+    const editDialog = await screen.findByRole('dialog', { name: /edit subscription/i })
+    const nameInput = within(editDialog).getByLabelText(/service name/i)
+    await user.clear(nameInput)
+    await user.type(nameInput, 'Music Family')
+    await user.selectOptions(within(editDialog).getByLabelText(/billing cycle/i), 'quarterly')
+    await user.click(within(editDialog).getByRole('button', { name: /save changes/i }))
+    await waitFor(() => {
+      expect(patched.body?.service_name).toBe('Music Family')
+      expect(patched.body?.billing_cycle).toBe('quarterly')
+    })
     window.history.pushState({}, '', '/')
   })
 

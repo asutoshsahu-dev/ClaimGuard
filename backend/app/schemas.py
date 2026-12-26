@@ -9,7 +9,7 @@ DateBasis = Literal["purchase_date", "delivery_date", "activation_date", "manual
 ReturnPolicyType = Literal["return", "replacement", "exchange", "unknown"]
 CoverageSourceType = Literal["document", "user_entered", "manufacturer_confirmed"]
 CoverageStatus = Literal["active", "expiring_soon", "expired", "claimed", "void"]
-BillingCycle = Literal["trial", "monthly", "yearly", "other"]
+BillingCycle = Literal["trial", "monthly", "quarterly", "yearly", "custom", "other"]
 SubscriptionStatus = Literal["trial_active", "paid_active", "cancelled", "inactive"]
 UrgencyLevel = Literal["CRITICAL", "SOON", "SAFE", "EXPIRED"]
 

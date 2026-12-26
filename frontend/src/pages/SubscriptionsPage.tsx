@@ -1,5 +1,15 @@
-import { useCallback, useEffect, useState, type FormEvent } from 'react'
-import { ExternalLink, Plus, Repeat, Trash2, X } from 'lucide-react'
+import { useCallback, useEffect, useMemo, useRef, useState, type FormEvent } from 'react'
+import {
+  CheckCircle2,
+  ExternalLink,
+  MoreHorizontal,
+  Pencil,
+  Plus,
+  RefreshCw,
+  Repeat,
+  Trash2,
+  X,
+} from 'lucide-react'
 import { api, ApiError } from '../api/client'
 import type { BillingCycle, Subscription, SubscriptionAnalysis } from '../api/types'
 import { useAuth } from '../app/AuthContext'
@@ -17,7 +27,7 @@ import {
   Select,
   SkeletonRows,
   Tag,
-  UrgencyBadge,
+  Textarea,
 } from '../components/ui'
 import { formatDateTime, formatPaise, rupeesInputToPaise } from '../lib/format'
 
@@ -36,11 +46,192 @@ const CURRENCY_SYMBOLS: Record<string, string> = {
   GBP: '£',
 }
 
+const CYCLE_LABEL: Record<string, string> = {
+  trial: 'Free trial',
+  monthly: 'Monthly',
+  quarterly: 'Quarterly',
+  yearly: 'Yearly',
+  custom: 'Custom',
+  other: 'Other',
+}
+
+const CYCLE_SUFFIX: Record<string, string> = {
+  monthly: '/mo',
+  quarterly: '/qtr',
+  yearly: '/yr',
+}
+
+type SubTab = 'active' | 'trials' | 'cancelled' | 'all'
+
+function toLocalPickerValue(iso: string): string {
+  const d = new Date(iso)
+  if (Number.isNaN(d.getTime())) return ''
+  const pad = (n: number) => String(n).padStart(2, '0')
+  return `${d.getFullYear()}-${pad(d.getMonth() + 1)}-${pad(d.getDate())}T${pad(d.getHours())}:${pad(d.getMinutes())}`
+}
+
+function advanceChargeIso(sub: Subscription): string {
+  const base = new Date(sub.next_charge_at)
+  const d = Number.isNaN(base.getTime()) ? new Date() : new Date(base.getTime())
+  const now = new Date()
+  if (d < now) {
+    d.setFullYear(now.getFullYear(), now.getMonth(), Math.min(d.getDate(), 28))
+  }
+  const addMonths = (count: number) => {
+    const day = d.getDate()
+    d.setDate(1)
+    d.setMonth(d.getMonth() + count)
+    const lastDay = new Date(d.getFullYear(), d.getMonth() + 1, 0).getDate()
+    d.setDate(Math.min(day, lastDay))
+  }
+  if (sub.billing_cycle === 'yearly') addMonths(12)
+  else if (sub.billing_cycle === 'quarterly') addMonths(3)
+  else addMonths(1)
+  return d.toISOString()
+}
+
+function monthlyNormalizedPaise(sub: Subscription): number {
+  if (sub.billing_cycle === 'yearly') return Math.round(sub.renewal_amount_paise / 12)
+  if (sub.billing_cycle === 'quarterly') return Math.round(sub.renewal_amount_paise / 3)
+  return sub.renewal_amount_paise
+}
+
+function deriveStatusPill(sub: Subscription): {
+  label: string
+  tone: 'neutral' | 'success' | 'warn' | 'danger'
+  isPastDue: boolean
+} {
+  if (sub.status === 'cancelled' || sub.status === 'inactive') {
+    return { label: 'Cancelled', tone: 'neutral', isPastDue: false }
+  }
+  const hrs = sub.hours_until_charge
+  if (hrs != null && hrs < 0) {
+    return { label: 'Check renewal', tone: 'warn', isPastDue: true }
+  }
+  if (hrs != null && hrs <= 72) {
+    return { label: 'Due soon', tone: 'danger', isPastDue: false }
+  }
+  if (sub.status === 'trial_active') {
+    return { label: 'Trial', tone: 'warn', isPastDue: false }
+  }
+  return { label: 'Active', tone: 'success', isPastDue: false }
+}
+
+function SubscriptionActionsMenu({
+  sub,
+  onRenew,
+  onCancel,
+  onDelete,
+}: {
+  sub: Subscription
+  onRenew: () => void
+  onCancel: () => void
+  onDelete: () => void
+}) {
+  const [open, setOpen] = useState(false)
+  const rootRef = useRef<HTMLDivElement>(null)
+  const isActive = sub.status === 'trial_active' || sub.status === 'paid_active'
+
+  useEffect(() => {
+    if (!open) return
+    const onPointerDown = (e: MouseEvent) => {
+      if (rootRef.current && !rootRef.current.contains(e.target as Node)) setOpen(false)
+    }
+    const onKeyDown = (e: KeyboardEvent) => {
+      if (e.key === 'Escape') setOpen(false)
+    }
+    document.addEventListener('mousedown', onPointerDown)
+    document.addEventListener('keydown', onKeyDown)
+    return () => {
+      document.removeEventListener('mousedown', onPointerDown)
+      document.removeEventListener('keydown', onKeyDown)
+    }
+  }, [open])
+
+  return (
+    <div ref={rootRef} className="relative">
+      <button
+        type="button"
+        aria-haspopup="menu"
+        aria-expanded={open}
+        aria-label={`More actions for ${sub.service_name}`}
+        onClick={() => setOpen((v) => !v)}
+        className="flex h-8 w-8 items-center justify-center rounded-md text-[var(--ink-muted)] transition-colors duration-150 hover:bg-[var(--bg-subtle)] hover:text-[var(--ink-primary)] cursor-pointer"
+      >
+        <MoreHorizontal className="h-4 w-4" strokeWidth={1.7} aria-hidden="true" />
+      </button>
+
+      {open ? (
+        <div
+          role="menu"
+          aria-label={`Actions for ${sub.service_name}`}
+          className="cg-fade-up absolute right-0 z-30 mt-1.5 w-[204px] overflow-hidden rounded-lg border border-[var(--border-strong)] bg-[var(--bg-surface)] py-1 shadow-lg"
+        >
+          {sub.cancel_url ? (
+            <a
+              href={sub.cancel_url}
+              target="_blank"
+              rel="noreferrer"
+              role="menuitem"
+              onClick={() => setOpen(false)}
+              className="flex w-full items-center gap-2.5 px-3 py-1.5 text-left text-[13px] text-[var(--ink-secondary)] transition-colors duration-100 hover:bg-[var(--bg-subtle)] hover:text-[var(--ink-primary)]"
+            >
+              <ExternalLink className="h-3.5 w-3.5 shrink-0" strokeWidth={1.6} aria-hidden="true" />
+              <span>Open cancel link</span>
+            </a>
+          ) : null}
+          <button
+            type="button"
+            role="menuitem"
+            onClick={() => {
+              setOpen(false)
+              onRenew()
+            }}
+            className="flex w-full items-center gap-2.5 px-3 py-1.5 text-left text-[13px] text-[var(--ink-secondary)] transition-colors duration-100 hover:bg-[var(--bg-subtle)] hover:text-[var(--ink-primary)] cursor-pointer"
+          >
+            <RefreshCw className="h-3.5 w-3.5 shrink-0" strokeWidth={1.6} aria-hidden="true" />
+            <span>Mark as renewed</span>
+          </button>
+          {isActive ? (
+            <button
+              type="button"
+              role="menuitem"
+              onClick={() => {
+                setOpen(false)
+                onCancel()
+              }}
+              className="flex w-full items-center gap-2.5 px-3 py-1.5 text-left text-[13px] text-[var(--ink-secondary)] transition-colors duration-100 hover:bg-[var(--bg-subtle)] hover:text-[var(--ink-primary)] cursor-pointer"
+            >
+              <CheckCircle2 className="h-3.5 w-3.5 shrink-0" strokeWidth={1.6} aria-hidden="true" />
+              <span>Mark as cancelled</span>
+            </button>
+          ) : null}
+          <div className="my-1 border-t border-[var(--border-subtle)]" />
+          <button
+            type="button"
+            role="menuitem"
+            onClick={() => {
+              setOpen(false)
+              onDelete()
+            }}
+            className="flex w-full items-center gap-2.5 px-3 py-1.5 text-left text-[13px] text-[var(--crit-ink)] transition-colors duration-100 hover:bg-[var(--crit-bg)] cursor-pointer"
+          >
+            <Trash2 className="h-3.5 w-3.5 shrink-0" strokeWidth={1.6} aria-hidden="true" />
+            <span>Delete subscription</span>
+          </button>
+        </div>
+      ) : null}
+    </div>
+  )
+}
+
 export function SubscriptionsPage() {
   const { user } = useAuth()
   const currency = (user?.default_currency || 'INR').toUpperCase()
   const currencySymbol = CURRENCY_SYMBOLS[currency] || '₹'
+
   const [subs, setSubs] = useState<Subscription[]>([])
+  const [tab, setTab] = useState<SubTab>('active')
   const [loading, setLoading] = useState(true)
   const [error, setError] = useState<string | null>(null)
   const [showForm, setShowForm] = useState(false)
@@ -59,6 +250,19 @@ export function SubscriptionsPage() {
   const [cancelUrl, setCancelUrl] = useState('')
   const [formErrors, setFormErrors] = useState<Array<{ fieldId?: string; message: string }>>([])
   const [saving, setSaving] = useState(false)
+
+  // Edit subscription modal
+  const [editTarget, setEditTarget] = useState<Subscription | null>(null)
+  const [editName, setEditName] = useState('')
+  const [editAmount, setEditAmount] = useState('')
+  const [editCycle, setEditCycle] = useState<BillingCycle>('monthly')
+  const [editMethod, setEditMethod] = useState('UPI Autopay')
+  const [editNextCharge, setEditNextCharge] = useState('')
+  const [editIsTrial, setEditIsTrial] = useState(false)
+  const [editCancelUrl, setEditCancelUrl] = useState('')
+  const [editNotes, setEditNotes] = useState('')
+  const [editSaving, setEditSaving] = useState(false)
+  const [editError, setEditError] = useState<string | null>(null)
 
   const closeForm = () => {
     setShowForm(false)
@@ -81,13 +285,53 @@ export function SubscriptionsPage() {
     void load()
   }, [load])
 
+  useEffect(() => {
+    if (!editTarget) return
+    const onKeyDown = (e: KeyboardEvent) => {
+      if (e.key === 'Escape') setEditTarget(null)
+    }
+    document.addEventListener('keydown', onKeyDown)
+    return () => document.removeEventListener('keydown', onKeyDown)
+  }, [editTarget])
+
+  const paidActiveSubs = useMemo(() => subs.filter((s) => s.status === 'paid_active'), [subs])
+  const trialSubs = useMemo(() => subs.filter((s) => s.status === 'trial_active'), [subs])
+  const cancelledSubs = useMemo(
+    () => subs.filter((s) => s.status === 'cancelled' || s.status === 'inactive'),
+    [subs],
+  )
+  const activeOrTrialSubs = useMemo(
+    () => subs.filter((s) => s.status === 'paid_active' || s.status === 'trial_active'),
+    [subs],
+  )
+
+  const monthlySpendPaise = useMemo(
+    () => paidActiveSubs.reduce((sum, s) => sum + monthlyNormalizedPaise(s), 0),
+    [paidActiveSubs],
+  )
+  const annualizedSpendPaise = monthlySpendPaise * 12
+  const renewing7dCount = useMemo(
+    () =>
+      activeOrTrialSubs.filter(
+        (s) => s.hours_until_charge != null && s.hours_until_charge >= 0 && s.hours_until_charge <= 168,
+      ).length,
+    [activeOrTrialSubs],
+  )
+
+  const visibleSubs = useMemo(() => {
+    if (tab === 'active') return paidActiveSubs
+    if (tab === 'trials') return trialSubs
+    if (tab === 'cancelled') return cancelledSubs
+    return subs
+  }, [tab, paidActiveSubs, trialSubs, cancelledSubs, subs])
+
   const handleCreate = async (e: FormEvent) => {
     e.preventDefault()
     const errs: Array<{ fieldId?: string; message: string }> = []
     if (!serviceName.trim()) errs.push({ fieldId: 'sub-name', message: 'Enter a service name' })
     if (!nextChargeLocal) errs.push({ fieldId: 'sub-date', message: 'Select the next charge date and time' })
     const paise = rupeesInputToPaise(amountRupees)
-    if (paise === null) errs.push({ fieldId: 'sub-amount', message: 'Enter a valid renewal amount in INR' })
+    if (paise === null) errs.push({ fieldId: 'sub-amount', message: 'Enter a valid renewal amount' })
     if (cancelUrl.trim() && !/^https?:\/\//i.test(cancelUrl.trim())) {
       errs.push({ fieldId: 'sub-url', message: 'Cancellation URL must start with http:// or https://' })
     }
@@ -98,6 +342,7 @@ export function SubscriptionsPage() {
     setFormErrors([])
     setSaving(true)
     try {
+      const nextStatus = billingCycle === 'trial' ? 'trial_active' : 'paid_active'
       await api.createSubscription({
         service_name: serviceName.trim(),
         payment_method: paymentMethod || 'UPI Autopay',
@@ -105,7 +350,7 @@ export function SubscriptionsPage() {
         next_charge_at: new Date(nextChargeLocal).toISOString(),
         renewal_amount_paise: paise!,
         cancel_url: cancelUrl.trim() || null,
-        status: billingCycle === 'trial' ? 'trial_active' : 'paid_active',
+        status: nextStatus,
       })
       setServiceName('')
       setPaymentMethod('UPI Autopay')
@@ -114,11 +359,89 @@ export function SubscriptionsPage() {
       setCancelUrl('')
       setNextChargeLocal('')
       setShowForm(false)
+      setTab(nextStatus === 'trial_active' ? 'trials' : 'active')
       await load()
     } catch (err) {
       setFormErrors([{ message: err instanceof ApiError ? err.message : 'Could not save subscription.' }])
     } finally {
       setSaving(false)
+    }
+  }
+
+  const openEditModal = (sub: Subscription) => {
+    setEditTarget(sub)
+    setEditName(sub.service_name)
+    setEditAmount(
+      (sub.renewal_amount_paise / 100).toFixed(sub.renewal_amount_paise % 100 === 0 ? 0 : 2),
+    )
+    setEditCycle(sub.billing_cycle)
+    setEditMethod(sub.payment_method || 'UPI Autopay')
+    setEditNextCharge(toLocalPickerValue(sub.next_charge_at))
+    setEditIsTrial(sub.status === 'trial_active')
+    setEditCancelUrl(sub.cancel_url || '')
+    setEditNotes(sub.notes || '')
+    setEditError(null)
+  }
+
+  const handleSaveEdit = async (e: FormEvent) => {
+    e.preventDefault()
+    if (!editTarget) return
+    if (!editName.trim()) {
+      setEditError('Enter a service name.')
+      return
+    }
+    const paise = rupeesInputToPaise(editAmount)
+    if (paise === null) {
+      setEditError('Enter a valid amount.')
+      return
+    }
+    if (!editNextCharge) {
+      setEditError('Select a next charge date and time.')
+      return
+    }
+    if (editCancelUrl.trim() && !/^https?:\/\//i.test(editCancelUrl.trim())) {
+      setEditError('Cancellation URL must start with http:// or https://')
+      return
+    }
+    setEditError(null)
+    setEditSaving(true)
+    try {
+      const nextStatus =
+        editTarget.status === 'cancelled' || editTarget.status === 'inactive'
+          ? editTarget.status
+          : editIsTrial
+            ? 'trial_active'
+            : 'paid_active'
+      await api.updateSubscription(editTarget.id, {
+        service_name: editName.trim(),
+        renewal_amount_paise: paise,
+        billing_cycle: editCycle,
+        payment_method: editMethod || 'UPI Autopay',
+        next_charge_at: new Date(editNextCharge).toISOString(),
+        status: nextStatus,
+        cancel_url: editCancelUrl.trim() || null,
+        notes: editNotes.trim() || null,
+      })
+      setEditTarget(null)
+      await load()
+    } catch (err) {
+      setEditError(err instanceof ApiError ? err.message : 'Could not update subscription.')
+    } finally {
+      setEditSaving(false)
+    }
+  }
+
+  const handleMarkRenewed = async (sub: Subscription) => {
+    setError(null)
+    try {
+      await api.updateSubscription(sub.id, {
+        next_charge_at: advanceChargeIso(sub),
+        status: 'paid_active',
+        billing_cycle: sub.billing_cycle === 'trial' ? 'monthly' : sub.billing_cycle,
+      })
+      await load()
+    } catch (err) {
+      setError(err instanceof ApiError ? err.message : 'Could not mark subscription renewed.')
     }
   }
 
@@ -162,11 +485,27 @@ export function SubscriptionsPage() {
     }
   }
 
-  const activeSubs = subs.filter((s) => s.status === 'trial_active' || s.status === 'paid_active')
-  const inactiveSubs = subs.filter((s) => s.status === 'cancelled' || s.status === 'inactive')
+  const emptyMeta: Record<SubTab, { title: string; description: string }> = {
+    active: {
+      title: 'No active subscriptions yet',
+      description: 'Add a recurring plan to track renewals and monthly spending.',
+    },
+    trials: {
+      title: 'No active free trials',
+      description: 'Add a free trial to get reminded before it converts to paid.',
+    },
+    cancelled: {
+      title: 'No cancelled subscriptions yet',
+      description: 'Plans you mark as cancelled will stay here for reference.',
+    },
+    all: {
+      title: 'No subscriptions tracked',
+      description: 'Record free trials or UPI Autopay mandates to get reminded before renewal.',
+    },
+  }
 
   return (
-    <div className="space-y-6">
+    <div className="space-y-5">
       <PageHeader
         title="Subscriptions"
         subtitle="Track free trials, UPI Autopay, and recurring renewals."
@@ -192,33 +531,38 @@ export function SubscriptionsPage() {
         }
       />
 
+      {/* 1. Compact 3-card summary strip */}
+      <section aria-label="Subscription spend summary" className="grid grid-cols-1 gap-3.5 sm:grid-cols-3">
+        <Card className="p-4">
+          <p className="text-[12px] text-[var(--ink-muted)]">Monthly Spend</p>
+          <p className="font-mono-data mt-1.5 text-[24px] font-semibold leading-none text-[var(--ink-primary)]">
+            {formatPaise(monthlySpendPaise, currency)}
+          </p>
+        </Card>
+        <Card className="p-4">
+          <p className="text-[12px] text-[var(--ink-muted)]">Annualized Spend</p>
+          <p className="font-mono-data mt-1.5 text-[24px] font-semibold leading-none text-[var(--ink-primary)]">
+            {formatPaise(annualizedSpendPaise, currency)}
+          </p>
+        </Card>
+        <Card className="p-4">
+          <p className="text-[12px] text-[var(--ink-muted)]">Active &amp; Trials</p>
+          <p className="font-mono-data mt-1.5 text-[24px] font-semibold leading-none text-[var(--ink-primary)]">
+            {activeOrTrialSubs.length}
+          </p>
+          <p className="mt-1.5 text-[12px] text-[var(--ink-muted)]">
+            {renewing7dCount > 0 ? `${renewing7dCount} renewing in 7d` : 'None due in 7d'}
+          </p>
+        </Card>
+      </section>
+
       {analysis ? (
-        <Card className="p-5 space-y-3">
+        <Card className="space-y-3 p-5">
           <div className="flex flex-wrap items-center justify-between gap-2">
             <h2 className="text-[15px] font-medium text-[var(--ink-primary)]">Subscription analysis</h2>
             <Tag mono>{analysis.llm_used ? 'Groq summary' : 'Deterministic summary'}</Tag>
           </div>
           <p className="text-[14px] text-[var(--ink-primary)]">{analysis.summary}</p>
-          <div className="grid grid-cols-1 gap-3 text-[13px] sm:grid-cols-3">
-            <div className="rounded-lg bg-[var(--bg-subtle)] p-3">
-              <p className="text-[12px] text-[var(--ink-muted)]">Est. monthly recurring</p>
-              <p className="font-mono-data mt-1 text-[16px] font-medium text-[var(--ink-primary)]">
-                {formatPaise(analysis.monthly_recurring_paise, currency)}
-              </p>
-            </div>
-            <div className="rounded-lg bg-[var(--bg-subtle)] p-3">
-              <p className="text-[12px] text-[var(--ink-muted)]">Est. annual recurring</p>
-              <p className="font-mono-data mt-1 text-[16px] font-medium text-[var(--ink-primary)]">
-                {formatPaise(analysis.annual_recurring_paise, currency)}
-              </p>
-            </div>
-            <div className="rounded-lg bg-[var(--bg-subtle)] p-3">
-              <p className="text-[12px] text-[var(--ink-muted)]">Next 30d incl. trials</p>
-              <p className="font-mono-data mt-1 text-[16px] font-medium text-[var(--ink-primary)]">
-                {formatPaise(analysis.upcoming_30d_paise, currency)}
-              </p>
-            </div>
-          </div>
           {analysis.duplicate_candidates.length > 0 ? (
             <NoticeBanner tone="warn">
               Possible duplicate active entries: {analysis.duplicate_candidates.map((d) => d.services.join(' / ')).join('; ')}.
@@ -243,7 +587,7 @@ export function SubscriptionsPage() {
                   id="sub-name"
                   value={serviceName}
                   onChange={(e) => setServiceName(e.target.value)}
-                  placeholder="CineStream Plus"
+                  placeholder="Netflix, CineStream Plus"
                 />
               </Field>
               <Field id="sub-method" label="Payment method" required>
@@ -292,8 +636,9 @@ export function SubscriptionsPage() {
                 >
                   <option value="trial">Free trial</option>
                   <option value="monthly">Monthly</option>
+                  <option value="quarterly">Quarterly</option>
                   <option value="yearly">Yearly</option>
-                  <option value="other">Other</option>
+                  <option value="custom">Custom</option>
                 </Select>
               </Field>
               <Field
@@ -322,6 +667,42 @@ export function SubscriptionsPage() {
         </Card>
       ) : null}
 
+      {/* 2. Filter Tabs */}
+      {!loading && subs.length > 0 ? (
+        <div
+          className="flex flex-wrap items-center gap-2"
+          role="tablist"
+          aria-label="Filter subscriptions"
+        >
+          <div className="inline-flex flex-wrap rounded-lg border border-[var(--border-subtle)] bg-[var(--bg-subtle)] p-1">
+            {(
+              [
+                { id: 'active', label: 'Active', count: paidActiveSubs.length },
+                { id: 'trials', label: 'Trials', count: trialSubs.length },
+                { id: 'cancelled', label: 'Cancelled / Expired', count: cancelledSubs.length },
+                { id: 'all', label: 'All', count: subs.length },
+              ] as const
+            ).map((t) => (
+              <button
+                key={t.id}
+                type="button"
+                role="tab"
+                aria-selected={tab === t.id}
+                onClick={() => setTab(t.id)}
+                className={`inline-flex items-center gap-1.5 rounded-md px-3 py-1.5 text-[13px] font-medium whitespace-nowrap cursor-pointer transition-colors duration-150 ${
+                  tab === t.id
+                    ? 'border border-[var(--border-tab-active)] bg-[var(--bg-tab-active)] text-[var(--ink-tab-active)]'
+                    : 'border border-transparent text-[var(--ink-secondary)] hover:text-[var(--ink-primary)]'
+                }`}
+              >
+                <span>{t.label}</span>
+                <span className="font-mono-data text-[11px] text-[var(--ink-muted)]">{t.count}</span>
+              </button>
+            ))}
+          </div>
+        </div>
+      ) : null}
+
       {loading ? (
         <SkeletonRows count={4} />
       ) : subs.length === 0 ? (
@@ -338,97 +719,267 @@ export function SubscriptionsPage() {
             }
           />
         ) : null
+      ) : visibleSubs.length === 0 ? (
+        <Card className="flex flex-col items-center justify-center px-6 py-8 text-center">
+          <Repeat className="h-7 w-7 text-[var(--ink-muted)]" strokeWidth={1.3} aria-hidden="true" />
+          <p className="mt-2.5 text-[14px] font-medium text-[var(--ink-primary)]">
+            {emptyMeta[tab].title}
+          </p>
+          <p className="mt-1 text-[13px] text-[var(--ink-muted)]">{emptyMeta[tab].description}</p>
+        </Card>
       ) : (
-        <div className="space-y-6">
-          <section aria-labelledby="active-subs-heading" className="space-y-3">
-            <h2 id="active-subs-heading" className="text-[16px] font-medium text-[var(--ink-primary)]">
-              Active &amp; upcoming ({activeSubs.length})
-            </h2>
-            {activeSubs.length === 0 ? (
-              <Card className="p-4 text-[13px] text-[var(--ink-muted)]">No active trials or recurring charges.</Card>
-            ) : (
-              <Card className="overflow-hidden">
-                <ul className="divide-y divide-[var(--border-subtle)]" role="list">
-                  {activeSubs.map((s) => (
-                    <li
-                      key={s.id}
-                      className="flex flex-col gap-3 px-4 py-4 sm:flex-row sm:items-center sm:justify-between"
-                    >
-                      <div className="min-w-0">
-                        <div className="flex flex-wrap items-center gap-2">
-                          <span className="text-[14px] font-medium text-[var(--ink-primary)]">
-                            {s.service_name}
-                          </span>
-                          <Tag tone={s.status === 'trial_active' ? 'warn' : 'neutral'}>
-                            {s.status === 'trial_active' ? 'Free trial' : s.billing_cycle}
-                          </Tag>
-                          {s.high_risk_trial ? <Tag tone="danger">Within 72h</Tag> : null}
-                        </div>
-                        <p className="mt-1 text-[12px] text-[var(--ink-muted)]">
-                          {s.payment_method} · Next estimated charge {formatDateTime(s.next_charge_at)}
-                        </p>
-                      </div>
-                      <div className="flex flex-wrap items-center gap-2.5 shrink-0">
-                        <span className="font-mono-data text-[14px] font-medium text-[var(--ink-primary)]">
-                          {formatPaise(s.renewal_amount_paise, s.currency)}
-                        </span>
-                        <UrgencyBadge urgency={s.urgency} />
-                        {s.cancel_url ? (
-                          <a
-                            href={s.cancel_url}
-                            target="_blank"
-                            rel="noreferrer"
-                            className="inline-flex h-8 items-center gap-1 rounded-lg border border-[var(--border-strong)] px-2.5 text-[12px] font-medium text-[var(--ink-primary)] hover:bg-[var(--bg-subtle)]"
-                          >
-                            Cancel link
-                            <ExternalLink className="h-3.5 w-3.5" aria-hidden="true" />
-                          </a>
-                        ) : null}
-                        <Button size="sm" variant="secondary" onClick={() => setCancelTarget(s)}>
-                          Mark cancelled
-                        </Button>
-                      </div>
-                    </li>
-                  ))}
-                </ul>
-              </Card>
-            )}
-          </section>
+        <Card>
+          <ul className="divide-y divide-[var(--border-subtle)]" role="list">
+            {visibleSubs.map((s) => {
+              const pill = deriveStatusPill(s)
+              const suffix = CYCLE_SUFFIX[s.billing_cycle] || ''
+              const initial = (s.service_name.trim()[0] || '?').toUpperCase()
+              const isInactive = s.status === 'cancelled' || s.status === 'inactive'
 
-          {inactiveSubs.length > 0 ? (
-            <section aria-labelledby="inactive-subs-heading" className="space-y-3">
-              <h2 id="inactive-subs-heading" className="text-[16px] font-medium text-[var(--ink-primary)]">
-                Cancelled &amp; inactive ({inactiveSubs.length})
-              </h2>
-              <Card className="overflow-hidden">
-                <ul className="divide-y divide-[var(--border-subtle)]" role="list">
-                  {inactiveSubs.map((s) => (
-                    <li key={s.id} className="flex items-center justify-between gap-3 px-4 py-3.5">
-                      <div className="min-w-0">
-                        <div className="flex flex-wrap items-center gap-2">
-                          <span className="text-[14px] text-[var(--ink-secondary)]">{s.service_name}</span>
-                          <Tag>{s.status}</Tag>
-                        </div>
-                        <p className="text-[12px] text-[var(--ink-muted)]">
-                          {s.payment_method} · Reminders suppressed
-                        </p>
+              return (
+                <li
+                  key={s.id}
+                  className="flex flex-col gap-3 px-4 py-3.5 transition-colors duration-150 hover:bg-[var(--bg-subtle)]/50 sm:flex-row sm:items-center sm:justify-between sm:px-5"
+                >
+                  {/* Left: Monogram avatar + service name + cycle pill + metadata */}
+                  <div className="flex min-w-0 items-center gap-3">
+                    <span
+                      aria-hidden="true"
+                      className={`flex h-9 w-9 shrink-0 items-center justify-center rounded-lg border border-[var(--border-subtle)] bg-[var(--bg-subtle)] text-[13px] font-semibold uppercase ${
+                        isInactive ? 'text-[var(--ink-muted)]' : 'text-[var(--ink-primary)]'
+                      }`}
+                    >
+                      {initial}
+                    </span>
+                    <div className="min-w-0">
+                      <div className="flex flex-wrap items-center gap-2">
+                        <span
+                          className={`truncate text-[14px] font-medium ${
+                            isInactive ? 'text-[var(--ink-secondary)]' : 'text-[var(--ink-primary)]'
+                          }`}
+                        >
+                          {s.service_name}
+                        </span>
+                        <Tag>{CYCLE_LABEL[s.billing_cycle] || s.billing_cycle}</Tag>
                       </div>
-                      <button
-                        type="button"
-                        onClick={() => setDeleteTarget(s)}
-                        aria-label={`Delete ${s.service_name}`}
-                        className="rounded-md p-1.5 text-[var(--ink-muted)] hover:bg-[var(--bg-subtle)] hover:text-[var(--crit-ink)] cursor-pointer"
-                      >
-                        <Trash2 className="h-4 w-4" strokeWidth={1.5} />
-                      </button>
-                    </li>
-                  ))}
-                </ul>
-              </Card>
-            </section>
-          ) : null}
-        </div>
+                      <p className="mt-0.5 truncate text-[12px] text-[var(--ink-muted)]">
+                        {s.payment_method}
+                        {' · '}
+                        {isInactive
+                          ? 'Reminders paused'
+                          : `${pill.isPastDue ? 'Due ' : ''}${formatDateTime(s.next_charge_at)}`}
+                      </p>
+                    </div>
+                  </div>
+
+                  {/* Right: Bold price + single status pill + quick renew if past due + Edit + ... menu */}
+                  <div className="flex shrink-0 flex-wrap items-center gap-2 pl-12 sm:flex-nowrap sm:pl-0">
+                    <span className="font-mono-data text-[14px] font-semibold text-[var(--ink-primary)]">
+                      {formatPaise(s.renewal_amount_paise, s.currency)}
+                      {suffix ? (
+                        <span className="text-[12px] font-normal text-[var(--ink-muted)]">
+                          {suffix}
+                        </span>
+                      ) : null}
+                    </span>
+                    <Tag tone={pill.tone}>{pill.label}</Tag>
+                    {pill.isPastDue ? (
+                      <Button size="sm" variant="secondary" onClick={() => void handleMarkRenewed(s)}>
+                        Mark renewed
+                      </Button>
+                    ) : null}
+                    <button
+                      type="button"
+                      onClick={() => openEditModal(s)}
+                      aria-label={`Edit ${s.service_name}`}
+                      title="Edit subscription"
+                      className="flex h-8 w-8 items-center justify-center rounded-md text-[var(--ink-muted)] transition-colors duration-150 hover:bg-[var(--bg-subtle)] hover:text-[var(--ink-primary)] cursor-pointer"
+                    >
+                      <Pencil className="h-3.5 w-3.5" strokeWidth={1.7} />
+                    </button>
+                    <SubscriptionActionsMenu
+                      sub={s}
+                      onRenew={() => void handleMarkRenewed(s)}
+                      onCancel={() => setCancelTarget(s)}
+                      onDelete={() => setDeleteTarget(s)}
+                    />
+                  </div>
+                </li>
+              )
+            })}
+          </ul>
+        </Card>
       )}
+
+      {/* 4. Edit Subscription Modal */}
+      {editTarget ? (
+        <div className="fixed inset-0 z-50 flex items-center justify-center p-4">
+          <button
+            type="button"
+            aria-label="Close edit modal overlay"
+            className="fixed inset-0 bg-black/45"
+            onClick={() => setEditTarget(null)}
+          />
+          <div
+            role="dialog"
+            aria-modal="true"
+            aria-label="Edit subscription"
+            style={{ boxShadow: 'var(--card-highlight)' }}
+            className="cg-fade-up relative z-10 w-full max-w-[540px] max-h-[90dvh] overflow-y-auto rounded-xl border border-[var(--border-strong)] bg-[var(--bg-surface)] p-5 shadow-xl sm:p-6"
+          >
+            <div className="mb-4 flex items-center justify-between gap-3">
+              <h2 className="text-[16px] font-semibold text-[var(--ink-primary)]">
+                Edit subscription
+              </h2>
+              <button
+                type="button"
+                onClick={() => setEditTarget(null)}
+                aria-label="Close Edit subscription"
+                className="rounded-md p-1.5 text-[var(--ink-muted)] transition-colors duration-150 hover:bg-[var(--bg-subtle)] hover:text-[var(--ink-primary)] cursor-pointer"
+              >
+                <X className="h-4 w-4" strokeWidth={1.7} />
+              </button>
+            </div>
+
+            <form onSubmit={handleSaveEdit} noValidate className="space-y-4">
+              {editError ? <NoticeBanner tone="danger">{editError}</NoticeBanner> : null}
+
+              <div className="grid grid-cols-1 items-start gap-4 sm:grid-cols-2">
+                <Field id="edit-sub-name" label="Service name" required>
+                  <Input
+                    id="edit-sub-name"
+                    value={editName}
+                    onChange={(e) => setEditName(e.target.value)}
+                  />
+                </Field>
+                <Field id="edit-sub-amount" label="Amount" required>
+                  <div className="relative">
+                    <span
+                      aria-hidden="true"
+                      className="pointer-events-none absolute left-3 top-1/2 -translate-y-1/2 text-[14px] text-[var(--ink-muted)]"
+                    >
+                      {CURRENCY_SYMBOLS[editTarget.currency.toUpperCase()] || currencySymbol}
+                    </span>
+                    <Input
+                      id="edit-sub-amount"
+                      inputMode="decimal"
+                      value={editAmount}
+                      onChange={(e) => setEditAmount(e.target.value)}
+                      className="font-mono-data pl-7"
+                    />
+                  </div>
+                </Field>
+                <Field id="edit-sub-cycle" label="Billing cycle">
+                  <Select
+                    id="edit-sub-cycle"
+                    value={editCycle}
+                    onChange={(e) => {
+                      const next = e.target.value as BillingCycle
+                      setEditCycle(next)
+                      if (next === 'trial') setEditIsTrial(true)
+                    }}
+                  >
+                    <option value="monthly">Monthly</option>
+                    <option value="quarterly">Quarterly</option>
+                    <option value="yearly">Yearly</option>
+                    <option value="custom">Custom</option>
+                    <option value="trial">Free trial</option>
+                  </Select>
+                </Field>
+                <Field id="edit-sub-method" label="Payment method">
+                  <Select
+                    id="edit-sub-method"
+                    value={editMethod}
+                    onChange={(e) => setEditMethod(e.target.value)}
+                  >
+                    {!PAYMENT_METHODS.includes(editMethod as (typeof PAYMENT_METHODS)[number]) && editMethod ? (
+                      <option value={editMethod}>{editMethod}</option>
+                    ) : null}
+                    {PAYMENT_METHODS.map((method) => (
+                      <option key={method} value={method}>
+                        {method}
+                      </option>
+                    ))}
+                  </Select>
+                </Field>
+              </div>
+
+              <Field id="edit-sub-date" label="Next charge date & time" required>
+                <DateTimePicker
+                  id="edit-sub-date"
+                  value={editNextCharge}
+                  onChange={setEditNextCharge}
+                />
+              </Field>
+
+              {editTarget.status !== 'cancelled' && editTarget.status !== 'inactive' ? (
+                <div className="flex items-center justify-between gap-4 rounded-lg border border-[var(--border-subtle)] bg-[var(--bg-subtle)] px-3.5 py-2.5">
+                  <label
+                    htmlFor="edit-sub-trial"
+                    className="text-[13px] font-medium text-[var(--ink-primary)] cursor-pointer"
+                  >
+                    Free trial
+                  </label>
+                  <button
+                    id="edit-sub-trial"
+                    type="button"
+                    role="switch"
+                    aria-checked={editIsTrial}
+                    onClick={() =>
+                      setEditIsTrial((v) => {
+                        const next = !v
+                        if (next) setEditCycle('trial')
+                        else if (editCycle === 'trial') setEditCycle('monthly')
+                        return next
+                      })
+                    }
+                    className={`relative inline-flex h-6 w-11 shrink-0 items-center rounded-full border transition-colors duration-200 cursor-pointer ${
+                      editIsTrial
+                        ? 'border-[var(--accent)] bg-[var(--accent)]'
+                        : 'border-[var(--border-strong)] bg-[var(--ring-track)]'
+                    }`}
+                  >
+                    <span
+                      aria-hidden="true"
+                      className={`pointer-events-none inline-block h-4 w-4 rounded-full bg-white shadow-sm transition-transform duration-200 ease-[cubic-bezier(0.22,1,0.36,1)] ${
+                        editIsTrial ? 'translate-x-5' : 'translate-x-0.5'
+                      }`}
+                    />
+                  </button>
+                </div>
+              ) : null}
+
+              <Field id="edit-sub-url" label="Cancel URL">
+                <Input
+                  id="edit-sub-url"
+                  type="url"
+                  value={editCancelUrl}
+                  onChange={(e) => setEditCancelUrl(e.target.value)}
+                  placeholder="https://provider.example.com/cancel"
+                />
+              </Field>
+
+              <Field id="edit-sub-notes" label="Notes">
+                <Textarea
+                  id="edit-sub-notes"
+                  rows={2}
+                  value={editNotes}
+                  onChange={(e) => setEditNotes(e.target.value)}
+                />
+              </Field>
+
+              <div className="flex justify-end gap-2 pt-2">
+                <Button variant="secondary" onClick={() => setEditTarget(null)}>
+                  Cancel
+                </Button>
+                <Button type="submit" loading={editSaving}>
+                  Save changes
+                </Button>
+              </div>
+            </form>
+          </div>
+        </div>
+      ) : null}
 
       <ConfirmDialog
         open={cancelTarget !== null}

@@ -3,7 +3,7 @@ export type DateBasis = 'purchase_date' | 'delivery_date' | 'activation_date' | 
 export type ReturnPolicyType = 'return' | 'replacement' | 'exchange' | 'unknown'
 export type CoverageSourceType = 'document' | 'user_entered' | 'manufacturer_confirmed'
 export type CoverageStatus = 'active' | 'expiring_soon' | 'expired' | 'claimed' | 'void'
-export type BillingCycle = 'trial' | 'monthly' | 'yearly' | 'other'
+export type BillingCycle = 'trial' | 'monthly' | 'quarterly' | 'yearly' | 'custom' | 'other'
 export type SubscriptionStatus = 'trial_active' | 'paid_active' | 'cancelled' | 'inactive'
 
 export interface User {
