@@ -630,7 +630,10 @@ describe('ClaimGuard UI', () => {
     render(<App />)
 
     expect(await screen.findByText(/set up your protection score/i)).toBeInTheDocument()
+    expect(screen.getByText('Coverage health, weekly alerts, and spending trends.')).toBeInTheDocument()
     expect(screen.getByText(/no activity this week/i)).toBeInTheDocument()
+    expect(screen.getAllByRole('link', { name: /upload invoice/i })).toHaveLength(1)
+    expect(screen.getByRole('link', { name: /add subscription/i })).toBeInTheDocument()
     expect(screen.getAllByText('N/A').length).toBeGreaterThanOrEqual(2)
     expect(screen.queryByText('100')).not.toBeInTheDocument()
     window.history.pushState({}, '', '/')

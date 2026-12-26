@@ -18,7 +18,7 @@ import type {
 } from '../api/types'
 import { useAuth } from '../app/AuthContext'
 import { ProtectionAnalyticsSection } from '../components/ProtectionAnalytics'
-import { Card, EmptyState, NoticeBanner, PageHeader, SkeletonRows, Tag } from '../components/ui'
+import { Card, NoticeBanner, PageHeader, SkeletonRows, Tag } from '../components/ui'
 import { formatPaise } from '../lib/format'
 
 export function InsightsPage() {
@@ -59,8 +59,8 @@ export function InsightsPage() {
 
   if (loading) {
     return (
-      <div className="space-y-6">
-        <PageHeader title="Insights" subtitle="Purchase spending, warranty coverage, and subscription commitments from your saved records." />
+      <div className="space-y-5">
+        <PageHeader title="Insights" subtitle="Coverage health, weekly alerts, and spending trends." />
         <SkeletonRows count={4} />
       </div>
     )
@@ -69,10 +69,10 @@ export function InsightsPage() {
   const maxCat = Math.max(1, ...(spending?.by_category.map((c) => c.amount_paise) || [1]))
 
   return (
-    <div className="space-y-6">
+    <div className="space-y-5">
       <PageHeader
         title="Insights"
-        subtitle="Totals calculated directly from your persisted purchases, warranties, and subscriptions."
+        subtitle="Coverage health, weekly alerts, and spending trends."
       />
 
       {error ? <NoticeBanner tone="danger">{error}</NoticeBanner> : null}
@@ -80,11 +80,15 @@ export function InsightsPage() {
       <ProtectionAnalyticsSection overview={protection} loading={loading} currency={currency} />
 
       {overview && overview.total_purchases === 0 && overview.active_subscriptions === 0 ? (
-        <EmptyState
-          icon={<BarChart3 className="h-8 w-8" strokeWidth={1.3} />}
-          title="No spending data yet"
-          description="Add purchases and subscriptions to see real monthly spending, category totals, and warranty coverage."
-        />
+        <Card className="flex flex-col items-center justify-center px-6 py-7 text-center">
+          <BarChart3 className="h-7 w-7 text-[var(--ink-muted)]" strokeWidth={1.3} aria-hidden="true" />
+          <h3 className="mt-2.5 text-[15px] font-medium text-[var(--ink-primary)]">
+            No spending data yet
+          </h3>
+          <p className="mt-1 max-w-md text-[13px] text-[var(--ink-muted)]">
+            Add purchases and subscriptions to see monthly spending, category totals, and warranty coverage.
+          </p>
+        </Card>
       ) : (
         <>
           <section className="grid grid-cols-2 gap-3 lg:grid-cols-4" aria-label="Insights KPIs">

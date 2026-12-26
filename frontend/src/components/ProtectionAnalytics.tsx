@@ -72,9 +72,9 @@ export function ProtectionAnalyticsSection({
   const report = overview?.weekly_report
 
   return (
-    <div className="grid grid-cols-1 gap-5 lg:grid-cols-12">
+    <div className="grid grid-cols-1 items-start gap-5 lg:grid-cols-12">
       {/* Purchase Protection Score */}
-      <Card className="flex flex-col justify-between gap-5 p-5 lg:col-span-7">
+      <Card className="flex flex-col gap-4 p-5 lg:col-span-7">
         <div>
           <div className="flex flex-wrap items-center justify-between gap-2">
             <h2 className="text-[16px] font-semibold text-[var(--ink-primary)]">
@@ -130,11 +130,11 @@ export function ProtectionAnalyticsSection({
                 </div>
               </div>
 
-              <div className="space-y-2">
+              <div className="divide-y divide-[var(--border-subtle)] border-t border-[var(--border-subtle)]">
                 {score.breakdown.map((metric) => (
                   <div
                     key={metric.key}
-                    className="flex items-center justify-between gap-3 rounded-lg border border-[var(--border-subtle)] px-3.5 py-2 text-[13px]"
+                    className="flex items-center justify-between gap-3 py-2 text-[13px]"
                   >
                     <div className="min-w-0">
                       <span className="font-medium text-[var(--ink-primary)]">{metric.label}</span>
@@ -226,7 +226,7 @@ export function ProtectionAnalyticsSection({
       </Card>
 
       {/* Weekly Protection Report */}
-      <Card className="flex flex-col justify-between gap-4 p-5 lg:col-span-5">
+      <Card className="flex flex-col gap-4 p-5 lg:col-span-5">
         <div className="space-y-4">
           <div className="flex items-start justify-between gap-2">
             <div className="min-w-0">
@@ -269,16 +269,10 @@ export function ProtectionAnalyticsSection({
               <p className="mt-1 text-[12px] leading-relaxed text-[var(--ink-secondary)]">
                 Upload an invoice or add a subscription to see weekly alerts.
               </p>
-              <div className="mt-4 flex flex-wrap justify-center gap-2">
-                <Link
-                  to="/purchases/new?tab=upload"
-                  className="inline-flex h-8 items-center gap-1.5 rounded-lg border border-[var(--border-strong)] bg-[var(--bg-secondary-btn)] px-3 text-[12px] font-medium text-[var(--ink-primary)] hover:bg-[var(--bg-hover)]"
-                >
-                  Upload invoice
-                </Link>
+              <div className="mt-4 flex justify-center">
                 <Link
                   to="/subscriptions"
-                  className="inline-flex h-8 items-center gap-1.5 rounded-lg border border-[var(--border-subtle)] bg-transparent px-3 text-[12px] font-medium text-[var(--ink-secondary)] hover:bg-[var(--bg-hover)] hover:text-[var(--ink-primary)]"
+                  className="inline-flex h-8 items-center gap-1.5 rounded-lg border border-[var(--border-strong)] bg-[var(--bg-secondary-btn)] px-3 text-[12px] font-medium text-[var(--ink-primary)] hover:bg-[var(--bg-hover)]"
                 >
                   Add subscription
                 </Link>
