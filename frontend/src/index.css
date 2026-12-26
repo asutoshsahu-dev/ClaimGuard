@@ -299,20 +299,20 @@ html[data-theme="dark"] {
 
 @keyframes cg-progress-glide {
   0% {
-    transform: translate3d(-105%, 0, 0);
+    transform: translate3d(0%, 0, 0);
   }
   100% {
-    transform: translate3d(270%, 0, 0);
+    transform: translate3d(257%, 0, 0);
   }
 }
 
 @keyframes cg-skeleton-breath {
   0%,
   100% {
-    opacity: 0.55;
+    opacity: 0.65;
   }
   50% {
-    opacity: 0.95;
+    opacity: 1;
   }
 }
 
@@ -396,10 +396,10 @@ html[data-theme="dark"] {
   top: 0;
   bottom: 0;
   left: 0;
-  width: 38%;
+  width: 28%;
   border-radius: 9999px;
   background-color: var(--accent);
-  animation: cg-progress-glide 1.35s cubic-bezier(0.4, 0, 0.2, 1) infinite;
+  animation: cg-progress-glide 2.2s ease-in-out infinite alternate;
 }
 
 .cg-progress-fill {
@@ -410,8 +410,12 @@ html[data-theme="dark"] {
 }
 
 .cg-skeleton {
-  background-color: var(--ring-track);
-  animation: cg-skeleton-breath 1.5s ease-in-out infinite;
+  background-color: #e4dfd7;
+  animation: cg-skeleton-breath 1.6s ease-in-out infinite;
+}
+
+html[data-theme="dark"] .cg-skeleton {
+  background-color: #2c2c31;
 }
 
 .cg-check-draw {

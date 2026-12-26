@@ -88,16 +88,11 @@ export function DashboardPage() {
   const load = useCallback(async () => {
     setError(null)
     try {
-      const [s, t, i, subList] = await Promise.all([
-        api.summary(),
-        api.timeline({ includeExpired: true }),
-        api.listItems({ pageSize: 4 }),
-        api.listSubscriptions(),
-      ])
-      setSummary(s)
-      setAllEvents(t)
-      setItems(i.data)
-      setSubs(subList)
+      const boot = await api.dashboardBootstrap()
+      setSummary(boot.summary)
+      setAllEvents(boot.timeline)
+      setItems(boot.recent_items)
+      setSubs(boot.subscriptions)
     } catch (err) {
       setError(err instanceof ApiError ? err.message : 'Could not load dashboard.')
     } finally {
@@ -449,11 +444,18 @@ export function DashboardPage() {
         <aside className="min-w-0 space-y-5">
           {loading && !summary && !checklistDismissed ? (
             <Card className="p-4">
-              <div className="space-y-2.5" role="status" aria-busy="true" aria-label="Loading checklist">
-                <div className="cg-skeleton h-3.5 w-1/2 rounded" />
+              <div className="space-y-3" role="status" aria-busy="true" aria-label="Loading checklist">
+                <div className="space-y-1.5">
+                  <div className="cg-skeleton h-3.5 w-28 rounded" />
+                  <div className="cg-skeleton h-2.5 w-20 rounded" />
+                </div>
                 <div className="cg-skeleton h-1.5 w-full rounded-full" />
-                <div className="cg-skeleton h-3 w-4/5 rounded" />
-                <div className="cg-skeleton h-3 w-3/4 rounded" />
+                <div className="space-y-2.5 pt-0.5">
+                  <div className="cg-skeleton h-3.5 w-4/5 rounded" />
+                  <div className="cg-skeleton h-3.5 w-3/4 rounded" />
+                  <div className="cg-skeleton h-3.5 w-5/6 rounded" />
+                  <div className="cg-skeleton h-3.5 w-2/3 rounded" />
+                </div>
               </div>
             </Card>
           ) : showChecklist ? (

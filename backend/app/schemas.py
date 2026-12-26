@@ -462,6 +462,13 @@ class DashboardSummary(BaseModel):
     ai_status: dict[str, bool | str]
 
 
+class DashboardBootstrapOut(BaseModel):
+    summary: DashboardSummary
+    timeline: list[TimelineEvent]
+    recent_items: list[ItemOut]
+    subscriptions: list[SubscriptionOut]
+
+
 # --- Notifications ---
 
 

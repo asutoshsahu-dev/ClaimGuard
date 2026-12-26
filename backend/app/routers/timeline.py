@@ -5,8 +5,12 @@ from app.config import Settings, get_settings
 from app.database import get_db
 from app.dependencies import get_current_user
 from app.models import User
-from app.schemas import DashboardSummary, TimelineEvent
-from app.services.timeline_service import build_dashboard_summary, build_timeline_events
+from app.schemas import DashboardBootstrapOut, DashboardSummary, TimelineEvent
+from app.services.timeline_service import (
+    build_dashboard_bootstrap,
+    build_dashboard_summary,
+    build_timeline_events,
+)
 
 router = APIRouter(tags=["timeline"])
 
@@ -41,6 +45,15 @@ def get_dashboard_summary(
     settings: Settings = Depends(get_settings),
 ) -> DashboardSummary:
     return build_dashboard_summary(db, current_user, settings)
+
+
+@router.get("/dashboard/bootstrap", response_model=DashboardBootstrapOut)
+def get_dashboard_bootstrap(
+    current_user: User = Depends(get_current_user),
+    db: Session = Depends(get_db),
+    settings: Settings = Depends(get_settings),
+) -> DashboardBootstrapOut:
+    return build_dashboard_bootstrap(db, current_user, settings)
 
 
 @router.get("/dashboard/protection-overview")

@@ -142,6 +142,53 @@ describe('ClaimGuard UI', () => {
             { status: 200, headers: { 'Content-Type': 'application/json' } },
           )
         }
+        if (url.endsWith('/api/v1/dashboard/bootstrap')) {
+          return new Response(
+            JSON.stringify({
+              summary: {
+                returns_closing_soon: 1,
+                warranties_active: 3,
+                trials_charging_soon: 1,
+                trial_amount_at_risk_paise: 69900,
+                unread_notifications: 2,
+                total_purchases: 3,
+                total_documents: 2,
+                onboarding: {
+                  has_purchase: true,
+                  has_document: true,
+                  has_warranty: true,
+                  has_subscription: true,
+                },
+                ai_status: {
+                  llm_enabled: false,
+                  llm_provider: 'heuristic_fallback',
+                  embeddings_enabled: false,
+                  ocr_available: false,
+                  email_enabled: false,
+                },
+              },
+              timeline: [
+                {
+                  event_type: 'return',
+                  target_id: 'item-1',
+                  item_id: 'item-1',
+                  title: 'Gel-Kayano 31 — Return window',
+                  subtitle: 'StrideKart',
+                  deadline_date: '2026-12-26',
+                  days_remaining: 1,
+                  urgency: 'CRITICAL',
+                  status: 'active',
+                  source_label: 'Policy note',
+                  amount_paise: 1299900,
+                  action_url: '/purchases/item-1',
+                },
+              ],
+              recent_items: [],
+              subscriptions: [],
+            }),
+            { status: 200, headers: { 'Content-Type': 'application/json' } },
+          )
+        }
         if (url.endsWith('/api/v1/dashboard/summary')) {
           return new Response(
             JSON.stringify({
@@ -320,6 +367,53 @@ describe('ClaimGuard UI', () => {
             { status: 200, headers: { 'Content-Type': 'application/json' } },
           )
         }
+        if (url.endsWith('/api/v1/dashboard/bootstrap')) {
+          return new Response(
+            JSON.stringify({
+              summary: {
+                returns_closing_soon: 1,
+                warranties_active: 3,
+                trials_charging_soon: 1,
+                trial_amount_at_risk_paise: 69900,
+                unread_notifications: 2,
+                total_purchases: 3,
+                total_documents: 2,
+                onboarding: {
+                  has_purchase: true,
+                  has_document: true,
+                  has_warranty: true,
+                  has_subscription: true,
+                },
+                ai_status: {
+                  llm_enabled: false,
+                  llm_provider: 'heuristic_fallback',
+                  embeddings_enabled: false,
+                  ocr_available: false,
+                  email_enabled: false,
+                },
+              },
+              timeline: [
+                {
+                  event_type: 'return',
+                  target_id: 'item-1',
+                  item_id: 'item-1',
+                  title: 'Gel-Kayano 31 — Return window',
+                  subtitle: 'StrideKart',
+                  deadline_date: '2026-12-26',
+                  days_remaining: 1,
+                  urgency: 'CRITICAL',
+                  status: 'active',
+                  source_label: 'Policy note',
+                  amount_paise: 1299900,
+                  action_url: '/purchases/item-1',
+                },
+              ],
+              recent_items: [],
+              subscriptions: [],
+            }),
+            { status: 200, headers: { 'Content-Type': 'application/json' } },
+          )
+        }
         if (url.endsWith('/api/v1/dashboard/summary')) {
           return new Response(
             JSON.stringify({
@@ -486,6 +580,27 @@ describe('ClaimGuard UI', () => {
                 narrative_source: 'rules',
                 llm_used: false,
               },
+            }),
+            { status: 200, headers: { 'Content-Type': 'application/json' } },
+          )
+        }
+        if (url.endsWith('/api/v1/dashboard/bootstrap')) {
+          return new Response(
+            JSON.stringify({
+              summary: {
+                returns_closing_soon: 0,
+                warranties_active: 0,
+                trials_charging_soon: 0,
+                trial_amount_at_risk_paise: 0,
+                unread_notifications: 0,
+                total_purchases: 0,
+                total_documents: 0,
+                onboarding: { has_purchase: false, has_document: false, has_warranty: false, has_subscription: false },
+                ai_status: { llm_enabled: false, llm_provider: 'heuristic', embeddings_enabled: false, ocr_available: false, email_enabled: false },
+              },
+              timeline: [],
+              recent_items: [],
+              subscriptions: [],
             }),
             { status: 200, headers: { 'Content-Type': 'application/json' } },
           )
@@ -2131,6 +2246,27 @@ describe('ClaimGuard UI', () => {
               email_notifications_enabled: false,
               reminder_days_json: [30, 7, 3, 1, 0],
               created_at: '2026-12-26T00:00:00Z',
+            }),
+            { status: 200, headers: { 'Content-Type': 'application/json' } },
+          )
+        }
+        if (url.endsWith('/api/v1/dashboard/bootstrap')) {
+          return new Response(
+            JSON.stringify({
+              summary: {
+                returns_closing_soon: 0,
+                warranties_active: 0,
+                trials_charging_soon: 0,
+                trial_amount_at_risk_paise: 0,
+                unread_notifications: 0,
+                total_purchases: 0,
+                total_documents: 0,
+                onboarding: { has_purchase: false, has_document: false, has_warranty: false, has_subscription: false },
+                ai_status: { llm_enabled: false, llm_provider: 'heuristic', embeddings_enabled: false, ocr_available: false, email_enabled: false },
+              },
+              timeline: [],
+              recent_items: [],
+              subscriptions: [],
             }),
             { status: 200, headers: { 'Content-Type': 'application/json' } },
           )

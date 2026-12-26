@@ -246,6 +246,13 @@ export interface DashboardSummary {
   }
 }
 
+export interface DashboardBootstrap {
+  summary: DashboardSummary
+  timeline: TimelineEvent[]
+  recent_items: Item[]
+  subscriptions: Subscription[]
+}
+
 export interface NotificationItem {
   id: string
   target_type: string

@@ -6,6 +6,7 @@ import type {
   AuthResponse,
   ClaimPack,
   CoverageInput,
+  DashboardBootstrap,
   DashboardSummary,
   DocumentExtractionResponse,
   DocumentRecord,
@@ -47,6 +48,12 @@ export function peekApiCache<T>(path: string): T | null {
   if (!token) return null
   const entry = _getCache.get(`${token}::${path}`)
   return entry ? (entry.data as T) : null
+}
+
+export function seedApiCache(path: string, data: unknown): void {
+  const token = getStoredToken()
+  if (!token) return
+  _getCache.set(`${token}::${path}`, { data, fetchedAt: Date.now() })
 }
 
 export function isApiCacheFresh(path: string, maxAgeMs: number): boolean {
@@ -190,6 +197,20 @@ export const api = {
 
   // Dashboard & Timeline
   summary: () => request<DashboardSummary>('/dashboard/summary'),
+  dashboardBootstrap: async () => {
+    const data = await request<DashboardBootstrap>('/dashboard/bootstrap')
+    seedApiCache('/dashboard/summary', data.summary)
+    seedApiCache('/timeline', data.timeline)
+    seedApiCache('/subscriptions', data.subscriptions)
+    seedApiCache('/items?page_size=4', {
+      data: data.recent_items,
+      page: 1,
+      page_size: 4,
+      total: data.summary.total_purchases,
+      total_pages: Math.max(1, Math.ceil(data.summary.total_purchases / 4)),
+    })
+    return data
+  },
   protectionOverview: () => request<ProtectionOverview>('/dashboard/protection-overview'),
   timeline: (params?: { includeExpired?: boolean; eventType?: string }) => {
     const qs = new URLSearchParams()

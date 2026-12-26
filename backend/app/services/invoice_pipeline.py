@@ -149,7 +149,7 @@ def _prepare_image_for_vision(img: Image.Image, max_dim: int = 1600) -> bytes:
     if max(rgb.size) > max_dim:
         rgb.thumbnail((max_dim, max_dim), Image.Resampling.LANCZOS)
     buf = io.BytesIO()
-    rgb.save(buf, format="JPEG", quality=82, optimize=True)
+    rgb.save(buf, format="JPEG", quality=82)
     return buf.getvalue()
 
 
@@ -172,7 +172,7 @@ def _run_vision_ocr_on_image_bytes(image_bytes: bytes, settings: Settings) -> st
                 json={
                     "model": settings.active_vision_model,
                     "temperature": 0,
-                    "max_tokens": 2048,
+                    "max_tokens": 1024,
                     "messages": [
                         {
                             "role": "system",
