@@ -318,7 +318,7 @@ export function EmptyState({
 /**
  * Restrained loading indicator replacing skeleton shimmer placeholders per design rules.
  */
-export function LoadingIndicator({ label = 'Loading...' }: { label?: string }) {
+function LoadingIndicator({ label = 'Loading...' }: { label?: string }) {
   return (
     <div
       role="status"

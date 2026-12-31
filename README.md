@@ -223,7 +223,6 @@ flowchart LR
 
 ```text
 ClaimGuard/
-├── CLAIMGUARD_AI_BUILD_BLUEPRINT.md      # Product & engineering specification
 ├── LICENSE                               # MIT License
 ├── README.md                             # Setup, recovery & architecture guide
 ├── .env.example                          # Documented environment placeholders

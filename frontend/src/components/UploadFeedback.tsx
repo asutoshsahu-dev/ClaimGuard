@@ -4,7 +4,7 @@ import { ApiError } from '../api/client'
 import type { InvoiceExtraction } from '../api/types'
 import { Button } from './ui'
 
-export type UploadPhase = 'idle' | 'uploading' | 'extracting' | 'success' | 'error'
+type UploadPhase = 'idle' | 'uploading' | 'extracting' | 'success' | 'error'
 
 export interface UploadToastState {
   tone: 'success' | 'error'
@@ -32,7 +32,7 @@ export function AnimatedCheckmark({ className = 'h-4 w-4' }: { className?: strin
   )
 }
 
-export const EXTRACTION_FIELD_LABELS: Record<string, string> = {
+const EXTRACTION_FIELD_LABELS: Record<string, string> = {
   merchant: 'Merchant',
   invoice_number: 'Invoice number',
   purchase_date: 'Purchase date',
@@ -53,7 +53,7 @@ function replaceRawFieldKeys(text: string): string {
   )
 }
 
-export interface ExtractionNoticeSummary {
+interface ExtractionNoticeSummary {
   kind: 'empty' | 'partial' | 'other'
   message: string
   fields: string[]
