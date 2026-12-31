@@ -17,7 +17,8 @@ import {
   Trash2,
   Upload,
   X,
-} from 'lucide-react'
+} from '../components/icons'
+import { useToast } from '../components/ToastContext'
 import { api, ApiError } from '../api/client'
 import type { CoverageStatus, DocumentRecord, Item, WarrantyCoverage } from '../api/types'
 import { DocumentPreviewModal } from '../components/DocumentPreviewModal'
@@ -93,7 +94,7 @@ function CopyButton({ value, label }: { value: string; label: string }) {
       onClick={() => void handleCopy()}
       aria-label={copied ? `${label} copied` : `Copy ${label}`}
       title={copied ? 'Copied' : `Copy ${label}`}
-      className="inline-flex h-6 w-6 shrink-0 items-center justify-center rounded-md text-[var(--ink-muted)] transition-colors duration-150 hover:bg-[var(--bg-subtle)] hover:text-[var(--ink-primary)] cursor-pointer"
+      className="inline-flex h-6 w-6 shrink-0 items-center justify-center rounded-[2px] text-[var(--ink-muted)] transition-colors duration-150 hover:bg-[var(--bg-subtle)] hover:text-[var(--ink-primary)] cursor-pointer"
     >
       {copied ? (
         <Check className="h-3.5 w-3.5 text-[var(--success-icon)]" strokeWidth={2} aria-hidden="true" />
@@ -138,16 +139,15 @@ function Modal({
         role="dialog"
         aria-modal="true"
         aria-label={title}
-        style={{ boxShadow: 'var(--card-highlight)' }}
-        className="cg-fade-up relative z-10 w-full max-w-[540px] max-h-[92dvh] overflow-y-auto rounded-xl border border-[var(--border-strong)] bg-[var(--bg-surface)] p-5 pb-[max(1.25rem,env(safe-area-inset-bottom))] shadow-xl sm:p-6"
+        className="cg-fade-up relative z-10 w-full max-w-[540px] max-h-[92dvh] overflow-y-auto rounded-[2px] border border-[var(--border-strong)] bg-[var(--bg-surface)] p-5 pb-[max(1.25rem,env(safe-area-inset-bottom))] sm:p-6"
       >
         <div className="mb-4 flex items-center justify-between gap-3">
-          <h2 className="text-[16px] font-semibold text-[var(--ink-primary)]">{title}</h2>
+          <h2 className="text-[1rem] font-semibold text-[var(--ink-primary)]">{title}</h2>
           <button
             type="button"
             onClick={onClose}
             aria-label={`Close ${title}`}
-            className="rounded-md p-1.5 text-[var(--ink-muted)] transition-colors duration-150 hover:bg-[var(--bg-subtle)] hover:text-[var(--ink-primary)] cursor-pointer"
+            className="rounded-[2px] p-1.5 text-[var(--ink-muted)] transition-colors duration-150 hover:bg-[var(--bg-subtle)] hover:text-[var(--ink-primary)] cursor-pointer"
           >
             <X className="h-4 w-4" strokeWidth={1.7} />
           </button>
@@ -175,6 +175,7 @@ const CURRENCY_SYMBOLS: Record<string, string> = {
 export function PurchaseDetailPage() {
   const { itemId } = useParams<{ itemId: string }>()
   const navigate = useNavigate()
+  const { showToast } = useToast()
   const [item, setItem] = useState<Item | null>(null)
   const [docs, setDocs] = useState<DocumentRecord[]>([])
   const [loading, setLoading] = useState(true)
@@ -425,9 +426,18 @@ export function PurchaseDetailPage() {
   const handleArchiveToggle = async () => {
     if (!item) return
     setMenuOpen(false)
+    const targetId = item.id
+    const nextArchived = !item.archived_at
     try {
-      await api.updateItem(item.id, { archived: !item.archived_at })
+      await api.updateItem(targetId, { archived: nextArchived })
       await load()
+      showToast(nextArchived ? 'Purchase archived.' : 'Purchase restored.', {
+        tone: 'success',
+        actionLabel: 'Undo',
+        onAction: () => {
+          void api.updateItem(targetId, { archived: !nextArchived }).then(() => load())
+        },
+      })
     } catch (err) {
       setError(err instanceof ApiError ? err.message : 'Could not update archive status.')
     }
@@ -497,7 +507,7 @@ export function PurchaseDetailPage() {
     return (
       <div className="space-y-4">
         <NoticeBanner tone="danger">{error || 'Purchase not found.'}</NoticeBanner>
-        <Link to="/purchases" className="text-[14px] font-medium text-[var(--accent-ink)] hover:underline">
+        <Link to="/purchases" className="text-[0.875rem] font-medium text-[var(--accent-ink)] hover:underline">
           Back to purchases
         </Link>
       </div>
@@ -511,7 +521,7 @@ export function PurchaseDetailPage() {
       <div>
         <Link
           to="/purchases"
-          className="inline-flex items-center gap-1.5 text-[13px] text-[var(--ink-secondary)] transition-colors duration-150 hover:text-[var(--ink-primary)]"
+          className="inline-flex items-center gap-1.5 text-[0.8125rem] text-[var(--ink-secondary)] transition-colors duration-150 hover:text-[var(--ink-primary)]"
         >
           <ArrowLeft className="h-4 w-4" aria-hidden="true" />
           <span>Purchases</span>
@@ -529,7 +539,7 @@ export function PurchaseDetailPage() {
           <div className="flex w-full flex-wrap items-center gap-2 sm:w-auto">
             <Link
               to={`/purchases/${item.id}/claim-pack`}
-              className="inline-flex h-9 items-center gap-2 rounded-lg bg-[var(--btn-primary-bg)] px-3.5 text-[13px] font-medium text-[var(--btn-primary-ink)] transition-colors duration-150 hover:bg-[var(--btn-primary-hover)]"
+              className="inline-flex h-9 items-center gap-2 rounded-[2px] bg-[var(--btn-primary-bg)] px-3.5 text-[0.8125rem] font-medium text-[var(--btn-primary-ink)] transition-colors duration-150 hover:bg-[var(--btn-primary-hover)]"
             >
               <FileText className="h-4 w-4" strokeWidth={1.6} aria-hidden="true" />
               <span>Generate claim pack</span>
@@ -545,7 +555,7 @@ export function PurchaseDetailPage() {
                 aria-expanded={menuOpen}
                 aria-label="More purchase actions"
                 onClick={() => setMenuOpen((v) => !v)}
-                className="flex h-9 w-9 items-center justify-center rounded-lg border border-[var(--border-strong)] bg-[var(--bg-secondary-btn)] text-[var(--ink-secondary)] transition-colors duration-150 hover:bg-[var(--bg-hover)] hover:text-[var(--ink-primary)] cursor-pointer"
+                className="flex h-9 w-9 items-center justify-center rounded-[2px] border border-[var(--border-strong)] bg-[var(--bg-secondary-btn)] text-[var(--ink-secondary)] transition-colors duration-150 hover:bg-[var(--bg-hover)] hover:text-[var(--ink-primary)] cursor-pointer"
               >
                 <MoreHorizontal className="h-4 w-4" strokeWidth={1.7} aria-hidden="true" />
               </button>
@@ -553,13 +563,13 @@ export function PurchaseDetailPage() {
                 <div
                   role="menu"
                   aria-label="Purchase actions"
-                  className="cg-fade-up absolute right-0 z-30 mt-1.5 w-[168px] overflow-hidden rounded-lg border border-[var(--border-strong)] bg-[var(--bg-surface)] py-1 shadow-lg"
+                  className="cg-fade-up absolute right-0 z-30 mt-1.5 w-[168px] overflow-hidden rounded-[2px] border border-[var(--border-strong)] bg-[var(--bg-surface)] py-1"
                 >
                   <button
                     type="button"
                     role="menuitem"
                     onClick={handleArchiveToggle}
-                    className="flex w-full items-center gap-2.5 px-3 py-1.5 text-left text-[13px] text-[var(--ink-secondary)] transition-colors duration-100 hover:bg-[var(--bg-subtle)] hover:text-[var(--ink-primary)] cursor-pointer"
+                    className="flex w-full items-center gap-2.5 px-3 py-1.5 text-left text-[0.8125rem] text-[var(--ink-secondary)] transition-colors duration-100 hover:bg-[var(--bg-subtle)] hover:text-[var(--ink-primary)] cursor-pointer"
                   >
                     {item.archived_at ? (
                       <ArchiveRestore className="h-3.5 w-3.5 shrink-0" strokeWidth={1.6} aria-hidden="true" />
@@ -576,7 +586,7 @@ export function PurchaseDetailPage() {
                       setMenuOpen(false)
                       setConfirmDelete(true)
                     }}
-                    className="flex w-full items-center gap-2.5 px-3 py-1.5 text-left text-[13px] text-[var(--crit-ink)] transition-colors duration-100 hover:bg-[var(--crit-bg)] cursor-pointer"
+                    className="flex w-full items-center gap-2.5 px-3 py-1.5 text-left text-[0.8125rem] text-[var(--crit-ink)] transition-colors duration-100 hover:bg-[var(--crit-bg)] cursor-pointer"
                   >
                     <Trash2 className="h-3.5 w-3.5 shrink-0" strokeWidth={1.6} aria-hidden="true" />
                     <span>Delete</span>
@@ -590,18 +600,18 @@ export function PurchaseDetailPage() {
 
       {/* 2. Purchase Summary Card */}
       <Card className="overflow-hidden">
-        <dl className="grid grid-cols-1 divide-y divide-[var(--border-subtle)] text-[13px] min-[420px]:grid-cols-2 lg:grid-cols-4 lg:divide-x lg:divide-y-0">
+        <dl className="grid grid-cols-1 divide-y divide-[var(--border-subtle)] text-[0.8125rem] min-[420px]:grid-cols-2 lg:grid-cols-4 lg:divide-x lg:divide-y-0">
           <div className="p-4 sm:p-5">
-            <dt className="text-[12px] text-[var(--ink-muted)]">Amount paid</dt>
-            <dd className="font-mono-data mt-1.5 text-[18px] font-semibold leading-tight text-[var(--ink-primary)]">
+            <dt className="text-[0.75rem] text-[var(--ink-muted)]">Amount paid</dt>
+            <dd className="font-mono-data mt-1.5 text-[1.125rem] font-semibold leading-tight text-[var(--ink-primary)]">
               {formatPaise(item.price_paise, item.currency)}
             </dd>
           </div>
           <div className="p-4 sm:p-5">
-            <dt className="text-[12px] text-[var(--ink-muted)]">Invoice / order number</dt>
+            <dt className="text-[0.75rem] text-[var(--ink-muted)]">Invoice / order number</dt>
             <dd className="mt-1.5 flex items-center justify-between gap-2">
               <span
-                className={`font-mono-data truncate text-[14px] ${
+                className={`font-mono-data truncate text-[0.875rem] ${
                   item.invoice_number ? 'text-[var(--ink-primary)]' : 'text-[var(--ink-muted)]'
                 }`}
               >
@@ -613,10 +623,10 @@ export function PurchaseDetailPage() {
             </dd>
           </div>
           <div className="p-4 sm:p-5">
-            <dt className="text-[12px] text-[var(--ink-muted)]">Serial number / IMEI</dt>
+            <dt className="text-[0.75rem] text-[var(--ink-muted)]">Serial number / IMEI</dt>
             <dd className="mt-1.5 flex items-center justify-between gap-2">
               <span
-                className={`font-mono-data truncate text-[14px] ${
+                className={`font-mono-data truncate text-[0.875rem] ${
                   item.serial_number ? 'text-[var(--ink-primary)]' : 'text-[var(--ink-muted)]'
                 }`}
               >
@@ -628,9 +638,9 @@ export function PurchaseDetailPage() {
             </dd>
           </div>
           <div className="p-4 sm:p-5">
-            <dt className="text-[12px] text-[var(--ink-muted)]">Return deadline</dt>
+            <dt className="text-[0.75rem] text-[var(--ink-muted)]">Return deadline</dt>
             <dd
-              className={`mt-1.5 text-[14px] ${
+              className={`mt-1.5 text-[0.875rem] ${
                 item.return_deadline_date
                   ? 'font-mono-data text-[var(--ink-primary)]'
                   : 'text-[var(--ink-muted)]'
@@ -642,8 +652,8 @@ export function PurchaseDetailPage() {
         </dl>
 
         {item.return_policy_source ? (
-          <div className="border-t border-[var(--border-subtle)] px-4 py-3 text-[13px] sm:px-5">
-            <span className="block text-[11px] font-medium uppercase tracking-wide text-[var(--ink-muted)]">
+          <div className="border-t border-[var(--border-subtle)] px-4 py-3 text-[0.8125rem] sm:px-5">
+            <span className="block text-[0.6875rem] font-medium uppercase tracking-wide text-[var(--ink-muted)]">
               Return policy source
             </span>
             <p className="mt-1 text-[var(--ink-secondary)]">{item.return_policy_source}</p>
@@ -651,8 +661,8 @@ export function PurchaseDetailPage() {
         ) : null}
 
         {item.notes ? (
-          <div className="border-t border-[var(--border-subtle)] px-4 py-3 text-[13px] sm:px-5">
-            <span className="block text-[11px] font-medium uppercase tracking-wide text-[var(--ink-muted)]">
+          <div className="border-t border-[var(--border-subtle)] px-4 py-3 text-[0.8125rem] sm:px-5">
+            <span className="block text-[0.6875rem] font-medium uppercase tracking-wide text-[var(--ink-muted)]">
               Notes
             </span>
             <p className="mt-1 whitespace-pre-line text-[var(--ink-secondary)]">{item.notes}</p>
@@ -663,7 +673,7 @@ export function PurchaseDetailPage() {
       {/* 3. Component Warranties Section */}
       <section aria-labelledby="coverages-heading" className="space-y-3">
         <div className="flex items-center justify-between gap-2">
-          <h2 id="coverages-heading" className="text-[16px] font-semibold text-[var(--ink-primary)]">
+          <h2 id="coverages-heading" className="text-[1rem] font-semibold text-[var(--ink-primary)]">
             Component warranties
           </h2>
           <Button size="sm" variant="secondary" onClick={() => setAddingCov((v) => !v)}>
@@ -725,7 +735,7 @@ export function PurchaseDetailPage() {
 
         <Card className="overflow-hidden">
           {item.coverages.length === 0 ? (
-            <p className="p-5 text-[13px] text-[var(--ink-muted)]">
+            <p className="p-5 text-[0.8125rem] text-[var(--ink-muted)]">
               No component warranties recorded yet. Add one for the main unit, battery, display, or charger.
             </p>
           ) : (
@@ -754,13 +764,13 @@ export function PurchaseDetailPage() {
                     <div className="flex flex-col gap-3 sm:flex-row sm:items-center sm:justify-between">
                       <div className="min-w-0 flex-1 space-y-1">
                         <div className="flex flex-wrap items-center gap-2">
-                          <span className="text-[14px] font-medium text-[var(--ink-primary)]">
+                          <span className="text-[0.875rem] font-medium text-[var(--ink-primary)]">
                             {cov.part_name}
                           </span>
                           <Tag>{cov.source_type.replace('_', ' ')}</Tag>
                           {cov.duration_months ? <Tag mono>{cov.duration_months} mo</Tag> : null}
                         </div>
-                        <p className="font-mono-data text-[12px] text-[var(--ink-muted)]">
+                        <p className="font-mono-data text-[0.75rem] text-[var(--ink-muted)]">
                           {formatDate(cov.coverage_start_date)} to {formatDate(cov.expires_on)}
                           {' · '}
                           {cov.days_remaining >= 0
@@ -792,7 +802,7 @@ export function PurchaseDetailPage() {
                           onClick={() => openEditCoverage(cov)}
                           aria-label={`Edit ${cov.part_name} coverage`}
                           title="Edit warranty"
-                          className="flex h-8 w-8 items-center justify-center rounded-md text-[var(--ink-muted)] transition-colors duration-150 hover:bg-[var(--bg-subtle)] hover:text-[var(--ink-primary)] cursor-pointer"
+                          className="flex h-8 w-8 items-center justify-center rounded-[2px] text-[var(--ink-muted)] transition-colors duration-150 hover:bg-[var(--bg-subtle)] hover:text-[var(--ink-primary)] cursor-pointer"
                         >
                           <Pencil className="h-3.5 w-3.5" strokeWidth={1.7} />
                         </button>
@@ -801,7 +811,7 @@ export function PurchaseDetailPage() {
                           onClick={() => void handleDeleteCoverage(cov.id)}
                           aria-label={`Delete ${cov.part_name} coverage`}
                           title="Delete warranty"
-                          className="flex h-8 w-8 items-center justify-center rounded-md text-[var(--ink-muted)] transition-colors duration-150 hover:bg-[var(--crit-bg)] hover:text-[var(--crit-ink)] cursor-pointer"
+                          className="flex h-8 w-8 items-center justify-center rounded-[2px] text-[var(--ink-muted)] transition-colors duration-150 hover:bg-[var(--crit-bg)] hover:text-[var(--crit-ink)] cursor-pointer"
                         >
                           <Trash2 className="h-3.5 w-3.5" strokeWidth={1.7} />
                         </button>
@@ -810,7 +820,7 @@ export function PurchaseDetailPage() {
 
                     {/* Subtle warranty remaining progress timeline */}
                     <div className="space-y-1">
-                      <div className="h-1.5 w-full overflow-hidden rounded-full bg-[var(--ring-track)]">
+                      <div className="h-1.5 w-full overflow-hidden rounded-[2px] bg-[var(--ring-track)]">
                         <div
                           className="cg-progress-fill transition-transform duration-300 ease-[cubic-bezier(0.22,1,0.36,1)]"
                           style={{
@@ -819,7 +829,7 @@ export function PurchaseDetailPage() {
                           }}
                         />
                       </div>
-                      <div className="flex items-center justify-between text-[11px] text-[var(--ink-muted)]">
+                      <div className="flex items-center justify-between text-[0.6875rem] text-[var(--ink-muted)]">
                         <span>{formatDate(cov.coverage_start_date)}</span>
                         <span className="font-mono-data">{remainPct}% remaining</span>
                         <span>{formatDate(cov.expires_on)}</span>
@@ -827,7 +837,7 @@ export function PurchaseDetailPage() {
                     </div>
 
                     {cov.source_excerpt || cov.coverage_notes ? (
-                      <p className="text-[12px] text-[var(--ink-secondary)]">
+                      <p className="text-[0.75rem] text-[var(--ink-secondary)]">
                         {cov.coverage_notes || cov.source_excerpt}
                       </p>
                     ) : null}
@@ -842,7 +852,7 @@ export function PurchaseDetailPage() {
       {/* 4. Linked Documents Section */}
       <section aria-labelledby="docs-heading" className="space-y-3">
         <div className="flex items-center justify-between gap-2">
-          <h2 id="docs-heading" className="text-[16px] font-semibold text-[var(--ink-primary)]">
+          <h2 id="docs-heading" className="text-[1rem] font-semibold text-[var(--ink-primary)]">
             Linked documents
           </h2>
           <input
@@ -898,7 +908,7 @@ export function PurchaseDetailPage() {
             }}
             onDragLeave={() => setDragActive(false)}
             onDrop={handleDrop}
-            className={`group flex flex-col items-center justify-center rounded-xl border border-dashed px-6 py-9 text-center transition-colors duration-200 cursor-pointer ${
+            className={`group flex flex-col items-center justify-center rounded-[2px] border border-dashed px-6 py-9 text-center transition-colors duration-200 cursor-pointer ${
               dragActive
                 ? 'border-[var(--accent)] bg-[var(--bg-hover)]'
                 : 'border-[var(--border-strong)] bg-[var(--bg-subtle)] hover:bg-[var(--bg-hover)]'
@@ -908,18 +918,18 @@ export function PurchaseDetailPage() {
               className={`h-7 w-7 transition-transform duration-200 ${
                 dragActive
                   ? '-translate-y-0.5 text-[var(--accent)]'
-                  : 'text-[var(--ink-muted)] group-hover:-translate-y-0.5'
+                  : 'text-[var(--ink-muted)] group-'
               }`}
               strokeWidth={1.5}
               aria-hidden="true"
             />
-            <p className="mt-2.5 text-[14px] font-medium text-[var(--ink-primary)]">
+            <p className="mt-2.5 text-[0.875rem] font-medium text-[var(--ink-primary)]">
               No files attached to this purchase
             </p>
-            <p className="mt-1 text-[12px] text-[var(--ink-muted)]">
+            <p className="mt-1 text-[0.75rem] text-[var(--ink-muted)]">
               Upload receipts, invoices, or warranty PDFs
             </p>
-            <span className="mt-3.5 inline-flex h-8 items-center gap-1.5 rounded-lg border border-[var(--border-strong)] bg-[var(--bg-secondary-btn)] px-3 text-[12px] font-medium text-[var(--ink-primary)]">
+            <span className="mt-3.5 inline-flex h-8 items-center gap-1.5 rounded-[2px] border border-[var(--border-strong)] bg-[var(--bg-secondary-btn)] px-3 text-[0.75rem] font-medium text-[var(--ink-primary)]">
               <Upload className="h-3.5 w-3.5 text-[var(--ink-muted)]" aria-hidden="true" />
               <span>Choose file</span>
             </span>
@@ -938,11 +948,11 @@ export function PurchaseDetailPage() {
                       <button
                         type="button"
                         onClick={() => setPreviewDoc(d)}
-                        className="block max-w-full truncate text-left text-[13px] font-medium text-[var(--ink-primary)] hover:text-[var(--accent-ink)] hover:underline cursor-pointer"
+                        className="block max-w-full truncate text-left text-[0.8125rem] font-medium text-[var(--ink-primary)] hover:text-[var(--accent-ink)] hover:underline cursor-pointer"
                       >
                         {d.original_filename}
                       </button>
-                      <p className="font-mono-data text-[12px] text-[var(--ink-muted)]">
+                      <p className="font-mono-data text-[0.75rem] text-[var(--ink-muted)]">
                         {formatFileSize(d.file_size_bytes)} · {d.document_type.replace('_', ' ')} ·{' '}
                         {d.processing_status.replace('_', ' ')}
                       </p>
@@ -963,7 +973,7 @@ export function PurchaseDetailPage() {
                       onClick={() => void api.downloadDocument(d)}
                       aria-label={`Download ${d.original_filename}`}
                       title="Download"
-                      className="flex h-8 w-8 items-center justify-center rounded-md text-[var(--ink-muted)] transition-colors duration-150 hover:bg-[var(--bg-subtle)] hover:text-[var(--ink-primary)] cursor-pointer"
+                      className="flex h-8 w-8 items-center justify-center rounded-[2px] text-[var(--ink-muted)] transition-colors duration-150 hover:bg-[var(--bg-subtle)] hover:text-[var(--ink-primary)] cursor-pointer"
                     >
                       <Download className="h-3.5 w-3.5" strokeWidth={1.7} />
                     </button>
@@ -972,7 +982,7 @@ export function PurchaseDetailPage() {
                       onClick={() => setDeleteDocTarget(d)}
                       aria-label={`Delete ${d.original_filename}`}
                       title="Delete"
-                      className="flex h-8 w-8 items-center justify-center rounded-md text-[var(--ink-muted)] transition-colors duration-150 hover:bg-[var(--crit-bg)] hover:text-[var(--crit-ink)] cursor-pointer"
+                      className="flex h-8 w-8 items-center justify-center rounded-[2px] text-[var(--ink-muted)] transition-colors duration-150 hover:bg-[var(--crit-bg)] hover:text-[var(--crit-ink)] cursor-pointer"
                     >
                       <Trash2 className="h-3.5 w-3.5" strokeWidth={1.7} />
                     </button>
@@ -1005,7 +1015,7 @@ export function PurchaseDetailPage() {
               <div className="relative">
                 <span
                   aria-hidden="true"
-                  className="pointer-events-none absolute left-3 top-1/2 -translate-y-1/2 text-[14px] text-[var(--ink-muted)]"
+                  className="pointer-events-none absolute left-3 top-1/2 -translate-y-1/2 text-[0.875rem] text-[var(--ink-muted)]"
                 >
                   {symbol}
                 </span>

@@ -13,7 +13,7 @@ import {
   ShieldCheck,
   Upload,
   X,
-} from 'lucide-react'
+} from '../components/icons'
 import { api, ApiError, peekApiCache } from '../api/client'
 import type { DashboardSummary, Item, PaginatedItems, Subscription, TimelineEvent } from '../api/types'
 import { useAuth } from '../app/AuthContext'
@@ -156,14 +156,14 @@ export function DashboardPage() {
           <>
             <Link
               to="/purchases/new?tab=upload"
-              className="inline-flex h-9 items-center gap-2 rounded-lg border border-[var(--border-strong)] bg-[var(--bg-secondary-btn)] px-3.5 text-[13px] font-medium text-[var(--ink-primary)] transition-colors duration-150 hover:bg-[var(--bg-hover)]"
+              className="inline-flex h-9 items-center gap-2 rounded-[2px] border border-[var(--border-strong)] bg-[var(--bg-secondary-btn)] px-3.5 text-[0.8125rem] font-medium text-[var(--ink-primary)] transition-colors duration-150 hover:bg-[var(--bg-hover)]"
             >
               <Upload className="h-4 w-4 text-[var(--ink-muted)]" strokeWidth={1.6} aria-hidden="true" />
               <span>Upload invoice</span>
             </Link>
             <Link
               to="/purchases/new"
-              className="inline-flex h-9 items-center gap-2 rounded-lg bg-[var(--btn-primary-bg)] px-3.5 text-[13px] font-medium text-[var(--btn-primary-ink)] transition-colors duration-150 hover:bg-[var(--btn-primary-hover)]"
+              className="inline-flex h-9 items-center gap-2 rounded-[2px] bg-[var(--btn-primary-bg)] px-3.5 text-[0.8125rem] font-medium text-[var(--btn-primary-ink)] transition-colors duration-150 hover:bg-[var(--btn-primary-hover)]"
             >
               <Plus className="h-4 w-4" strokeWidth={1.8} aria-hidden="true" />
               <span>Add purchase</span>
@@ -187,84 +187,64 @@ export function DashboardPage() {
       <section aria-label="Key protection metrics" className="grid grid-cols-1 gap-3.5 sm:grid-cols-2 xl:grid-cols-4">
         <Link
           to="/coverage"
-          style={{ boxShadow: 'var(--card-highlight)' }}
-          className="group rounded-xl border border-[var(--border-subtle)] bg-[var(--bg-surface)] p-4 transition-colors duration-150 hover:border-[var(--accent-border)]"
+          className="group rounded-[2px] border border-[var(--border-subtle)] bg-[var(--bg-surface)] p-4 transition-colors duration-150 hover:border-[var(--accent-border)]"
         >
           <div className="flex items-center justify-between gap-2">
-            <span className="text-[13px] text-[var(--ink-secondary)]">Returns Closing Soon</span>
+            <span className="text-[0.8125rem] text-[var(--ink-secondary)]">Returns Closing Soon</span>
             <RotateCcw className="h-4 w-4 text-[var(--ink-muted)]" strokeWidth={1.6} aria-hidden="true" />
           </div>
-          <p className="font-mono-data mt-2.5 text-[24px] font-semibold leading-none text-[var(--ink-primary)] sm:text-[26px]">
-            {summary ? (
-              summary.returns_closing_soon
-            ) : (
-              <span className="cg-skeleton inline-block h-6 w-8 rounded align-top" aria-hidden="true" />
-            )}
+          <p className="font-mono-data mt-2.5 text-[1.5rem] font-semibold leading-none text-[var(--ink-primary)] sm:text-[1.625rem]">
+            {summary ? summary.returns_closing_soon : '--'}
           </p>
-          <p className="mt-2 text-[12px] text-[var(--ink-muted)]">
+          <p className="mt-2 text-[0.75rem] text-[var(--ink-muted)]">
             Closing within 15 days
           </p>
         </Link>
 
         <Link
           to="/coverage"
-          style={{ boxShadow: 'var(--card-highlight)' }}
-          className="group rounded-xl border border-[var(--border-subtle)] bg-[var(--bg-surface)] p-4 transition-colors duration-150 hover:border-[var(--accent-border)]"
+          className="group rounded-[2px] border border-[var(--border-subtle)] bg-[var(--bg-surface)] p-4 transition-colors duration-150 hover:border-[var(--accent-border)]"
         >
           <div className="flex items-center justify-between gap-2">
-            <span className="text-[13px] text-[var(--ink-secondary)]">Active Warranties</span>
+            <span className="text-[0.8125rem] text-[var(--ink-secondary)]">Active Warranties</span>
             <ShieldCheck className="h-4 w-4 text-[var(--ink-muted)]" strokeWidth={1.6} aria-hidden="true" />
           </div>
-          <p className="font-mono-data mt-2.5 text-[24px] font-semibold leading-none text-[var(--ink-primary)] sm:text-[26px]">
-            {summary ? (
-              summary.warranties_active
-            ) : (
-              <span className="cg-skeleton inline-block h-6 w-8 rounded align-top" aria-hidden="true" />
-            )}
+          <p className="font-mono-data mt-2.5 text-[1.5rem] font-semibold leading-none text-[var(--ink-primary)] sm:text-[1.625rem]">
+            {summary ? summary.warranties_active : '--'}
           </p>
-          <p className="mt-2 text-[12px] text-[var(--ink-muted)]">
+          <p className="mt-2 text-[0.75rem] text-[var(--ink-muted)]">
             Current coverage records
           </p>
         </Link>
 
         <Link
           to="/subscriptions"
-          style={{ boxShadow: 'var(--card-highlight)' }}
-          className="group rounded-xl border border-[var(--border-subtle)] bg-[var(--bg-surface)] p-4 transition-colors duration-150 hover:border-[var(--accent-border)]"
+          className="group rounded-[2px] border border-[var(--border-subtle)] bg-[var(--bg-surface)] p-4 transition-colors duration-150 hover:border-[var(--accent-border)]"
         >
           <div className="flex items-center justify-between gap-2">
-            <span className="text-[13px] text-[var(--ink-secondary)]">Trials Charging Soon</span>
+            <span className="text-[0.8125rem] text-[var(--ink-secondary)]">Trials Charging Soon</span>
             <Clock className="h-4 w-4 text-[var(--ink-muted)]" strokeWidth={1.6} aria-hidden="true" />
           </div>
-          <p className="font-mono-data mt-2.5 text-[24px] font-semibold leading-none text-[var(--ink-primary)] sm:text-[26px]">
-            {summary ? (
-              summary.trials_charging_soon
-            ) : (
-              <span className="cg-skeleton inline-block h-6 w-8 rounded align-top" aria-hidden="true" />
-            )}
+          <p className="font-mono-data mt-2.5 text-[1.5rem] font-semibold leading-none text-[var(--ink-primary)] sm:text-[1.625rem]">
+            {summary ? summary.trials_charging_soon : '--'}
           </p>
-          <p className="mt-2 text-[12px] text-[var(--ink-muted)]">
+          <p className="mt-2 text-[0.75rem] text-[var(--ink-muted)]">
             Due within 72 hours
           </p>
         </Link>
 
         <Link
           to="/subscriptions"
-          style={{ boxShadow: 'var(--card-highlight)' }}
-          className="group rounded-xl border border-[var(--border-subtle)] bg-[var(--bg-surface)] p-4 transition-colors duration-150 hover:border-[var(--accent-border)]"
+          className="group rounded-[2px] border border-[var(--border-subtle)] bg-[var(--bg-surface)] p-4 transition-colors duration-150 hover:border-[var(--accent-border)]"
         >
           <div className="flex items-center justify-between gap-2">
-            <span className="text-[13px] text-[var(--ink-secondary)]">Trial Amount at Risk</span>
+            <span className="text-[0.8125rem] text-[var(--ink-secondary)]">Trial Amount at Risk</span>
             <Repeat className="h-4 w-4 text-[var(--ink-muted)]" strokeWidth={1.6} aria-hidden="true" />
           </div>
-          <p className="font-mono-data mt-2.5 break-words text-[24px] font-semibold leading-none text-[var(--ink-primary)] sm:text-[26px]">
-            {summary ? (
-              formatPaise(summary.trial_amount_at_risk_paise, currency)
-            ) : (
-              <span className="cg-skeleton inline-block h-6 w-12 rounded align-top" aria-hidden="true" />
-            )}
+          <p className="font-mono-data mt-2.5 break-words text-[1.5rem] font-semibold leading-none text-[var(--ink-primary)] sm:text-[1.625rem]">
+            {summary ? formatPaise(summary.trial_amount_at_risk_paise, currency) : '--'}
           </p>
-          <p className="mt-2 text-[12px] text-[var(--ink-muted)]">
+          <p className="mt-2 text-[0.75rem] text-[var(--ink-muted)]">
             Trials renewing in 72 hours
           </p>
         </Link>
@@ -276,12 +256,12 @@ export function DashboardPage() {
         <div className="min-w-0 space-y-5">
           <section className="min-w-0" aria-labelledby="timeline-heading">
             <div className="mb-3 flex flex-col gap-2.5 sm:flex-row sm:items-center sm:justify-between">
-              <h2 id="timeline-heading" className="text-[16px] font-semibold text-[var(--ink-primary)]">
+              <h2 id="timeline-heading" className="text-[1rem] font-semibold text-[var(--ink-primary)]">
                 Deadline Timeline
               </h2>
               <div className="flex flex-wrap items-center gap-2">
                 <div
-                  className="flex max-w-full overflow-x-auto rounded-lg border border-[var(--border-subtle)] bg-[var(--bg-surface)] p-0.5"
+                  className="flex max-w-full overflow-x-auto rounded-[2px] border border-[var(--border-subtle)] bg-[var(--bg-surface)] p-0.5"
                   role="group"
                   aria-label="Filter timeline by type"
                 >
@@ -290,7 +270,7 @@ export function DashboardPage() {
                       key={f.label}
                       type="button"
                       onClick={() => setTypeFilter(f.value)}
-                      className={`shrink-0 whitespace-nowrap rounded-md border px-2.5 py-1 text-[12px] font-medium cursor-pointer transition-colors duration-150 ${
+                      className={`shrink-0 whitespace-nowrap rounded-[2px] border px-2.5 py-1 text-[0.75rem] font-medium cursor-pointer transition-colors duration-150 ${
                         typeFilter === f.value
                           ? 'border-[var(--border-tab-active)] bg-[var(--bg-tab-active)] text-[var(--ink-tab-active)]'
                           : 'border-transparent text-[var(--ink-secondary)] hover:text-[var(--ink-primary)]'
@@ -300,7 +280,7 @@ export function DashboardPage() {
                     </button>
                   ))}
                 </div>
-                <label className="inline-flex cursor-pointer items-center gap-1.5 text-[12px] text-[var(--ink-secondary)]">
+                <label className="inline-flex cursor-pointer items-center gap-1.5 text-[0.75rem] text-[var(--ink-secondary)]">
                   <input
                     type="checkbox"
                     checked={includeExpired}
@@ -314,16 +294,10 @@ export function DashboardPage() {
 
             {loading && !allEvents ? (
               <Card className="p-4">
-                <div className="space-y-3" role="status" aria-busy="true" aria-label="Loading">
-                  <div className="flex items-center justify-between gap-4">
-                    <div className="cg-skeleton h-3.5 w-2/5 max-w-[180px] rounded" />
-                    <div className="cg-skeleton h-5 w-14 shrink-0 rounded-md" />
-                  </div>
-                  <div className="flex items-center justify-between gap-4">
-                    <div className="cg-skeleton h-3 w-3/5 max-w-[260px] rounded" />
-                    <div className="cg-skeleton h-5 w-14 shrink-0 rounded-md" />
-                  </div>
-                </div>
+                <p role="status" aria-busy="true" className="text-[0.8125rem] text-[var(--ink-muted)]">
+                  Loading deadlines...
+                </p>
+                <div className="cg-loading-rule mt-2" aria-hidden="true" />
               </Card>
             ) : events.length === 0 ? (
               <Card className="flex flex-col items-center justify-center px-6 py-10 text-center">
@@ -332,12 +306,12 @@ export function DashboardPage() {
                   strokeWidth={1.4}
                   aria-hidden="true"
                 />
-                <p className="mt-2.5 text-[14px] text-[var(--ink-secondary)]">
+                <p className="mt-2.5 text-[0.875rem] text-[var(--ink-secondary)]">
                   No upcoming deadlines yet.
                 </p>
                 <Link
                   to="/purchases/new"
-                  className="mt-4 inline-flex h-9 items-center gap-1.5 rounded-lg border border-[var(--border-strong)] bg-[var(--bg-secondary-btn)] px-3.5 text-[13px] font-medium text-[var(--ink-primary)] transition-colors duration-150 hover:bg-[var(--bg-hover)]"
+                  className="mt-4 inline-flex h-9 items-center gap-1.5 rounded-[2px] border border-[var(--border-strong)] bg-[var(--bg-secondary-btn)] px-3.5 text-[0.8125rem] font-medium text-[var(--ink-primary)] transition-colors duration-150 hover:bg-[var(--bg-hover)]"
                 >
                   <Plus className="h-3.5 w-3.5" strokeWidth={1.8} aria-hidden="true" />
                   <span>Add purchase</span>
@@ -354,12 +328,12 @@ export function DashboardPage() {
                       >
                         <div className="min-w-0 flex-1">
                           <div className="flex flex-wrap items-center gap-2">
-                            <span className="text-[13px] font-medium text-[var(--ink-primary)]">
+                            <span className="text-[0.8125rem] font-medium text-[var(--ink-primary)]">
                               {ev.title}
                             </span>
                             <Tag>{ev.source_label}</Tag>
                           </div>
-                          <p className="mt-0.5 text-[12px] text-[var(--ink-muted)]">
+                          <p className="mt-0.5 text-[0.75rem] text-[var(--ink-muted)]">
                             {ev.subtitle}
                             {' · '}
                             {ev.deadline_at ? formatDateTime(ev.deadline_at) : formatDate(ev.deadline_date)}
@@ -367,11 +341,11 @@ export function DashboardPage() {
                         </div>
                         <div className="flex shrink-0 flex-wrap items-center gap-2.5 sm:gap-3">
                           {ev.amount_paise != null ? (
-                            <span className="font-mono-data text-[13px] text-[var(--ink-secondary)]">
+                            <span className="font-mono-data text-[0.8125rem] text-[var(--ink-secondary)]">
                               {formatPaise(ev.amount_paise, currency)}
                             </span>
                           ) : null}
-                          <span className="font-mono-data text-[12px] text-[var(--ink-secondary)] sm:min-w-[68px] sm:text-right">
+                          <span className="font-mono-data text-[0.75rem] text-[var(--ink-secondary)] sm:min-w-[68px] sm:text-right">
                             {formatRemainingLabel(ev)}
                           </span>
                           <UrgencyBadge urgency={ev.urgency} />
@@ -386,12 +360,12 @@ export function DashboardPage() {
 
           <section aria-labelledby="recent-heading">
             <div className="mb-2.5 flex items-center justify-between">
-              <h2 id="recent-heading" className="text-[16px] font-semibold text-[var(--ink-primary)]">
+              <h2 id="recent-heading" className="text-[1rem] font-semibold text-[var(--ink-primary)]">
                 Recent Purchases
               </h2>
               <Link
                 to="/purchases"
-                className="inline-flex items-center gap-1 text-[12px] font-medium text-[var(--accent-ink)] hover:underline"
+                className="inline-flex items-center gap-1 text-[0.75rem] font-medium text-[var(--accent-ink)] hover:underline"
               >
                 <span>View all</span>
                 <ArrowRight className="h-3.5 w-3.5" aria-hidden="true" />
@@ -399,11 +373,11 @@ export function DashboardPage() {
             </div>
             <Card className="overflow-hidden">
               {loading && !items ? (
-                <div className="px-4 py-3.5" role="status" aria-busy="true" aria-label="Loading">
-                  <div className="cg-skeleton h-3.5 w-1/3 max-w-[160px] rounded" />
-                </div>
+                <p role="status" aria-busy="true" className="px-4 py-3.5 text-[0.8125rem] text-[var(--ink-muted)]">
+                  Loading purchases...
+                </p>
               ) : !items || items.length === 0 ? (
-                <p className="px-4 py-3.5 text-[13px] text-[var(--ink-muted)]">
+                <p className="px-4 py-3.5 text-[0.8125rem] text-[var(--ink-muted)]">
                   No purchases recorded yet.
                 </p>
               ) : (
@@ -417,16 +391,16 @@ export function DashboardPage() {
                           className="flex flex-wrap items-center justify-between gap-2 px-4 py-3 transition-colors duration-150 hover:bg-[var(--bg-subtle)] min-[400px]:flex-nowrap min-[400px]:gap-3"
                         >
                           <div className="min-w-0">
-                            <p className="truncate text-[13px] font-medium text-[var(--ink-primary)]">
+                            <p className="truncate text-[0.8125rem] font-medium text-[var(--ink-primary)]">
                               {item.name}
                             </p>
-                            <p className="truncate text-[12px] text-[var(--ink-muted)]">
+                            <p className="truncate text-[0.75rem] text-[var(--ink-muted)]">
                               {item.merchant || item.brand || 'Manual'} · {formatDate(item.purchase_date)}
                             </p>
                           </div>
                           <div className="flex shrink-0 items-center gap-2.5">
                             <Tag tone={ws.tone}>{ws.label}</Tag>
-                            <span className="font-mono-data text-[13px] text-[var(--ink-primary)]">
+                            <span className="font-mono-data text-[0.8125rem] text-[var(--ink-primary)]">
                               {formatPaise(item.price_paise, item.currency)}
                             </span>
                           </div>
@@ -444,28 +418,19 @@ export function DashboardPage() {
         <aside className="min-w-0 space-y-5">
           {loading && !summary && !checklistDismissed ? (
             <Card className="p-4">
-              <div className="space-y-3" role="status" aria-busy="true" aria-label="Loading checklist">
-                <div className="space-y-1.5">
-                  <div className="cg-skeleton h-3.5 w-28 rounded" />
-                  <div className="cg-skeleton h-2.5 w-20 rounded" />
-                </div>
-                <div className="cg-skeleton h-1.5 w-full rounded-full" />
-                <div className="space-y-2.5 pt-0.5">
-                  <div className="cg-skeleton h-3.5 w-4/5 rounded" />
-                  <div className="cg-skeleton h-3.5 w-3/4 rounded" />
-                  <div className="cg-skeleton h-3.5 w-5/6 rounded" />
-                  <div className="cg-skeleton h-3.5 w-2/3 rounded" />
-                </div>
-              </div>
+              <p role="status" aria-busy="true" className="text-[0.8125rem] text-[var(--ink-muted)]">
+                Loading checklist...
+              </p>
+              <div className="cg-loading-rule mt-2" aria-hidden="true" />
             </Card>
           ) : showChecklist ? (
             <Card className="p-4">
               <div className="flex items-start justify-between gap-2">
                 <div className="min-w-0">
-                  <h2 className="text-[14px] font-semibold text-[var(--ink-primary)]">
+                  <h2 className="text-[0.875rem] font-semibold text-[var(--ink-primary)]">
                     Setup checklist
                   </h2>
-                  <p className="font-mono-data mt-0.5 text-[11px] text-[var(--ink-muted)]">
+                  <p className="font-mono-data mt-0.5 text-[0.6875rem] text-[var(--ink-muted)]">
                     {completedCount} of 4 completed
                   </p>
                 </div>
@@ -473,23 +438,23 @@ export function DashboardPage() {
                   type="button"
                   onClick={dismissChecklist}
                   aria-label="Dismiss setup checklist"
-                  className="rounded-md p-1 text-[var(--ink-muted)] transition-colors duration-150 hover:bg-[var(--bg-subtle)] hover:text-[var(--ink-primary)] cursor-pointer"
+                  className="rounded-[2px] p-1 text-[var(--ink-muted)] transition-colors duration-150 hover:bg-[var(--bg-subtle)] hover:text-[var(--ink-primary)] cursor-pointer"
                 >
                   <X className="h-3.5 w-3.5" strokeWidth={1.7} />
                 </button>
               </div>
-              <div className="mt-2.5 h-1.5 w-full overflow-hidden rounded-full bg-[var(--ring-track)]">
+              <div className="mt-2.5 h-1.5 w-full overflow-hidden rounded-[2px] bg-[var(--ring-track)]">
                 <div
                   className="cg-progress-fill bg-[var(--accent)] transition-transform duration-300 ease-[cubic-bezier(0.22,1,0.36,1)]"
                   style={{ transform: `scaleX(${completedCount / 4})` }}
                 />
               </div>
-              <ul className="mt-3 space-y-2 text-[13px]">
+              <ul className="mt-3 space-y-2 text-[0.8125rem]">
                 {checklistSteps.map((step) => (
                   <li key={step.label}>
                     <Link
                       to={step.to}
-                      className="flex items-center gap-2.5 rounded-md px-1 py-0.5 text-[var(--ink-secondary)] transition-colors duration-150 hover:bg-[var(--bg-subtle)] hover:text-[var(--ink-primary)]"
+                      className="flex items-center gap-2.5 rounded-[2px] px-1 py-0.5 text-[var(--ink-secondary)] transition-colors duration-150 hover:bg-[var(--bg-subtle)] hover:text-[var(--ink-primary)]"
                     >
                       {step.done ? (
                         <CheckCircle2
@@ -516,22 +481,22 @@ export function DashboardPage() {
 
           <Card className="p-4">
             <div className="flex items-center justify-between gap-2">
-              <h2 className="text-[14px] font-semibold text-[var(--ink-primary)]">
+              <h2 className="text-[0.875rem] font-semibold text-[var(--ink-primary)]">
                 Charging within 72 hours
               </h2>
               <Link
                 to="/subscriptions"
-                className="text-[12px] font-medium text-[var(--accent-ink)] hover:underline"
+                className="text-[0.75rem] font-medium text-[var(--accent-ink)] hover:underline"
               >
                 Manage
               </Link>
             </div>
             {loading && !subs ? (
-              <div className="mt-2.5" role="status" aria-busy="true" aria-label="Loading charges">
-                <div className="cg-skeleton h-3.5 w-2/3 rounded" />
-              </div>
+              <p role="status" aria-busy="true" className="mt-2.5 text-[0.8125rem] text-[var(--ink-muted)]">
+                Loading charges...
+              </p>
             ) : chargingSoon.length === 0 ? (
-              <p className="mt-2.5 text-[13px] text-[var(--ink-muted)]">
+              <p className="mt-2.5 text-[0.8125rem] text-[var(--ink-muted)]">
                 No charges due in the next 72 hours.
               </p>
             ) : (
@@ -539,7 +504,7 @@ export function DashboardPage() {
                 {chargingSoon.map((sub) => (
                   <li key={sub.id} className="flex items-center justify-between gap-3 py-2.5 first:pt-0 last:pb-0">
                     <div className="min-w-0">
-                      <p className="flex items-center gap-1.5 truncate text-[13px] font-medium text-[var(--ink-primary)]">
+                      <p className="flex items-center gap-1.5 truncate text-[0.8125rem] font-medium text-[var(--ink-primary)]">
                         {sub.high_risk_trial ? (
                           <AlertCircle
                             className="h-3.5 w-3.5 shrink-0 text-[var(--crit-ink)]"
@@ -549,12 +514,12 @@ export function DashboardPage() {
                         ) : null}
                         <span className="truncate">{sub.service_name}</span>
                       </p>
-                      <p className="font-mono-data text-[11px] text-[var(--ink-muted)]">
+                      <p className="font-mono-data text-[0.6875rem] text-[var(--ink-muted)]">
                         {formatChargeEta(sub)}
                         {sub.status === 'trial_active' ? ' · Trial' : ''}
                       </p>
                     </div>
-                    <span className="font-mono-data shrink-0 text-[13px] font-medium text-[var(--ink-primary)]">
+                    <span className="font-mono-data shrink-0 text-[0.8125rem] font-medium text-[var(--ink-primary)]">
                       {formatPaise(sub.renewal_amount_paise, sub.currency)}
                     </span>
                   </li>

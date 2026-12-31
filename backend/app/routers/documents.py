@@ -22,6 +22,7 @@ from app.schemas import (
     ParseTextRequest,
 )
 from app.services.auth_service import rate_limiter
+from app.services.cache import cache
 from app.services.date_service import local_today
 from app.services.invoice_pipeline import (
     delete_document,
@@ -148,6 +149,8 @@ def list_documents(
     q: str | None = Query(default=None, max_length=120),
     status_filter: str | None = Query(default=None, alias="status", max_length=30),
     document_type: str | None = Query(default=None, max_length=40),
+    limit: int = Query(default=100, ge=1, le=200),
+    offset: int = Query(default=0, ge=0),
     current_user: User = Depends(get_current_user),
     db: Session = Depends(get_db),
 ) -> list[DocumentOut]:
@@ -158,7 +161,9 @@ def list_documents(
         stmt = stmt.where(Document.processing_status == status_filter)
     if document_type:
         stmt = stmt.where(Document.document_type == document_type)
-    docs = db.scalars(stmt.order_by(Document.uploaded_at.desc())).all()
+    docs = db.scalars(
+        stmt.order_by(Document.uploaded_at.desc()).offset(offset).limit(limit)
+    ).all()
     item_names, ext_map, fallback = _doc_context_maps(db, current_user.id, list(docs))
     results: list[DocumentOut] = []
     for d in docs:
@@ -335,6 +340,7 @@ def classify_document_route(
     doc.classification_confidence = conf
     doc.classification_source = source
     db.commit()
+    cache.delete_prefix(f"dash:{current_user.id}:")
     db.refresh(doc)
     return _serialize_doc_with_context(db, current_user.id, doc)
 
@@ -418,6 +424,7 @@ def patch_document(
             doc.processed_at = utcnow()
 
     db.commit()
+    cache.delete_prefix(f"dash:{current_user.id}:")
     db.refresh(doc)
     return _serialize_doc_with_context(db, current_user.id, doc)
 
@@ -430,6 +437,7 @@ def remove_document(
     settings: Settings = Depends(get_settings),
 ) -> Response:
     delete_document(db, current_user, document_id, settings)
+    cache.delete_prefix(f"dash:{current_user.id}:")
     return Response(status_code=status.HTTP_204_NO_CONTENT)
 
 

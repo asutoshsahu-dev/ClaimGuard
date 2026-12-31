@@ -9,7 +9,8 @@ import {
   Repeat,
   Trash2,
   X,
-} from 'lucide-react'
+} from '../components/icons'
+import { useToast } from '../components/ToastContext'
 import { api, ApiError } from '../api/client'
 import type { BillingCycle, Subscription, SubscriptionAnalysis } from '../api/types'
 import { useAuth } from '../app/AuthContext'
@@ -156,7 +157,7 @@ function SubscriptionActionsMenu({
         aria-expanded={open}
         aria-label={`More actions for ${sub.service_name}`}
         onClick={() => setOpen((v) => !v)}
-        className="flex h-8 w-8 items-center justify-center rounded-md text-[var(--ink-muted)] transition-colors duration-150 hover:bg-[var(--bg-subtle)] hover:text-[var(--ink-primary)] cursor-pointer"
+        className="flex h-8 w-8 items-center justify-center rounded-[2px] text-[var(--ink-muted)] transition-colors duration-150 hover:bg-[var(--bg-subtle)] hover:text-[var(--ink-primary)] cursor-pointer"
       >
         <MoreHorizontal className="h-4 w-4" strokeWidth={1.7} aria-hidden="true" />
       </button>
@@ -165,7 +166,7 @@ function SubscriptionActionsMenu({
         <div
           role="menu"
           aria-label={`Actions for ${sub.service_name}`}
-          className="cg-fade-up absolute right-0 z-30 mt-1.5 w-[204px] overflow-hidden rounded-lg border border-[var(--border-strong)] bg-[var(--bg-surface)] py-1 shadow-lg"
+          className="cg-fade-up absolute right-0 z-30 mt-1.5 w-[204px] overflow-hidden rounded-[2px] border border-[var(--border-strong)] bg-[var(--bg-surface)] py-1"
         >
           {sub.cancel_url ? (
             <a
@@ -174,7 +175,7 @@ function SubscriptionActionsMenu({
               rel="noreferrer"
               role="menuitem"
               onClick={() => setOpen(false)}
-              className="flex w-full items-center gap-2.5 px-3 py-1.5 text-left text-[13px] text-[var(--ink-secondary)] transition-colors duration-100 hover:bg-[var(--bg-subtle)] hover:text-[var(--ink-primary)]"
+              className="flex w-full items-center gap-2.5 px-3 py-1.5 text-left text-[0.8125rem] text-[var(--ink-secondary)] transition-colors duration-100 hover:bg-[var(--bg-subtle)] hover:text-[var(--ink-primary)]"
             >
               <ExternalLink className="h-3.5 w-3.5 shrink-0" strokeWidth={1.6} aria-hidden="true" />
               <span>Open cancel link</span>
@@ -187,7 +188,7 @@ function SubscriptionActionsMenu({
               setOpen(false)
               onRenew()
             }}
-            className="flex w-full items-center gap-2.5 px-3 py-1.5 text-left text-[13px] text-[var(--ink-secondary)] transition-colors duration-100 hover:bg-[var(--bg-subtle)] hover:text-[var(--ink-primary)] cursor-pointer"
+            className="flex w-full items-center gap-2.5 px-3 py-1.5 text-left text-[0.8125rem] text-[var(--ink-secondary)] transition-colors duration-100 hover:bg-[var(--bg-subtle)] hover:text-[var(--ink-primary)] cursor-pointer"
           >
             <RefreshCw className="h-3.5 w-3.5 shrink-0" strokeWidth={1.6} aria-hidden="true" />
             <span>Mark as renewed</span>
@@ -200,7 +201,7 @@ function SubscriptionActionsMenu({
                 setOpen(false)
                 onCancel()
               }}
-              className="flex w-full items-center gap-2.5 px-3 py-1.5 text-left text-[13px] text-[var(--ink-secondary)] transition-colors duration-100 hover:bg-[var(--bg-subtle)] hover:text-[var(--ink-primary)] cursor-pointer"
+              className="flex w-full items-center gap-2.5 px-3 py-1.5 text-left text-[0.8125rem] text-[var(--ink-secondary)] transition-colors duration-100 hover:bg-[var(--bg-subtle)] hover:text-[var(--ink-primary)] cursor-pointer"
             >
               <CheckCircle2 className="h-3.5 w-3.5 shrink-0" strokeWidth={1.6} aria-hidden="true" />
               <span>Mark as cancelled</span>
@@ -214,7 +215,7 @@ function SubscriptionActionsMenu({
               setOpen(false)
               onDelete()
             }}
-            className="flex w-full items-center gap-2.5 px-3 py-1.5 text-left text-[13px] text-[var(--crit-ink)] transition-colors duration-100 hover:bg-[var(--crit-bg)] cursor-pointer"
+            className="flex w-full items-center gap-2.5 px-3 py-1.5 text-left text-[0.8125rem] text-[var(--crit-ink)] transition-colors duration-100 hover:bg-[var(--crit-bg)] cursor-pointer"
           >
             <Trash2 className="h-3.5 w-3.5 shrink-0" strokeWidth={1.6} aria-hidden="true" />
             <span>Delete subscription</span>
@@ -227,6 +228,7 @@ function SubscriptionActionsMenu({
 
 export function SubscriptionsPage() {
   const { user } = useAuth()
+  const { showToast } = useToast()
   const currency = (user?.default_currency || 'INR').toUpperCase()
   const currencySymbol = CURRENCY_SYMBOLS[currency] || '₹'
 
@@ -447,11 +449,21 @@ export function SubscriptionsPage() {
 
   const handleConfirmCancel = async () => {
     if (!cancelTarget) return
+    const prevId = cancelTarget.id
+    const prevStatus = cancelTarget.status
+    const prevName = cancelTarget.service_name
     setBusy(true)
     try {
-      await api.cancelSubscription(cancelTarget.id)
+      await api.cancelSubscription(prevId)
       setCancelTarget(null)
       await load()
+      showToast(`${prevName} marked cancelled.`, {
+        tone: 'success',
+        actionLabel: 'Undo',
+        onAction: () => {
+          void api.updateSubscription(prevId, { status: prevStatus }).then(() => load())
+        },
+      })
     } catch (err) {
       setError(err instanceof ApiError ? err.message : 'Could not mark subscription cancelled.')
     } finally {
@@ -534,23 +546,23 @@ export function SubscriptionsPage() {
       {/* 1. Compact 3-card summary strip */}
       <section aria-label="Subscription spend summary" className="grid grid-cols-1 gap-3.5 sm:grid-cols-3">
         <Card className="p-4">
-          <p className="text-[12px] text-[var(--ink-muted)]">Monthly Spend</p>
-          <p className="font-mono-data mt-1.5 text-[22px] font-semibold leading-none text-[var(--ink-primary)] sm:text-[24px]">
+          <p className="text-[0.75rem] text-[var(--ink-muted)]">Monthly Spend</p>
+          <p className="font-mono-data mt-1.5 text-[1.375rem] font-semibold leading-none text-[var(--ink-primary)] sm:text-[1.5rem]">
             {formatPaise(monthlySpendPaise, currency)}
           </p>
         </Card>
         <Card className="p-4">
-          <p className="text-[12px] text-[var(--ink-muted)]">Annualized Spend</p>
-          <p className="font-mono-data mt-1.5 text-[22px] font-semibold leading-none text-[var(--ink-primary)] sm:text-[24px]">
+          <p className="text-[0.75rem] text-[var(--ink-muted)]">Annualized Spend</p>
+          <p className="font-mono-data mt-1.5 text-[1.375rem] font-semibold leading-none text-[var(--ink-primary)] sm:text-[1.5rem]">
             {formatPaise(annualizedSpendPaise, currency)}
           </p>
         </Card>
         <Card className="p-4">
-          <p className="text-[12px] text-[var(--ink-muted)]">Active &amp; Trials</p>
-          <p className="font-mono-data mt-1.5 text-[22px] font-semibold leading-none text-[var(--ink-primary)] sm:text-[24px]">
+          <p className="text-[0.75rem] text-[var(--ink-muted)]">Active &amp; Trials</p>
+          <p className="font-mono-data mt-1.5 text-[1.375rem] font-semibold leading-none text-[var(--ink-primary)] sm:text-[1.5rem]">
             {activeOrTrialSubs.length}
           </p>
-          <p className="mt-1.5 text-[12px] text-[var(--ink-muted)]">
+          <p className="mt-1.5 text-[0.75rem] text-[var(--ink-muted)]">
             {renewing7dCount > 0 ? `${renewing7dCount} renewing in 7d` : 'None due in 7d'}
           </p>
         </Card>
@@ -559,16 +571,16 @@ export function SubscriptionsPage() {
       {analysis ? (
         <Card className="space-y-3 p-5">
           <div className="flex flex-wrap items-center justify-between gap-2">
-            <h2 className="text-[15px] font-medium text-[var(--ink-primary)]">Subscription analysis</h2>
+            <h2 className="text-[0.9375rem] font-medium text-[var(--ink-primary)]">Subscription analysis</h2>
             <Tag mono>{analysis.llm_used ? 'Groq summary' : 'Deterministic summary'}</Tag>
           </div>
-          <p className="text-[14px] text-[var(--ink-primary)]">{analysis.summary}</p>
+          <p className="text-[0.875rem] text-[var(--ink-primary)]">{analysis.summary}</p>
           {analysis.duplicate_candidates.length > 0 ? (
             <NoticeBanner tone="warn">
               Possible duplicate active entries: {analysis.duplicate_candidates.map((d) => d.services.join(' / ')).join('; ')}.
             </NoticeBanner>
           ) : null}
-          <p className="text-[12px] text-[var(--ink-muted)]">{analysis.notice}</p>
+          <p className="text-[0.75rem] text-[var(--ink-muted)]">{analysis.notice}</p>
         </Card>
       ) : null}
 
@@ -577,7 +589,7 @@ export function SubscriptionsPage() {
       {showForm ? (
         <Card className="cg-fade-up max-w-[760px] p-5 sm:p-6">
           <form onSubmit={handleCreate} noValidate className="space-y-4">
-            <h2 className="text-[16px] font-medium text-[var(--ink-primary)]">
+            <h2 className="text-[1rem] font-medium text-[var(--ink-primary)]">
               Track a trial or subscription
             </h2>
             <ErrorSummary items={formErrors} />
@@ -607,7 +619,7 @@ export function SubscriptionsPage() {
                 <div className="relative">
                   <span
                     aria-hidden="true"
-                    className="pointer-events-none absolute left-3 top-1/2 -translate-y-1/2 text-[14px] text-[var(--ink-muted)]"
+                    className="pointer-events-none absolute left-3 top-1/2 -translate-y-1/2 text-[0.875rem] text-[var(--ink-muted)]"
                   >
                     {currencySymbol}
                   </span>
@@ -674,7 +686,7 @@ export function SubscriptionsPage() {
           role="tablist"
           aria-label="Filter subscriptions"
         >
-          <div className="flex max-w-full flex-nowrap overflow-x-auto rounded-lg border border-[var(--border-subtle)] bg-[var(--bg-subtle)] p-1 sm:inline-flex">
+          <div className="flex max-w-full flex-nowrap overflow-x-auto rounded-[2px] border border-[var(--border-subtle)] bg-[var(--bg-subtle)] p-1 sm:inline-flex">
             {(
               [
                 { id: 'active', label: 'Active', count: paidActiveSubs.length },
@@ -689,14 +701,14 @@ export function SubscriptionsPage() {
                 role="tab"
                 aria-selected={tab === t.id}
                 onClick={() => setTab(t.id)}
-                className={`inline-flex items-center gap-1.5 rounded-md px-3 py-1.5 text-[13px] font-medium whitespace-nowrap cursor-pointer transition-colors duration-150 ${
+                className={`inline-flex items-center gap-1.5 rounded-[2px] px-3 py-1.5 text-[0.8125rem] font-medium whitespace-nowrap cursor-pointer transition-colors duration-150 ${
                   tab === t.id
                     ? 'border border-[var(--border-tab-active)] bg-[var(--bg-tab-active)] text-[var(--ink-tab-active)]'
                     : 'border border-transparent text-[var(--ink-secondary)] hover:text-[var(--ink-primary)]'
                 }`}
               >
                 <span>{t.label}</span>
-                <span className="font-mono-data text-[11px] text-[var(--ink-muted)]">{t.count}</span>
+                <span className="font-mono-data text-[0.6875rem] text-[var(--ink-muted)]">{t.count}</span>
               </button>
             ))}
           </div>
@@ -722,10 +734,10 @@ export function SubscriptionsPage() {
       ) : visibleSubs.length === 0 ? (
         <Card className="flex flex-col items-center justify-center px-6 py-8 text-center">
           <Repeat className="h-7 w-7 text-[var(--ink-muted)]" strokeWidth={1.3} aria-hidden="true" />
-          <p className="mt-2.5 text-[14px] font-medium text-[var(--ink-primary)]">
+          <p className="mt-2.5 text-[0.875rem] font-medium text-[var(--ink-primary)]">
             {emptyMeta[tab].title}
           </p>
-          <p className="mt-1 text-[13px] text-[var(--ink-muted)]">{emptyMeta[tab].description}</p>
+          <p className="mt-1 text-[0.8125rem] text-[var(--ink-muted)]">{emptyMeta[tab].description}</p>
         </Card>
       ) : (
         <Card>
@@ -745,7 +757,7 @@ export function SubscriptionsPage() {
                   <div className="flex min-w-0 items-center gap-3">
                     <span
                       aria-hidden="true"
-                      className={`flex h-9 w-9 shrink-0 items-center justify-center rounded-lg border border-[var(--border-subtle)] bg-[var(--bg-subtle)] text-[13px] font-semibold uppercase ${
+                      className={`flex h-9 w-9 shrink-0 items-center justify-center rounded-[2px] border border-[var(--border-subtle)] bg-[var(--bg-subtle)] text-[0.8125rem] font-semibold uppercase ${
                         isInactive ? 'text-[var(--ink-muted)]' : 'text-[var(--ink-primary)]'
                       }`}
                     >
@@ -754,7 +766,7 @@ export function SubscriptionsPage() {
                     <div className="min-w-0">
                       <div className="flex flex-wrap items-center gap-2">
                         <span
-                          className={`truncate text-[14px] font-medium ${
+                          className={`truncate text-[0.875rem] font-medium ${
                             isInactive ? 'text-[var(--ink-secondary)]' : 'text-[var(--ink-primary)]'
                           }`}
                         >
@@ -762,7 +774,7 @@ export function SubscriptionsPage() {
                         </span>
                         <Tag>{CYCLE_LABEL[s.billing_cycle] || s.billing_cycle}</Tag>
                       </div>
-                      <p className="mt-0.5 truncate text-[12px] text-[var(--ink-muted)]">
+                      <p className="mt-0.5 truncate text-[0.75rem] text-[var(--ink-muted)]">
                         {s.payment_method}
                         {' · '}
                         {isInactive
@@ -774,10 +786,10 @@ export function SubscriptionsPage() {
 
                   {/* Right: Bold price + single status pill + quick renew if past due + Edit + ... menu */}
                   <div className="flex shrink-0 flex-wrap items-center gap-2 sm:flex-nowrap">
-                    <span className="font-mono-data text-[14px] font-semibold text-[var(--ink-primary)]">
+                    <span className="font-mono-data text-[0.875rem] font-semibold text-[var(--ink-primary)]">
                       {formatPaise(s.renewal_amount_paise, s.currency)}
                       {suffix ? (
-                        <span className="text-[12px] font-normal text-[var(--ink-muted)]">
+                        <span className="text-[0.75rem] font-normal text-[var(--ink-muted)]">
                           {suffix}
                         </span>
                       ) : null}
@@ -793,7 +805,7 @@ export function SubscriptionsPage() {
                       onClick={() => openEditModal(s)}
                       aria-label={`Edit ${s.service_name}`}
                       title="Edit subscription"
-                      className="flex h-8 w-8 items-center justify-center rounded-md text-[var(--ink-muted)] transition-colors duration-150 hover:bg-[var(--bg-subtle)] hover:text-[var(--ink-primary)] cursor-pointer"
+                      className="flex h-8 w-8 items-center justify-center rounded-[2px] text-[var(--ink-muted)] transition-colors duration-150 hover:bg-[var(--bg-subtle)] hover:text-[var(--ink-primary)] cursor-pointer"
                     >
                       <Pencil className="h-3.5 w-3.5" strokeWidth={1.7} />
                     </button>
@@ -824,18 +836,17 @@ export function SubscriptionsPage() {
             role="dialog"
             aria-modal="true"
             aria-label="Edit subscription"
-            style={{ boxShadow: 'var(--card-highlight)' }}
-            className="cg-fade-up relative z-10 w-full max-w-[540px] max-h-[92dvh] overflow-y-auto rounded-xl border border-[var(--border-strong)] bg-[var(--bg-surface)] p-5 pb-[max(1.25rem,env(safe-area-inset-bottom))] shadow-xl sm:p-6"
+            className="cg-fade-up relative z-10 w-full max-w-[540px] max-h-[92dvh] overflow-y-auto rounded-[2px] border border-[var(--border-strong)] bg-[var(--bg-surface)] p-5 pb-[max(1.25rem,env(safe-area-inset-bottom))] sm:p-6"
           >
             <div className="mb-4 flex items-center justify-between gap-3">
-              <h2 className="text-[16px] font-semibold text-[var(--ink-primary)]">
+              <h2 className="text-[1rem] font-semibold text-[var(--ink-primary)]">
                 Edit subscription
               </h2>
               <button
                 type="button"
                 onClick={() => setEditTarget(null)}
                 aria-label="Close Edit subscription"
-                className="rounded-md p-1.5 text-[var(--ink-muted)] transition-colors duration-150 hover:bg-[var(--bg-subtle)] hover:text-[var(--ink-primary)] cursor-pointer"
+                className="rounded-[2px] p-1.5 text-[var(--ink-muted)] transition-colors duration-150 hover:bg-[var(--bg-subtle)] hover:text-[var(--ink-primary)] cursor-pointer"
               >
                 <X className="h-4 w-4" strokeWidth={1.7} />
               </button>
@@ -856,7 +867,7 @@ export function SubscriptionsPage() {
                   <div className="relative">
                     <span
                       aria-hidden="true"
-                      className="pointer-events-none absolute left-3 top-1/2 -translate-y-1/2 text-[14px] text-[var(--ink-muted)]"
+                      className="pointer-events-none absolute left-3 top-1/2 -translate-y-1/2 text-[0.875rem] text-[var(--ink-muted)]"
                     >
                       {CURRENCY_SYMBOLS[editTarget.currency.toUpperCase()] || currencySymbol}
                     </span>
@@ -913,10 +924,10 @@ export function SubscriptionsPage() {
               </Field>
 
               {editTarget.status !== 'cancelled' && editTarget.status !== 'inactive' ? (
-                <div className="flex items-center justify-between gap-4 rounded-lg border border-[var(--border-subtle)] bg-[var(--bg-subtle)] px-3.5 py-2.5">
+                <div className="flex items-center justify-between gap-4 rounded-[2px] border border-[var(--border-subtle)] bg-[var(--bg-subtle)] px-3.5 py-2.5">
                   <label
                     htmlFor="edit-sub-trial"
-                    className="text-[13px] font-medium text-[var(--ink-primary)] cursor-pointer"
+                    className="text-[0.8125rem] font-medium text-[var(--ink-primary)] cursor-pointer"
                   >
                     Free trial
                   </label>
@@ -933,7 +944,7 @@ export function SubscriptionsPage() {
                         return next
                       })
                     }
-                    className={`relative inline-flex h-6 w-11 shrink-0 items-center rounded-full border transition-colors duration-200 cursor-pointer ${
+                    className={`relative inline-flex h-6 w-11 shrink-0 items-center rounded-[2px] border transition-colors duration-200 cursor-pointer ${
                       editIsTrial
                         ? 'border-[var(--accent)] bg-[var(--accent)]'
                         : 'border-[var(--border-strong)] bg-[var(--ring-track)]'
@@ -941,7 +952,7 @@ export function SubscriptionsPage() {
                   >
                     <span
                       aria-hidden="true"
-                      className={`pointer-events-none inline-block h-4 w-4 rounded-full bg-white shadow-sm transition-transform duration-200 ease-[cubic-bezier(0.22,1,0.36,1)] ${
+                      className={`pointer-events-none inline-block h-4 w-4 rounded-[2px] bg-[var(--bg-surface)] transition-transform duration-200 ease-[cubic-bezier(0.22,1,0.36,1)] ${
                         editIsTrial ? 'translate-x-5' : 'translate-x-0.5'
                       }`}
                     />

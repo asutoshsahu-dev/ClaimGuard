@@ -266,10 +266,14 @@ def dispatch_pending_outbox(
             row.last_error = None
             sent += 1
         except Exception as exc:
-            row.status = "failed"
             row.last_error = str(exc)[:400]
-            backoff_minutes = 15 * (2 ** max(0, row.attempt_count - 1))
-            row.next_attempt_at = ref_now + timedelta(minutes=backoff_minutes)
+            if row.attempt_count >= _MAX_ATTEMPTS:
+                row.status = "dead_letter"
+                row.next_attempt_at = None
+            else:
+                row.status = "failed"
+                backoff_minutes = 15 * (2 ** max(0, row.attempt_count - 1))
+                row.next_attempt_at = ref_now + timedelta(minutes=backoff_minutes)
             failures += 1
 
     db.commit()

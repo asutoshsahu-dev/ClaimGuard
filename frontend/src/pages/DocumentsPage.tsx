@@ -27,7 +27,7 @@ import {
   Trash2,
   Upload,
   X,
-} from 'lucide-react'
+} from '../components/icons'
 import { api, ApiError } from '../api/client'
 import type { AskResponse, DocumentRecord, Item } from '../api/types'
 import { DOC_TYPES, DOC_TYPE_LABEL } from '../components/documentMeta'
@@ -89,10 +89,17 @@ function DocumentThumbnail({ doc }: { doc: DocumentRecord }) {
   return (
     <span
       aria-hidden="true"
-      className="flex h-10 w-10 shrink-0 items-center justify-center overflow-hidden rounded-lg border border-[var(--border-subtle)] bg-[var(--bg-subtle)]"
+      className="flex h-10 w-10 shrink-0 items-center justify-center overflow-hidden rounded-[2px] border border-[var(--border-subtle)] bg-[var(--bg-subtle)]"
     >
       {thumbUrl ? (
-        <img src={thumbUrl} alt="" className="h-full w-full object-cover" />
+        <img
+          src={thumbUrl}
+          alt={`Thumbnail preview of ${doc.original_filename}`}
+          width={40}
+          height={40}
+          loading="lazy"
+          className="h-full w-full object-cover"
+        />
       ) : isImage ? (
         <FileImage className="h-4 w-4 text-[var(--accent)]" strokeWidth={1.6} />
       ) : (
@@ -151,7 +158,7 @@ function DocumentActionsMenu({
         aria-expanded={open}
         aria-label={`More actions for ${doc.original_filename}`}
         onClick={() => setOpen((v) => !v)}
-        className="flex h-8 w-8 items-center justify-center rounded-md text-[var(--ink-muted)] transition-colors duration-150 hover:bg-[var(--bg-subtle)] hover:text-[var(--ink-primary)] cursor-pointer"
+        className="flex h-8 w-8 items-center justify-center rounded-[2px] text-[var(--ink-muted)] transition-colors duration-150 hover:bg-[var(--bg-subtle)] hover:text-[var(--ink-primary)] cursor-pointer"
       >
         <MoreHorizontal className="h-4 w-4" strokeWidth={1.7} aria-hidden="true" />
       </button>
@@ -160,7 +167,7 @@ function DocumentActionsMenu({
         <div
           role="menu"
           aria-label={`Actions for ${doc.original_filename}`}
-          className="cg-fade-up absolute right-0 top-full z-30 mt-1.5 w-[206px] origin-top-right overflow-hidden rounded-lg border border-[var(--border-strong)] bg-[var(--bg-surface)] py-1 shadow-lg"
+          className="cg-fade-up absolute right-0 top-full z-30 mt-1.5 w-[206px] origin-top-right overflow-hidden rounded-[2px] border border-[var(--border-strong)] bg-[var(--bg-surface)] py-1"
         >
           <button
             type="button"
@@ -169,7 +176,7 @@ function DocumentActionsMenu({
               setOpen(false)
               onEdit()
             }}
-            className="flex w-full items-center gap-2.5 px-3 py-1.5 text-left text-[13px] text-[var(--ink-secondary)] transition-colors hover:bg-[var(--bg-subtle)] hover:text-[var(--ink-primary)] cursor-pointer"
+            className="flex w-full items-center gap-2.5 px-3 py-1.5 text-left text-[0.8125rem] text-[var(--ink-secondary)] transition-colors hover:bg-[var(--bg-subtle)] hover:text-[var(--ink-primary)] cursor-pointer"
           >
             <Pencil className="h-3.5 w-3.5 shrink-0" strokeWidth={1.6} aria-hidden="true" />
             <span>Edit details / Rename</span>
@@ -181,7 +188,7 @@ function DocumentActionsMenu({
               setOpen(false)
               onLinkPurchase()
             }}
-            className="flex w-full items-center gap-2.5 px-3 py-1.5 text-left text-[13px] text-[var(--ink-secondary)] transition-colors hover:bg-[var(--bg-subtle)] hover:text-[var(--ink-primary)] cursor-pointer"
+            className="flex w-full items-center gap-2.5 px-3 py-1.5 text-left text-[0.8125rem] text-[var(--ink-secondary)] transition-colors hover:bg-[var(--bg-subtle)] hover:text-[var(--ink-primary)] cursor-pointer"
           >
             <Link2 className="h-3.5 w-3.5 shrink-0" strokeWidth={1.6} aria-hidden="true" />
             <span>Link to purchase</span>
@@ -194,7 +201,7 @@ function DocumentActionsMenu({
                 setOpen(false)
                 onMarkReviewed()
               }}
-              className="flex w-full items-center gap-2.5 px-3 py-1.5 text-left text-[13px] text-[var(--ink-secondary)] transition-colors hover:bg-[var(--bg-subtle)] hover:text-[var(--ink-primary)] cursor-pointer"
+              className="flex w-full items-center gap-2.5 px-3 py-1.5 text-left text-[0.8125rem] text-[var(--ink-secondary)] transition-colors hover:bg-[var(--bg-subtle)] hover:text-[var(--ink-primary)] cursor-pointer"
             >
               <CheckCircle2 className="h-3.5 w-3.5 shrink-0" strokeWidth={1.6} aria-hidden="true" />
               <span>Mark as reviewed</span>
@@ -207,7 +214,7 @@ function DocumentActionsMenu({
               setOpen(false)
               onDownload()
             }}
-            className="flex w-full items-center gap-2.5 px-3 py-1.5 text-left text-[13px] text-[var(--ink-secondary)] transition-colors hover:bg-[var(--bg-subtle)] hover:text-[var(--ink-primary)] cursor-pointer"
+            className="flex w-full items-center gap-2.5 px-3 py-1.5 text-left text-[0.8125rem] text-[var(--ink-secondary)] transition-colors hover:bg-[var(--bg-subtle)] hover:text-[var(--ink-primary)] cursor-pointer"
           >
             <Download className="h-3.5 w-3.5 shrink-0" strokeWidth={1.6} aria-hidden="true" />
             <span>Download</span>
@@ -220,7 +227,7 @@ function DocumentActionsMenu({
               setOpen(false)
               onRescan()
             }}
-            className="flex w-full items-center gap-2.5 px-3 py-1.5 text-left text-[13px] text-[var(--ink-secondary)] transition-colors hover:bg-[var(--bg-subtle)] hover:text-[var(--ink-primary)] disabled:opacity-50 cursor-pointer"
+            className="flex w-full items-center gap-2.5 px-3 py-1.5 text-left text-[0.8125rem] text-[var(--ink-secondary)] transition-colors hover:bg-[var(--bg-subtle)] hover:text-[var(--ink-primary)] disabled:opacity-50 cursor-pointer"
           >
             <RefreshCw className="h-3.5 w-3.5 shrink-0" strokeWidth={1.6} aria-hidden="true" />
             <span>Re-scan document</span>
@@ -233,7 +240,7 @@ function DocumentActionsMenu({
               setOpen(false)
               onDelete()
             }}
-            className="flex w-full items-center gap-2.5 px-3 py-1.5 text-left text-[13px] text-[var(--crit-ink)] transition-colors hover:bg-[var(--crit-bg)] cursor-pointer"
+            className="flex w-full items-center gap-2.5 px-3 py-1.5 text-left text-[0.8125rem] text-[var(--crit-ink)] transition-colors hover:bg-[var(--crit-bg)] cursor-pointer"
           >
             <Trash2 className="h-3.5 w-3.5 shrink-0" strokeWidth={1.6} aria-hidden="true" />
             <span>Delete</span>
@@ -310,18 +317,17 @@ function EditDocumentModal({
       }}
     >
       <div
-        style={{ boxShadow: 'var(--card-highlight)' }}
-        className="cg-fade-up max-h-[90dvh] w-full max-w-[460px] overflow-y-auto rounded-xl border border-[var(--border-strong)] bg-[var(--bg-surface)] p-5 shadow-xl"
+        className="cg-fade-up max-h-[90dvh] w-full max-w-[460px] overflow-y-auto rounded-[2px] border border-[var(--border-strong)] bg-[var(--bg-surface)] p-5"
       >
         <div className="mb-4 flex items-center justify-between gap-3">
-          <h2 className="text-[16px] font-semibold text-[var(--ink-primary)]">
+          <h2 className="text-[1rem] font-semibold text-[var(--ink-primary)]">
             Edit document details
           </h2>
           <button
             type="button"
             onClick={onClose}
             aria-label="Close edit details"
-            className="rounded-md p-1.5 text-[var(--ink-muted)] hover:bg-[var(--bg-subtle)] hover:text-[var(--ink-primary)] cursor-pointer"
+            className="rounded-[2px] p-1.5 text-[var(--ink-muted)] hover:bg-[var(--bg-subtle)] hover:text-[var(--ink-primary)] cursor-pointer"
           >
             <X className="h-4 w-4" strokeWidth={1.7} />
           </button>
@@ -379,7 +385,7 @@ function renderStatusBadge(doc: DocumentRecord, onReview: () => void) {
         type="button"
         onClick={onReview}
         aria-label={`Review ${doc.original_filename}`}
-        className="inline-flex items-center rounded-md border border-[var(--soon-border)] bg-[var(--soon-bg)] px-2 py-0.5 text-[11px] font-medium text-[var(--soon-ink)] transition-opacity hover:opacity-85 cursor-pointer whitespace-nowrap"
+        className="inline-flex items-center rounded-[2px] border border-[var(--soon-border)] bg-[var(--soon-bg)] px-2 py-0.5 text-[0.6875rem] font-medium text-[var(--soon-ink)] transition-opacity hover:opacity-85 cursor-pointer whitespace-nowrap"
       >
         Needs review
       </button>
@@ -583,7 +589,7 @@ export function DocumentsPage() {
       if (uploaded.processing_status === 'failed' && uploaded.processing_error) {
         upload.fail(uploaded.processing_error, uploaded.original_filename, 'inline')
       } else {
-        upload.succeed('Document uploaded — ready for review.', 'toast')
+        upload.succeed('Document uploaded: ready for review.', 'toast')
       }
     } catch (err) {
       upload.fail(friendlyUploadError(err, 'Upload failed. Please try again.'), file.name, 'inline')
@@ -841,15 +847,14 @@ export function DocumentsPage() {
                 type="button"
                 aria-pressed={active}
                 onClick={() => toggleStatFilter(stat.id)}
-                style={{ boxShadow: 'var(--card-highlight)' }}
-                className={`rounded-xl border bg-[var(--bg-surface)] px-3.5 py-2.5 text-left transition-colors duration-150 cursor-pointer ${
+                className={`rounded-[2px] border bg-[var(--bg-surface)] px-3.5 py-2.5 text-left transition-colors duration-150 cursor-pointer ${
                   active
                     ? 'border-[var(--accent)] ring-1 ring-[var(--accent-border)]'
                     : 'border-[var(--border-subtle)] hover:border-[var(--border-strong)]'
                 }`}
               >
-                <p className="text-[12px] text-[var(--ink-muted)]">{stat.label}</p>
-                <p className={`font-mono-data mt-1 text-[20px] font-semibold leading-none ${stat.valueClass}`}>
+                <p className="text-[0.75rem] text-[var(--ink-muted)]">{stat.label}</p>
+                <p className={`font-mono-data mt-1 text-[1.25rem] font-semibold leading-none ${stat.valueClass}`}>
                   {stat.value}
                 </p>
               </button>
@@ -870,14 +875,14 @@ export function DocumentsPage() {
         {isDragging ? (
           <div
             aria-live="polite"
-            className="pointer-events-none fixed inset-4 z-30 flex items-center justify-center rounded-2xl border-2 border-dashed border-[var(--accent)] bg-[var(--accent-soft)]/90 backdrop-blur-[2px] sm:absolute sm:-inset-2 sm:rounded-xl"
+            className="pointer-events-none fixed inset-4 z-30 flex items-center justify-center rounded-[2px] border-2 border-dashed border-[var(--accent)] bg-[var(--accent-soft)] sm:absolute sm:-inset-2 sm:rounded-[2px]"
           >
             <div className="flex flex-col items-center gap-2 text-center">
               <Upload className="h-7 w-7 text-[var(--accent)]" strokeWidth={1.6} aria-hidden="true" />
-              <p className="text-[14px] font-medium text-[var(--ink-primary)]">
+              <p className="text-[0.875rem] font-medium text-[var(--ink-primary)]">
                 Drop file to upload
               </p>
-              <p className="text-[12px] text-[var(--ink-muted)]">
+              <p className="text-[0.75rem] text-[var(--ink-muted)]">
                 PDF, JPG, PNG, or WebP up to 10 MB
               </p>
             </div>
@@ -886,11 +891,11 @@ export function DocumentsPage() {
 
         <div className="flex flex-wrap items-center justify-between gap-2">
           <div className="flex items-center gap-2">
-            <h2 id="vault-list-heading" className="text-[15px] font-semibold text-[var(--ink-primary)]">
+            <h2 id="vault-list-heading" className="text-[0.9375rem] font-semibold text-[var(--ink-primary)]">
               Document library
             </h2>
             {allDocs.length > 0 ? (
-              <span className="font-mono-data text-[12px] text-[var(--ink-muted)]">
+              <span className="font-mono-data text-[0.75rem] text-[var(--ink-muted)]">
                 {filteredDocs.length}
               </span>
             ) : null}
@@ -903,7 +908,7 @@ export function DocumentsPage() {
                 setTypeFilter('')
                 setStatFilter('all')
               }}
-              className="text-[12px] font-medium text-[var(--accent-ink)] hover:underline cursor-pointer"
+              className="text-[0.75rem] font-medium text-[var(--accent-ink)] hover:underline cursor-pointer"
             >
               Clear filters
             </button>
@@ -924,7 +929,7 @@ export function DocumentsPage() {
                 value={q}
                 onChange={(e) => setQ(e.target.value)}
                 placeholder="Search filename, purchase, or notes"
-                className="h-9 pl-9 text-[13px]"
+                className="h-9 pl-9 text-[0.8125rem]"
               />
             </div>
             <div className="flex items-center gap-2 sm:shrink-0">
@@ -932,7 +937,7 @@ export function DocumentsPage() {
                 aria-label="Filter by document type"
                 value={typeFilter}
                 onChange={(e) => setTypeFilter(e.target.value)}
-                className="h-9 min-w-0 flex-1 text-[13px] sm:w-[190px] sm:flex-none"
+                className="h-9 min-w-0 flex-1 text-[0.8125rem] sm:w-[190px] sm:flex-none"
               >
                 <option value="">All types</option>
                 {DOC_TYPES.map((t) => (
@@ -967,10 +972,9 @@ export function DocumentsPage() {
           <div
             role="region"
             aria-label="Bulk actions"
-            style={{ boxShadow: 'var(--card-highlight)' }}
-            className="cg-fade-up flex flex-wrap items-center justify-between gap-3 rounded-xl border border-[var(--border-strong)] bg-[var(--bg-subtle)] px-4 py-2.5"
+            className="cg-fade-up flex flex-wrap items-center justify-between gap-3 rounded-[2px] border border-[var(--border-strong)] bg-[var(--bg-subtle)] px-4 py-2.5"
           >
-            <label className="inline-flex items-center gap-2.5 text-[13px] font-medium text-[var(--ink-primary)] cursor-pointer select-none">
+            <label className="inline-flex items-center gap-2.5 text-[0.8125rem] font-medium text-[var(--ink-primary)] cursor-pointer select-none">
               <input
                 ref={selectAllRef}
                 type="checkbox"
@@ -981,7 +985,7 @@ export function DocumentsPage() {
                 className="h-4 w-4 rounded accent-[var(--accent)] cursor-pointer disabled:cursor-not-allowed"
               />
               <span>Select all</span>
-              <span className="font-mono-data text-[12px] font-normal text-[var(--ink-muted)]">
+              <span className="font-mono-data text-[0.75rem] font-normal text-[var(--ink-muted)]">
                 {selectedIds.size} selected
               </span>
             </label>
@@ -1014,7 +1018,7 @@ export function DocumentsPage() {
           <EmptyState
             icon={<FileText className="h-8 w-8" strokeWidth={1.3} />}
             title="Your document vault is empty"
-            description="Upload invoices, receipts, or warranty cards (PDF, JPG, PNG, WebP) — or drag and drop a file here."
+            description="Upload invoices, receipts, or warranty cards (PDF, JPG, PNG, WebP): or drag and drop a file here."
             action={
               <Button
                 variant="secondary"
@@ -1080,14 +1084,14 @@ export function DocumentsPage() {
                         <div className="min-w-0 flex-1">
                           <div className="flex flex-wrap items-center gap-2">
                             {selectMode ? (
-                              <span className="max-w-full truncate text-left text-[14px] font-semibold text-[var(--ink-primary)]">
+                              <span className="max-w-full truncate text-left text-[0.875rem] font-semibold text-[var(--ink-primary)]">
                                 {doc.original_filename}
                               </span>
                             ) : (
                               <button
                                 type="button"
                                 onClick={() => setPreviewDoc(doc)}
-                                className="max-w-full truncate text-left text-[14px] font-semibold text-[var(--ink-primary)] hover:text-[var(--accent-ink)] hover:underline cursor-pointer"
+                                className="max-w-full truncate text-left text-[0.875rem] font-semibold text-[var(--ink-primary)] hover:text-[var(--accent-ink)] hover:underline cursor-pointer"
                               >
                                 {doc.original_filename}
                               </button>
@@ -1095,13 +1099,13 @@ export function DocumentsPage() {
                             <Tag>{typeLabel}</Tag>
                             {doc.item_id && doc.item_name ? (
                               selectMode ? (
-                                <span className="inline-flex items-center gap-1 rounded-md border border-[var(--accent-border)] bg-[var(--accent-soft)] px-2 py-0.5 text-[11px] font-medium text-[var(--accent-ink)]">
+                                <span className="inline-flex items-center gap-1 rounded-[2px] border border-[var(--accent-border)] bg-[var(--accent-soft)] px-2 py-0.5 text-[0.6875rem] font-medium text-[var(--accent-ink)]">
                                   <span className="max-w-[160px] truncate">{doc.item_name}</span>
                                 </span>
                               ) : (
                                 <Link
                                   to={`/purchases/${doc.item_id}`}
-                                  className="inline-flex items-center gap-1 rounded-md border border-[var(--accent-border)] bg-[var(--accent-soft)] px-2 py-0.5 text-[11px] font-medium text-[var(--accent-ink)] hover:underline"
+                                  className="inline-flex items-center gap-1 rounded-[2px] border border-[var(--accent-border)] bg-[var(--accent-soft)] px-2 py-0.5 text-[0.6875rem] font-medium text-[var(--accent-ink)] hover:underline"
                                 >
                                   <span className="max-w-[160px] truncate">{doc.item_name}</span>
                                   <ExternalLink className="h-3 w-3 shrink-0" aria-hidden="true" />
@@ -1111,14 +1115,14 @@ export function DocumentsPage() {
                               <button
                                 type="button"
                                 onClick={() => setLinkDoc(doc)}
-                                className="inline-flex items-center gap-1 rounded-md border border-dashed border-[var(--border-strong)] px-2 py-0.5 text-[11px] font-medium text-[var(--ink-muted)] transition-colors hover:border-[var(--ink-secondary)] hover:text-[var(--ink-primary)] cursor-pointer"
+                                className="inline-flex items-center gap-1 rounded-[2px] border border-dashed border-[var(--border-strong)] px-2 py-0.5 text-[0.6875rem] font-medium text-[var(--ink-muted)] transition-colors hover:border-[var(--ink-secondary)] hover:text-[var(--ink-primary)] cursor-pointer"
                               >
                                 <Plus className="h-3 w-3" strokeWidth={1.8} aria-hidden="true" />
                                 <span>Link purchase</span>
                               </button>
                             ) : null}
                           </div>
-                          <p className="font-mono-data mt-0.5 text-[12px] text-[var(--ink-muted)]">
+                          <p className="font-mono-data mt-0.5 text-[0.75rem] text-[var(--ink-muted)]">
                             {formatFileSize(doc.file_size_bytes)} · {formatDate(doc.uploaded_at)}
                           </p>
                         </div>
@@ -1191,18 +1195,17 @@ export function DocumentsPage() {
             role="dialog"
             aria-modal="true"
             aria-labelledby="ask-drawer-heading"
-            style={{ boxShadow: 'var(--card-highlight)' }}
-            className="cg-drawer-in relative z-10 flex h-full w-full flex-col border-l border-[var(--border-strong)] bg-[var(--bg-surface)] shadow-2xl sm:max-w-[440px]"
+            className="cg-drawer-in relative z-10 flex h-full w-full flex-col border-l border-[var(--border-strong)] bg-[var(--bg-surface)] sm:max-w-[440px]"
           >
             <div className="flex items-start justify-between gap-3 border-b border-[var(--border-subtle)] px-4 pt-[max(1rem,env(safe-area-inset-top))] pb-3.5 sm:px-5 sm:py-4">
               <div>
                 <h2
                   id="ask-drawer-heading"
-                  className="text-[16px] font-semibold text-[var(--ink-primary)]"
+                  className="text-[1rem] font-semibold text-[var(--ink-primary)]"
                 >
                   Ask documents
                 </h2>
-                <p className="mt-0.5 text-[12px] text-[var(--ink-muted)]">
+                <p className="mt-0.5 text-[0.75rem] text-[var(--ink-muted)]">
                   Answers cite your uploaded files directly.
                 </p>
               </div>
@@ -1210,7 +1213,7 @@ export function DocumentsPage() {
                 type="button"
                 onClick={() => setDrawerOpen(false)}
                 aria-label="Close Ask documents"
-                className="rounded-md p-1.5 text-[var(--ink-muted)] hover:bg-[var(--bg-subtle)] hover:text-[var(--ink-primary)] cursor-pointer"
+                className="rounded-[2px] p-1.5 text-[var(--ink-muted)] hover:bg-[var(--bg-subtle)] hover:text-[var(--ink-primary)] cursor-pointer"
               >
                 <X className="h-4 w-4" strokeWidth={1.7} />
               </button>
@@ -1218,18 +1221,18 @@ export function DocumentsPage() {
 
             <div className="flex-1 space-y-4 overflow-y-auto p-5">
               {!loading && !assistantEnabled ? (
-                <div className="rounded-xl border border-dashed border-[var(--border-strong)] bg-[var(--bg-subtle)] p-5 text-center">
+                <div className="rounded-[2px] border border-dashed border-[var(--border-strong)] bg-[var(--bg-subtle)] p-5 text-center">
                   <MessageSquare
                     className="mx-auto h-7 w-7 text-[var(--ink-muted)]"
                     strokeWidth={1.4}
                     aria-hidden="true"
                   />
-                  <h3 className="mt-2.5 text-[14px] font-medium text-[var(--ink-primary)]">
+                  <h3 className="mt-2.5 text-[0.875rem] font-medium text-[var(--ink-primary)]">
                     Upload a document to start asking questions.
                   </h3>
                   {failedCount > 0 ? (
-                    <p className="mt-1 text-[12px] text-[var(--ink-secondary)]">
-                      {failedCount} file(s) failed extraction — re-scan or upload a readable PDF.
+                    <p className="mt-1 text-[0.75rem] text-[var(--ink-secondary)]">
+                      {failedCount} file(s) failed extraction: re-scan or upload a readable PDF.
                     </p>
                   ) : null}
                   <div className="mt-3.5">
@@ -1249,7 +1252,7 @@ export function DocumentsPage() {
                 <div className="space-y-1.5">
                   <label
                     htmlFor="ask-scope-select"
-                    className="text-[12px] font-medium text-[var(--ink-secondary)]"
+                    className="text-[0.75rem] font-medium text-[var(--ink-secondary)]"
                   >
                     Search scope
                   </label>
@@ -1257,7 +1260,7 @@ export function DocumentsPage() {
                     id="ask-scope-select"
                     value={selectedDocId}
                     onChange={(e) => setSelectedDocId(e.target.value)}
-                    className="h-9 text-[13px]"
+                    className="h-9 text-[0.8125rem]"
                   >
                     <option value="">All searchable documents ({processedDocs.length})</option>
                     {processedDocs.map((d) => (
@@ -1272,23 +1275,23 @@ export function DocumentsPage() {
               {askError ? <NoticeBanner tone="danger">{askError}</NoticeBanner> : null}
 
               {askResult ? (
-                <div className="space-y-3 rounded-xl border border-[var(--border-subtle)] bg-[var(--bg-subtle)]/40 p-4">
+                <div className="space-y-3 rounded-[2px] border border-[var(--border-subtle)] bg-[var(--bg-subtle)]/40 p-4">
                   <div className="flex flex-wrap items-center gap-2">
                     <Tag tone={askResult.insufficient_evidence ? 'warn' : 'success'}>
                       {askResult.insufficient_evidence ? 'Insufficient evidence' : 'Grounded'}
                     </Tag>
                     <Tag mono>{askResult.retrieval_mode}</Tag>
                   </div>
-                  <p className="whitespace-pre-line text-[13px] leading-relaxed text-[var(--ink-primary)]">
+                  <p className="whitespace-pre-line text-[0.8125rem] leading-relaxed text-[var(--ink-primary)]">
                     {askResult.answer}
                   </p>
                   {askResult.citations.length > 0 ? (
                     <div className="space-y-2 border-t border-[var(--border-subtle)] pt-3">
-                      <p className="text-[12px] font-medium text-[var(--ink-secondary)]">Sources</p>
+                      <p className="text-[0.75rem] font-medium text-[var(--ink-secondary)]">Sources</p>
                       {askResult.citations.map((c, idx) => (
                         <div
                           key={idx}
-                          className="rounded-lg border border-[var(--border-subtle)] bg-[var(--bg-surface)] p-3 text-[12px]"
+                          className="rounded-[2px] border border-[var(--border-subtle)] bg-[var(--bg-surface)] p-3 text-[0.75rem]"
                         >
                           <div className="flex flex-wrap items-center justify-between gap-2">
                             <div className="flex flex-wrap items-center gap-2">
@@ -1305,7 +1308,7 @@ export function DocumentsPage() {
                               <button
                                 type="button"
                                 onClick={() => setSelectedDocId(c.document_id)}
-                                className="text-[12px] font-medium text-[var(--accent-ink)] hover:underline cursor-pointer"
+                                className="text-[0.75rem] font-medium text-[var(--accent-ink)] hover:underline cursor-pointer"
                               >
                                 Focus file
                               </button>
@@ -1317,11 +1320,11 @@ export function DocumentsPage() {
                     </div>
                   ) : null}
                   {askResult.notice ? (
-                    <p className="text-[12px] text-[var(--ink-muted)]">{askResult.notice}</p>
+                    <p className="text-[0.75rem] text-[var(--ink-muted)]">{askResult.notice}</p>
                   ) : null}
                 </div>
               ) : assistantEnabled ? (
-                <div className="space-y-2 text-[12px]">
+                <div className="space-y-2 text-[0.75rem]">
                   <p className="font-medium text-[var(--ink-secondary)]">Try asking:</p>
                   <div className="flex flex-wrap gap-2">
                     {SUGGESTED_QUESTIONS.map((promptText) => (
@@ -1330,7 +1333,7 @@ export function DocumentsPage() {
                         type="button"
                         disabled={asking}
                         onClick={() => void submitQuestion(promptText)}
-                        className="rounded-full border border-[var(--border-subtle)] bg-[var(--bg-subtle)] px-3 py-1.5 text-left text-[12px] text-[var(--ink-secondary)] transition-colors duration-150 hover:border-[var(--border-strong)] hover:bg-[var(--bg-hover)] hover:text-[var(--ink-primary)] disabled:opacity-50 cursor-pointer"
+                        className="rounded-[2px] border border-[var(--border-subtle)] bg-[var(--bg-subtle)] px-3 py-1.5 text-left text-[0.75rem] text-[var(--ink-secondary)] transition-colors duration-150 hover:border-[var(--border-strong)] hover:bg-[var(--bg-hover)] hover:text-[var(--ink-primary)] disabled:opacity-50 cursor-pointer"
                       >
                         {promptText}
                       </button>

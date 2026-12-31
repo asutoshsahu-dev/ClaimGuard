@@ -10,6 +10,7 @@ from app.dependencies import get_current_user
 from app.errors import AppError
 from app.models import AuditLog, Subscription, User
 from app.schemas import SubscriptionCreate, SubscriptionOut, SubscriptionUpdate
+from app.services.cache import cache
 from app.services.date_service import classify_urgency_datetime, hours_remaining
 
 router = APIRouter(prefix="/subscriptions", tags=["subscriptions"])
@@ -94,6 +95,7 @@ def create_subscription(
         )
     )
     db.commit()
+    cache.delete_prefix(f"dash:{current_user.id}:")
     db.refresh(sub)
     return _serialize_sub(sub, datetime.now(UTC))
 
@@ -131,6 +133,7 @@ def patch_subscription(
         )
     )
     db.commit()
+    cache.delete_prefix(f"dash:{current_user.id}:")
     db.refresh(sub)
     return _serialize_sub(sub, datetime.now(UTC))
 
@@ -153,6 +156,7 @@ def cancel_subscription(
         )
     )
     db.commit()
+    cache.delete_prefix(f"dash:{current_user.id}:")
     db.refresh(sub)
     return _serialize_sub(sub, datetime.now(UTC))
 
@@ -166,4 +170,5 @@ def delete_subscription(
     sub = _get_owned_sub(db, current_user, subscription_id)
     db.delete(sub)
     db.commit()
+    cache.delete_prefix(f"dash:{current_user.id}:")
     return Response(status_code=status.HTTP_204_NO_CONTENT)

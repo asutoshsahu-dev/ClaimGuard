@@ -1,5 +1,5 @@
 import { useEffect, useMemo, useRef, useState } from 'react'
-import { Calendar, ChevronLeft, ChevronRight } from 'lucide-react'
+import { Calendar, ChevronLeft, ChevronRight } from './icons'
 import { Button } from './ui'
 
 interface ParsedDateTime {
@@ -230,7 +230,7 @@ export function DateTimePicker({
         aria-haspopup="dialog"
         aria-expanded={open}
         onClick={() => (open ? cancelAndClose() : openPopover())}
-        className={`flex h-10 w-full items-center justify-between gap-2 rounded-lg border bg-[var(--bg-input)] px-3 text-left text-[14px] font-mono-data transition-colors duration-150 focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-[var(--accent)] cursor-pointer ${
+        className={`flex h-10 w-full items-center justify-between gap-2 rounded-[2px] border bg-[var(--bg-input)] px-3 text-left text-[0.875rem] font-mono-data transition-colors duration-150 focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-[var(--accent)] cursor-pointer ${
           open
             ? 'border-[var(--accent)]'
             : 'border-[var(--border-strong)] hover:border-[var(--ink-muted)]'
@@ -260,14 +260,13 @@ export function DateTimePicker({
           <div
             role="dialog"
             aria-label="Choose date and time"
-            style={{ boxShadow: 'var(--card-highlight)' }}
-            className="cg-fade-up fixed inset-x-3 bottom-[max(0.75rem,env(safe-area-inset-bottom))] z-50 max-h-[88dvh] overflow-y-auto rounded-xl border border-[var(--border-strong)] bg-[var(--bg-surface)] shadow-xl sm:absolute sm:inset-x-auto sm:bottom-auto sm:left-auto sm:right-0 sm:z-40 sm:mt-1.5 sm:max-h-none sm:w-[min(430px,calc(100vw-2rem))] sm:overflow-hidden"
+            className="cg-fade-up fixed inset-x-3 bottom-[max(0.75rem,env(safe-area-inset-bottom))] z-50 max-h-[88dvh] overflow-y-auto rounded-[2px] border border-[var(--border-strong)] bg-[var(--bg-surface)] sm:absolute sm:inset-x-auto sm:bottom-auto sm:left-auto sm:right-0 sm:z-40 sm:mt-1.5 sm:max-h-none sm:w-[min(430px,calc(100vw-2rem))] sm:overflow-hidden"
           >
             <div className="flex flex-col sm:flex-row">
             {/* Left: Month calendar */}
             <div className="w-full p-3.5 sm:w-[252px] sm:shrink-0">
               <div className="mb-2.5 flex items-center justify-between">
-                <span className="text-[13px] font-semibold text-[var(--ink-primary)]">
+                <span className="text-[0.8125rem] font-semibold text-[var(--ink-primary)]">
                   {MONTHS[viewMonth]} {viewYear}
                 </span>
                 <div className="flex items-center gap-0.5">
@@ -275,7 +274,7 @@ export function DateTimePicker({
                     type="button"
                     aria-label="Previous month"
                     onClick={() => shiftMonth(-1)}
-                    className="flex h-7 w-7 items-center justify-center rounded-md text-[var(--ink-secondary)] transition-colors duration-150 hover:bg-[var(--bg-subtle)] hover:text-[var(--ink-primary)] cursor-pointer"
+                    className="flex h-7 w-7 items-center justify-center rounded-[2px] text-[var(--ink-secondary)] transition-colors duration-150 hover:bg-[var(--bg-subtle)] hover:text-[var(--ink-primary)] cursor-pointer"
                   >
                     <ChevronLeft className="h-4 w-4" strokeWidth={1.7} />
                   </button>
@@ -283,7 +282,7 @@ export function DateTimePicker({
                     type="button"
                     aria-label="Next month"
                     onClick={() => shiftMonth(1)}
-                    className="flex h-7 w-7 items-center justify-center rounded-md text-[var(--ink-secondary)] transition-colors duration-150 hover:bg-[var(--bg-subtle)] hover:text-[var(--ink-primary)] cursor-pointer"
+                    className="flex h-7 w-7 items-center justify-center rounded-[2px] text-[var(--ink-secondary)] transition-colors duration-150 hover:bg-[var(--bg-subtle)] hover:text-[var(--ink-primary)] cursor-pointer"
                   >
                     <ChevronRight className="h-4 w-4" strokeWidth={1.7} />
                   </button>
@@ -294,7 +293,7 @@ export function DateTimePicker({
                 {WEEKDAYS.map((dayName) => (
                   <span
                     key={dayName}
-                    className="py-1 text-[11px] font-medium text-[var(--ink-muted)]"
+                    className="py-1 text-[0.6875rem] font-medium text-[var(--ink-muted)]"
                   >
                     {dayName}
                   </span>
@@ -318,7 +317,7 @@ export function DateTimePicker({
                       aria-label={`${cell.day} ${MONTHS[cell.month]} ${cell.year}`}
                       aria-pressed={selected}
                       onClick={() => handleSelectDay(cell.year, cell.month, cell.day)}
-                      className={`mx-auto flex h-9 w-9 items-center justify-center rounded-lg font-mono-data text-[12px] transition-colors duration-100 cursor-pointer sm:h-8 sm:w-8 ${
+                      className={`mx-auto flex h-9 w-9 items-center justify-center rounded-[2px] font-mono-data text-[0.75rem] transition-colors duration-100 cursor-pointer sm:h-8 sm:w-8 ${
                         selected
                           ? 'bg-[var(--accent)] font-semibold text-[var(--brand-mark-ink)]'
                           : isToday
@@ -337,7 +336,7 @@ export function DateTimePicker({
 
             {/* Right: Scrollable Hour, Minute, AM/PM columns */}
             <div className="border-t border-[var(--border-subtle)] p-2.5 sm:flex-1 sm:border-l sm:border-t-0">
-              <div className="mb-1.5 grid grid-cols-3 text-center text-[11px] font-medium text-[var(--ink-muted)]">
+              <div className="mb-1.5 grid grid-cols-3 text-center text-[0.6875rem] font-medium text-[var(--ink-muted)]">
                 <span>Hr</span>
                 <span>Min</span>
                 <span>AM/PM</span>
@@ -364,7 +363,7 @@ export function DateTimePicker({
                             hour24: to24Hour(h, period),
                           }))
                         }
-                        className={`flex h-7 w-full items-center justify-center rounded-md font-mono-data text-[12px] transition-colors duration-100 cursor-pointer ${
+                        className={`flex h-7 w-full items-center justify-center rounded-[2px] font-mono-data text-[0.75rem] transition-colors duration-100 cursor-pointer ${
                           active
                             ? 'bg-[var(--accent-soft)] font-semibold text-[var(--accent-ink)]'
                             : 'text-[var(--ink-secondary)] hover:bg-[var(--bg-subtle)] hover:text-[var(--ink-primary)]'
@@ -392,7 +391,7 @@ export function DateTimePicker({
                         aria-selected={active}
                         data-selected={active ? 'true' : undefined}
                         onClick={() => setDraft((prev) => ({ ...prev, minute: m }))}
-                        className={`flex h-7 w-full items-center justify-center rounded-md font-mono-data text-[12px] transition-colors duration-100 cursor-pointer ${
+                        className={`flex h-7 w-full items-center justify-center rounded-[2px] font-mono-data text-[0.75rem] transition-colors duration-100 cursor-pointer ${
                           active
                             ? 'bg-[var(--accent-soft)] font-semibold text-[var(--accent-ink)]'
                             : 'text-[var(--ink-secondary)] hover:bg-[var(--bg-subtle)] hover:text-[var(--ink-primary)]'
@@ -419,7 +418,7 @@ export function DateTimePicker({
                             hour24: to24Hour(hour12, p),
                           }))
                         }
-                        className={`flex h-7 w-full items-center justify-center rounded-md font-mono-data text-[12px] transition-colors duration-100 cursor-pointer ${
+                        className={`flex h-7 w-full items-center justify-center rounded-[2px] font-mono-data text-[0.75rem] transition-colors duration-100 cursor-pointer ${
                           active
                             ? 'bg-[var(--accent-soft)] font-semibold text-[var(--accent-ink)]'
                             : 'text-[var(--ink-secondary)] hover:bg-[var(--bg-subtle)] hover:text-[var(--ink-primary)]'
@@ -440,14 +439,14 @@ export function DateTimePicker({
               <button
                 type="button"
                 onClick={handleClear}
-                className="rounded-md px-2 py-1 text-[12px] font-medium text-[var(--ink-muted)] transition-colors duration-150 hover:bg-[var(--bg-subtle)] hover:text-[var(--ink-primary)] cursor-pointer"
+                className="rounded-[2px] px-2 py-1 text-[0.75rem] font-medium text-[var(--ink-muted)] transition-colors duration-150 hover:bg-[var(--bg-subtle)] hover:text-[var(--ink-primary)] cursor-pointer"
               >
                 Clear
               </button>
               <button
                 type="button"
                 onClick={handleToday}
-                className="rounded-md px-2 py-1 text-[12px] font-medium text-[var(--accent-ink)] transition-colors duration-150 hover:bg-[var(--accent-soft)] cursor-pointer"
+                className="rounded-[2px] px-2 py-1 text-[0.75rem] font-medium text-[var(--accent-ink)] transition-colors duration-150 hover:bg-[var(--accent-soft)] cursor-pointer"
               >
                 Today
               </button>
@@ -457,11 +456,11 @@ export function DateTimePicker({
               <button
                 type="button"
                 onClick={cancelAndClose}
-                className="rounded-md px-2.5 py-1 text-[12px] font-medium text-[var(--ink-secondary)] transition-colors duration-150 hover:bg-[var(--bg-subtle)] hover:text-[var(--ink-primary)] cursor-pointer"
+                className="rounded-[2px] px-2.5 py-1 text-[0.75rem] font-medium text-[var(--ink-secondary)] transition-colors duration-150 hover:bg-[var(--bg-subtle)] hover:text-[var(--ink-primary)] cursor-pointer"
               >
                 Cancel
               </button>
-              <Button size="sm" onClick={handleConfirm} className="h-8 px-3.5 text-[12px] sm:h-7 sm:px-3">
+              <Button size="sm" onClick={handleConfirm} className="h-8 px-3.5 text-[0.75rem] sm:h-7 sm:px-3">
                 OK
               </Button>
             </div>

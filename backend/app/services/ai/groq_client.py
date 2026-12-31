@@ -5,6 +5,7 @@ from dataclasses import dataclass, field
 import httpx
 
 from app.config import Settings
+from app.services.circuit_breaker import llm_circuit
 
 logger = logging.getLogger("claimguard.ai")
 
@@ -47,6 +48,7 @@ class GroqClient:
         """Calls chat completions expecting JSON output. Returns (content, model_used)."""
         if not self.enabled:
             raise RuntimeError("LLM provider is not configured.")
+        llm_circuit.before_call()
 
         last_err: Exception | None = None
         for model in self._models_to_try():
@@ -85,6 +87,7 @@ class GroqClient:
                     self.usage.prompt_tokens += int(usage.get("prompt_tokens") or 0)
                     self.usage.completion_tokens += int(usage.get("completion_tokens") or 0)
                     self.usage.last_model = model
+                    llm_circuit.record_success()
                     return content, model
                 except httpx.HTTPStatusError as exc:
                     last_err = exc
@@ -109,5 +112,7 @@ class GroqClient:
                     )
                     break
         if last_err is not None:
+            llm_circuit.record_failure()
             raise last_err
+        llm_circuit.record_failure()
         raise RuntimeError("LLM request failed.")

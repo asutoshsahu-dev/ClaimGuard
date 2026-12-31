@@ -54,7 +54,7 @@ def build_claim_pack(
     if not item.merchant:
         missing.append("merchant name")
 
-    subject_ref = f" — Invoice {item.invoice_number}" if item.invoice_number else ""
+    subject_ref = f" (Invoice {item.invoice_number})" if item.invoice_number else ""
     part_suffix = f" ({selected.part_name})" if selected else ""
     subject_line = f"Warranty support request: {item.name}{part_suffix}{subject_ref}"
 

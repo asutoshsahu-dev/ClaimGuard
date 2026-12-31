@@ -1,6 +1,7 @@
+import uuid
 from collections.abc import Generator
 
-from sqlalchemy import create_engine, event
+from sqlalchemy import create_engine, event, text
 from sqlalchemy.engine import Engine
 from sqlalchemy.orm import DeclarativeBase, Session, sessionmaker
 
@@ -16,6 +17,11 @@ def make_engine(settings: Settings | None = None) -> Engine:
     kwargs: dict[str, object] = {"pool_pre_ping": True}
     if cfg.database_url.startswith("sqlite"):
         kwargs["connect_args"] = {"check_same_thread": False}
+    else:
+        kwargs["pool_size"] = cfg.db_pool_size
+        kwargs["max_overflow"] = cfg.db_max_overflow
+        kwargs["pool_timeout"] = cfg.db_pool_timeout_seconds
+        kwargs["pool_recycle"] = cfg.db_pool_recycle_seconds
     engine = create_engine(cfg.database_url, **kwargs)
     if cfg.database_url.startswith("sqlite"):
 
@@ -56,6 +62,15 @@ def reset_db_engine(database_url: str | None = None) -> None:
     else:
         _engine = None
     _session_factory = None
+
+
+def set_rls_user_context(db: Session, user_id: uuid.UUID) -> None:
+    """Sets PostgreSQL transaction-local RLS context variable when running on Postgres."""
+    if db.bind is not None and db.bind.dialect.name == "postgresql":
+        db.execute(
+            text("SELECT set_config('app.current_user_id', :uid, true)"),
+            {"uid": str(user_id)},
+        )
 
 
 def get_db() -> Generator[Session, None, None]:

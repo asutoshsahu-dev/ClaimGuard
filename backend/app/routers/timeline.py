@@ -6,6 +6,7 @@ from app.database import get_db
 from app.dependencies import get_current_user
 from app.models import User
 from app.schemas import DashboardBootstrapOut, DashboardSummary, TimelineEvent
+from app.services.cache import cache
 from app.services.timeline_service import (
     build_dashboard_bootstrap,
     build_dashboard_summary,
@@ -44,7 +45,13 @@ def get_dashboard_summary(
     db: Session = Depends(get_db),
     settings: Settings = Depends(get_settings),
 ) -> DashboardSummary:
-    return build_dashboard_summary(db, current_user, settings)
+    cache_key = f"dash:{current_user.id}:summary"
+    cached = cache.get_json(cache_key)
+    if cached is not None:
+        return DashboardSummary.model_validate(cached)
+    summary = build_dashboard_summary(db, current_user, settings)
+    cache.set_json(cache_key, summary.model_dump(mode="json"), ttl_seconds=20)
+    return summary
 
 
 @router.get("/dashboard/bootstrap", response_model=DashboardBootstrapOut)

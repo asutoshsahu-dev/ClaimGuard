@@ -19,6 +19,7 @@ from app.schemas import (
     ItemUpdate,
     PaginatedItems,
 )
+from app.services.cache import cache
 from app.services.date_service import (
     add_calendar_months,
     calculate_return_deadline,
@@ -268,6 +269,7 @@ def create_item_with_coverages(
 
     _record_audit(db, user.id, "item", item.id, "created", {"name": item.name, "coverages": len(payload.coverages)})
     db.commit()
+    cache.delete_prefix(f"dash:{user.id}:")
     return get_owned_item(db, user, item.id)
 
 
@@ -296,6 +298,7 @@ def update_item(db: Session, user: User, item_id: uuid.UUID, payload: ItemUpdate
     if changes:
         _record_audit(db, user.id, "item", item.id, "updated", changes)
     db.commit()
+    cache.delete_prefix(f"dash:{user.id}:")
     return get_owned_item(db, user, item.id)
 
 
@@ -304,6 +307,7 @@ def delete_item(db: Session, user: User, item_id: uuid.UUID) -> None:
     _record_audit(db, user.id, "item", item.id, "deleted", {"name": item.name})
     db.delete(item)
     db.commit()
+    cache.delete_prefix(f"dash:{user.id}:")
 
 
 def add_coverage(db: Session, user: User, item_id: uuid.UUID, payload: CoverageCreate) -> WarrantyCoverage:
@@ -326,6 +330,7 @@ def add_coverage(db: Session, user: User, item_id: uuid.UUID, payload: CoverageC
     db.flush()
     _record_audit(db, user.id, "warranty_coverage", cov.id, "created", {"part_name": cov.part_name})
     db.commit()
+    cache.delete_prefix(f"dash:{user.id}:")
     db.refresh(cov)
     return cov
 
@@ -363,6 +368,7 @@ def update_coverage(
     if changes:
         _record_audit(db, user.id, "warranty_coverage", cov.id, "updated", changes)
     db.commit()
+    cache.delete_prefix(f"dash:{user.id}:")
     db.refresh(cov)
     return cov
 
@@ -372,3 +378,4 @@ def delete_coverage(db: Session, user: User, coverage_id: uuid.UUID) -> None:
     _record_audit(db, user.id, "warranty_coverage", cov.id, "deleted", {"part_name": cov.part_name})
     db.delete(cov)
     db.commit()
+    cache.delete_prefix(f"dash:{user.id}:")

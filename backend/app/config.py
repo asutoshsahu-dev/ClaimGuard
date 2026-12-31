@@ -71,6 +71,28 @@ class Settings(BaseSettings):
     reminder_timezone: str = "Asia/Kolkata"
     rate_limit_enabled: bool = True
 
+    redis_url: str = ""
+    db_pool_size: int = 5
+    db_max_overflow: int = 10
+    db_pool_timeout_seconds: int = 30
+    db_pool_recycle_seconds: int = 1800
+
+    cookie_secure: bool | None = None
+    password_reset_ttl_minutes: int = 30
+    email_verification_ttl_hours: int = 24
+    mfa_issuer: str = "ClaimGuard"
+    webhook_secret: str = ""
+    feature_flags_json: str = "{}"
+    sentry_dsn: str = ""
+    otel_exporter_otlp_endpoint: str = ""
+    public_app_url: str = "https://myclaimguard.vercel.app"
+
+    @property
+    def effective_cookie_secure(self) -> bool:
+        if self.cookie_secure is not None:
+            return self.cookie_secure
+        return self.is_production
+
     @field_validator("database_url", mode="after")
     @classmethod
     def normalize_database_url(cls, value: str) -> str:

@@ -4,7 +4,26 @@
     "frontend": {
       "root": "frontend/",
       "rewrites": [
-        { "source": "/(.*)", "destination": "/index.html" }
+        { "source": "/((?!assets/|favicon\\.svg|og-image\\.png|og-image\\.webp|robots\\.txt|sitemap\\.xml|theme-init\\.js).*)", "destination": "/index.html" }
+      ],
+      "headers": [
+        {
+          "source": "/assets/(.*)",
+          "headers": [
+            { "key": "Cache-Control", "value": "public, max-age=31536000, immutable" }
+          ]
+        },
+        {
+          "source": "/(.*)",
+          "headers": [
+            { "key": "X-Content-Type-Options", "value": "nosniff" },
+            { "key": "X-Frame-Options", "value": "DENY" },
+            { "key": "Referrer-Policy", "value": "strict-origin-when-cross-origin" },
+            { "key": "Strict-Transport-Security", "value": "max-age=31536000; includeSubDomains; preload" },
+            { "key": "Permissions-Policy", "value": "camera=(), microphone=(), geolocation=()" },
+            { "key": "Content-Security-Policy", "value": "default-src 'self'; script-src 'self'; style-src 'self' 'unsafe-inline'; img-src 'self' data: blob:; font-src 'self' data:; connect-src 'self'; frame-src 'self' blob:; object-src 'self' blob:; base-uri 'self'; form-action 'self'; frame-ancestors 'none'; upgrade-insecure-requests" }
+          ]
+        }
       ]
     },
     "backend": {
@@ -16,6 +35,7 @@
     { "source": "/api/(.*)", "destination": { "service": "backend" } },
     { "source": "/health", "destination": { "service": "backend" } },
     { "source": "/ready", "destination": { "service": "backend" } },
+    { "source": "/metrics", "destination": { "service": "backend" } },
     { "source": "/docs", "destination": { "service": "backend" } },
     { "source": "/openapi.json", "destination": { "service": "backend" } },
     { "source": "/(.*)", "destination": { "service": "frontend" } }

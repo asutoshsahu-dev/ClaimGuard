@@ -31,3 +31,7 @@ if (
     writable: true,
   })
 }
+
+if (typeof window !== 'undefined' && typeof window.scrollTo === 'function') {
+  window.scrollTo = () => {}
+}

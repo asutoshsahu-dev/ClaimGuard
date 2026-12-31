@@ -1,6 +1,6 @@
 import { useCallback, useEffect, useState } from 'react'
 import { Link, useParams } from 'react-router-dom'
-import { ArrowLeft, Check, Copy, Download, FileText } from 'lucide-react'
+import { ArrowLeft, Check, Copy, Download, FileText } from '../components/icons'
 import { api, ApiError } from '../api/client'
 import type { ClaimPack } from '../api/types'
 import {
@@ -105,7 +105,7 @@ export function ClaimPackPage() {
     return (
       <div className="space-y-4">
         <NoticeBanner tone="danger">{error || 'Claim pack unavailable.'}</NoticeBanner>
-        <Link to="/purchases" className="text-[14px] font-medium text-[var(--accent-ink)] hover:underline">
+        <Link to="/purchases" className="text-[0.875rem] font-medium text-[var(--accent-ink)] hover:underline">
           Back to purchases
         </Link>
       </div>
@@ -116,7 +116,7 @@ export function ClaimPackPage() {
     <div className="space-y-6">
       <Link
         to={`/purchases/${pack.item_id}`}
-        className="inline-flex items-center gap-1.5 text-[13px] text-[var(--ink-secondary)] hover:text-[var(--ink-primary)]"
+        className="inline-flex items-center gap-1.5 text-[0.8125rem] text-[var(--ink-secondary)] hover:text-[var(--ink-primary)]"
       >
         <ArrowLeft className="h-4 w-4" aria-hidden="true" />
         Back to {pack.product_name}
@@ -158,7 +158,7 @@ export function ClaimPackPage() {
       <Card className="p-5 space-y-3">
         <div className="flex items-center gap-2">
           <FileText className="h-4 w-4 text-[var(--accent)]" strokeWidth={1.6} aria-hidden="true" />
-          <h2 className="text-[15px] font-medium text-[var(--ink-primary)]">Generate tailored claim draft</h2>
+          <h2 className="text-[0.9375rem] font-medium text-[var(--ink-primary)]">Generate tailored claim draft</h2>
         </div>
         <div className="grid grid-cols-1 gap-3 sm:grid-cols-2">
           <Field id="claim-issue" label="Issue description">
@@ -186,8 +186,8 @@ export function ClaimPackPage() {
 
       <div className="grid grid-cols-1 gap-6 lg:grid-cols-12">
         <div className="space-y-4 lg:col-span-4">
-          <Card className="p-5 space-y-3 text-[13px]">
-            <h2 className="text-[15px] font-medium text-[var(--ink-primary)]">Confirmed record</h2>
+          <Card className="p-5 space-y-3 text-[0.8125rem]">
+            <h2 className="text-[0.9375rem] font-medium text-[var(--ink-primary)]">Confirmed record</h2>
             <dl className="space-y-2.5">
               <div>
                 <dt className="text-[var(--ink-muted)]">Product</dt>
@@ -216,7 +216,7 @@ export function ClaimPackPage() {
               {pack.source_document_name ? (
                 <div>
                   <dt className="text-[var(--ink-muted)]">Attachment to include</dt>
-                  <dd className="font-mono-data text-[12px] text-[var(--ink-primary)] break-all">
+                  <dd className="font-mono-data text-[0.75rem] text-[var(--ink-primary)] break-all">
                     {pack.source_document_name}
                   </dd>
                 </div>
@@ -225,7 +225,7 @@ export function ClaimPackPage() {
           </Card>
 
           <Card className="p-5 space-y-2">
-            <h2 className="text-[15px] font-medium text-[var(--ink-primary)]">Fill before sending</h2>
+            <h2 className="text-[0.9375rem] font-medium text-[var(--ink-primary)]">Fill before sending</h2>
             <div className="flex flex-wrap gap-1.5">
               {pack.missing_fields.map((m) => (
                 <Tag key={m} tone="warn">
@@ -250,14 +250,14 @@ export function ClaimPackPage() {
               >
                 {pack.coverages.map((c) => (
                   <option key={c.coverage_id} value={c.coverage_id}>
-                    {c.part_name} — expires {formatDate(c.expires_on)} ({c.days_remaining >= 0 ? `${c.days_remaining}d left` : 'expired'})
+                    {c.part_name}: expires {formatDate(c.expires_on)} ({c.days_remaining >= 0 ? `${c.days_remaining}d left` : 'expired'})
                   </option>
                 ))}
               </Select>
             </Field>
           ) : null}
 
-          <div className="rounded-lg border border-[var(--border-subtle)] bg-[var(--bg-subtle)] px-3.5 py-2.5 text-[13px]">
+          <div className="rounded-[2px] border border-[var(--border-subtle)] bg-[var(--bg-subtle)] px-3.5 py-2.5 text-[0.8125rem]">
             <span className="text-[var(--ink-muted)]">Subject: </span>
             <span className="font-medium text-[var(--ink-primary)]">{pack.subject_line}</span>
           </div>
@@ -268,7 +268,7 @@ export function ClaimPackPage() {
               rows={14}
               value={draft}
               onChange={(e) => setDraft(e.target.value)}
-              className="font-mono-data min-h-[260px] text-[13px] leading-relaxed sm:min-h-[380px]"
+              className="font-mono-data min-h-[260px] text-[0.8125rem] leading-relaxed sm:min-h-[380px]"
             />
           </Field>
         </Card>

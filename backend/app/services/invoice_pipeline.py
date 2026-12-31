@@ -25,6 +25,7 @@ from app.integrations.storage import get_storage_backend
 from app.models import Document, DocumentChunk, DocumentExtraction, User, utcnow
 
 logger = logging.getLogger("claimguard.pipeline")
+Image.MAX_IMAGE_PIXELS = 40_000_000
 
 ALLOWED_SIGNATURES: dict[str, tuple[str, str]] = {
     "pdf": ("application/pdf", ".pdf"),
@@ -399,6 +400,37 @@ def serialize_pages(pages: list[dict[str, object]]) -> str:
     return "\n\n".join(f"--- Page {p['page_number']} ---\n{p['text']}" for p in pages if p.get("text"))
 
 
+def sanitize_image_bytes(data: bytes, mime_type: str) -> bytes:
+    """Re-encodes uploaded images with Pillow to neutralize malformed payloads and strip EXIF metadata."""
+    if mime_type not in {"image/jpeg", "image/png", "image/webp"}:
+        return data
+    try:
+        with Image.open(io.BytesIO(data)) as img:
+            transposed = ImageOps.exif_transpose(img)
+            out = io.BytesIO()
+            if mime_type == "image/jpeg":
+                transposed.convert("RGB").save(out, format="JPEG", quality=88, optimize=True)
+            elif mime_type == "image/png":
+                mode = "RGBA" if transposed.mode in ("RGBA", "LA") else "RGB"
+                transposed.convert(mode).save(out, format="PNG", optimize=True)
+            elif mime_type == "image/webp":
+                mode = "RGBA" if transposed.mode in ("RGBA", "LA") else "RGB"
+                transposed.convert(mode).save(out, format="WEBP", quality=86, method=4)
+            return out.getvalue()
+    except Image.DecompressionBombError as exc:
+        raise AppError(
+            "IMAGE_TOO_LARGE",
+            "Image resolution exceeds safe limits.",
+            status.HTTP_400_BAD_REQUEST,
+        ) from exc
+    except Exception as exc:
+        raise AppError(
+            "CORRUPT_IMAGE",
+            "Uploaded image could not be decoded safely.",
+            status.HTTP_400_BAD_REQUEST,
+        ) from exc
+
+
 def ingest_uploaded_document(
     db: Session,
     user: User,
@@ -417,6 +449,8 @@ def ingest_uploaded_document(
         )
 
     mime_type, ext = detect_file_type(data)
+    if mime_type.startswith("image/"):
+        data = sanitize_image_bytes(data, mime_type)
     sha256 = hashlib.sha256(data).hexdigest()
     existing = db.scalar(
         select(Document).where(Document.user_id == user.id, Document.sha256 == sha256)
@@ -514,6 +548,10 @@ def process_document(
 
         for idx, ch in enumerate(chunks):
             vec = vectors[idx] if idx < len(vectors) else None
+            if vec is None and not settings.is_postgres:
+                from app.services.hybrid_rag import embed_text_local
+
+                vec = embed_text_local(str(ch["content"]))
             db.add(
                 DocumentChunk(
                     document_id=doc.id,

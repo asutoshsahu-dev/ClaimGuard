@@ -11,7 +11,7 @@ import {
   X,
   ZoomIn,
   ZoomOut,
-} from 'lucide-react'
+} from './icons'
 import { api, ApiError } from '../api/client'
 import type {
   DocumentExtractionResponse,
@@ -102,19 +102,18 @@ export function PurchasePickerModal({
       }}
     >
       <div
-        style={{ boxShadow: 'var(--card-highlight)' }}
-        className="cg-fade-up flex max-h-[90dvh] w-full max-w-[460px] flex-col overflow-hidden rounded-xl border border-[var(--border-strong)] bg-[var(--bg-surface)] shadow-xl"
+        className="cg-fade-up flex max-h-[90dvh] w-full max-w-[460px] flex-col overflow-hidden rounded-[2px] border border-[var(--border-strong)] bg-[var(--bg-surface)]"
       >
         <div className="flex items-center justify-between gap-3 border-b border-[var(--border-subtle)] px-5 py-3.5">
           <div className="min-w-0">
-            <h2 className="text-[15px] font-semibold text-[var(--ink-primary)]">Link to purchase</h2>
-            <p className="truncate text-[12px] text-[var(--ink-muted)]">{doc.original_filename}</p>
+            <h2 className="text-[0.9375rem] font-semibold text-[var(--ink-primary)]">Link to purchase</h2>
+            <p className="truncate text-[0.75rem] text-[var(--ink-muted)]">{doc.original_filename}</p>
           </div>
           <button
             type="button"
             onClick={onClose}
             aria-label="Close purchase picker"
-            className="rounded-md p-1.5 text-[var(--ink-muted)] hover:bg-[var(--bg-subtle)] hover:text-[var(--ink-primary)] cursor-pointer"
+            className="rounded-[2px] p-1.5 text-[var(--ink-muted)] hover:bg-[var(--bg-subtle)] hover:text-[var(--ink-primary)] cursor-pointer"
           >
             <X className="h-4 w-4" strokeWidth={1.7} />
           </button>
@@ -136,13 +135,13 @@ export function PurchasePickerModal({
               value={query}
               onChange={(e) => setQuery(e.target.value)}
               placeholder="Search by product, merchant, or invoice #"
-              className="h-9 pl-9 text-[13px]"
+              className="h-9 pl-9 text-[0.8125rem]"
             />
           </div>
 
-          <div className="max-h-[260px] overflow-y-auto rounded-lg border border-[var(--border-subtle)]">
+          <div className="max-h-[260px] overflow-y-auto rounded-[2px] border border-[var(--border-subtle)]">
             {filtered.length === 0 ? (
-              <div className="px-4 py-8 text-center text-[13px] text-[var(--ink-muted)]">
+              <div className="px-4 py-8 text-center text-[0.8125rem] text-[var(--ink-muted)]">
                 {purchases.length === 0
                   ? 'No purchases added yet.'
                   : 'No purchases match your search.'}
@@ -166,10 +165,10 @@ export function PurchasePickerModal({
                         }`}
                       >
                         <div className="min-w-0">
-                          <p className="truncate text-[13px] font-medium text-[var(--ink-primary)]">
+                          <p className="truncate text-[0.8125rem] font-medium text-[var(--ink-primary)]">
                             {item.name}
                           </p>
-                          <p className="truncate text-[12px] text-[var(--ink-muted)]">
+                          <p className="truncate text-[0.75rem] text-[var(--ink-muted)]">
                             {[item.merchant || item.brand, formatDate(item.purchase_date)]
                               .filter(Boolean)
                               .join(' · ')}
@@ -409,8 +408,7 @@ export function DocumentPreviewModal({
       }}
     >
       <div
-        style={{ boxShadow: 'var(--card-highlight)' }}
-        className="cg-fade-up flex h-dvh w-full max-w-6xl flex-col overflow-hidden rounded-none border-0 bg-[var(--bg-surface)] shadow-xl sm:h-auto sm:max-h-[92dvh] sm:rounded-xl sm:border sm:border-[var(--border-strong)]"
+        className="cg-fade-up flex h-dvh w-full max-w-6xl flex-col overflow-hidden rounded-none border-0 bg-[var(--bg-surface)] sm:h-auto sm:max-h-[92dvh] sm:rounded-[2px] sm:border sm:border-[var(--border-strong)]"
       >
         {/* Header */}
         <div className="flex flex-wrap items-center justify-between gap-2.5 border-b border-[var(--border-subtle)] px-4 pt-[max(0.75rem,env(safe-area-inset-top))] pb-3 sm:gap-3 sm:px-5 sm:pt-3">
@@ -419,7 +417,7 @@ export function DocumentPreviewModal({
               <FileText className="h-4 w-4 shrink-0 text-[var(--accent)]" strokeWidth={1.7} aria-hidden="true" />
               <h2
                 id="doc-preview-title"
-                className="truncate text-[15px] font-semibold text-[var(--ink-primary)]"
+                className="truncate text-[0.9375rem] font-semibold text-[var(--ink-primary)]"
               >
                 {doc.original_filename}
               </h2>
@@ -431,7 +429,7 @@ export function DocumentPreviewModal({
                 <Tag tone="danger">Failed</Tag>
               ) : null}
             </div>
-            <p className="font-mono-data mt-0.5 text-[12px] text-[var(--ink-muted)]">
+            <p className="font-mono-data mt-0.5 text-[0.75rem] text-[var(--ink-muted)]">
               {formatFileSize(doc.file_size_bytes)} · Uploaded {formatDate(doc.uploaded_at)}
             </p>
           </div>
@@ -457,7 +455,7 @@ export function DocumentPreviewModal({
               type="button"
               onClick={onClose}
               aria-label="Close document preview"
-              className="rounded-lg p-1.5 text-[var(--ink-muted)] hover:bg-[var(--bg-subtle)] hover:text-[var(--ink-primary)] cursor-pointer"
+              className="rounded-[2px] p-1.5 text-[var(--ink-muted)] hover:bg-[var(--bg-subtle)] hover:text-[var(--ink-primary)] cursor-pointer"
             >
               <X className="h-4 w-4" strokeWidth={1.7} />
             </button>
@@ -469,14 +467,14 @@ export function DocumentPreviewModal({
           {/* Left: Document Preview with Zoom */}
           <div className="flex min-h-[340px] flex-col border-b border-[var(--border-subtle)] bg-[var(--bg-subtle)]/50 p-3 sm:p-4 lg:col-span-7 lg:min-h-0 lg:border-b-0 lg:border-r">
             <div className="mb-2.5 flex items-center justify-between gap-2">
-              <span className="text-[12px] font-medium text-[var(--ink-secondary)]">Preview</span>
-              <div className="inline-flex items-center gap-1 rounded-lg border border-[var(--border-subtle)] bg-[var(--bg-surface)] p-0.5">
+              <span className="text-[0.75rem] font-medium text-[var(--ink-secondary)]">Preview</span>
+              <div className="inline-flex items-center gap-1 rounded-[2px] border border-[var(--border-subtle)] bg-[var(--bg-surface)] p-0.5">
                 <button
                   type="button"
                   aria-label="Zoom out"
                   disabled={zoom <= 50}
                   onClick={() => setZoom((z) => Math.max(50, z - 25))}
-                  className="flex h-7 w-7 items-center justify-center rounded-md text-[var(--ink-secondary)] hover:bg-[var(--bg-subtle)] disabled:opacity-40 cursor-pointer"
+                  className="flex h-7 w-7 items-center justify-center rounded-[2px] text-[var(--ink-secondary)] hover:bg-[var(--bg-subtle)] disabled:opacity-40 cursor-pointer"
                 >
                   <ZoomOut className="h-3.5 w-3.5" strokeWidth={1.7} />
                 </button>
@@ -484,7 +482,7 @@ export function DocumentPreviewModal({
                   type="button"
                   aria-label="Reset zoom"
                   onClick={() => setZoom(100)}
-                  className="font-mono-data min-w-[44px] rounded-md px-1.5 py-1 text-[11px] font-medium text-[var(--ink-primary)] hover:bg-[var(--bg-subtle)] cursor-pointer"
+                  className="font-mono-data min-w-[44px] rounded-[2px] px-1.5 py-1 text-[0.6875rem] font-medium text-[var(--ink-primary)] hover:bg-[var(--bg-subtle)] cursor-pointer"
                 >
                   {zoom}%
                 </button>
@@ -493,14 +491,14 @@ export function DocumentPreviewModal({
                   aria-label="Zoom in"
                   disabled={zoom >= 250}
                   onClick={() => setZoom((z) => Math.min(250, z + 25))}
-                  className="flex h-7 w-7 items-center justify-center rounded-md text-[var(--ink-secondary)] hover:bg-[var(--bg-subtle)] disabled:opacity-40 cursor-pointer"
+                  className="flex h-7 w-7 items-center justify-center rounded-[2px] text-[var(--ink-secondary)] hover:bg-[var(--bg-subtle)] disabled:opacity-40 cursor-pointer"
                 >
                   <ZoomIn className="h-3.5 w-3.5" strokeWidth={1.7} />
                 </button>
               </div>
             </div>
 
-            <div className="flex-1 overflow-auto rounded-lg border border-[var(--border-subtle)] bg-[var(--bg-surface)]">
+            <div className="flex-1 overflow-auto rounded-[2px] border border-[var(--border-subtle)] bg-[var(--bg-surface)]">
               {previewLoading ? (
                 <div className="p-4">
                   <SkeletonRows count={4} />
@@ -517,7 +515,7 @@ export function DocumentPreviewModal({
                     width: `${Math.max(100, zoom)}%`,
                     height: `${Math.max(420, Math.round(520 * (zoom / 100)))}px`,
                   }}
-                  className="block border-0 bg-white"
+                  className="block border-0 bg-[var(--bg-surface)]"
                 />
               ) : isImage && previewUrl ? (
                 <div className="flex min-h-[300px] items-start justify-center p-3">
@@ -557,7 +555,7 @@ export function DocumentPreviewModal({
                 role="tab"
                 aria-selected={rightTab === 'details'}
                 onClick={() => setRightTab('details')}
-                className={`rounded-t-lg border border-b-0 px-3 py-1.5 text-[13px] font-medium cursor-pointer transition-colors ${
+                className={`rounded-t-lg border border-b-0 px-3 py-1.5 text-[0.8125rem] font-medium cursor-pointer transition-colors ${
                   rightTab === 'details'
                     ? 'border-[var(--border-subtle)] bg-[var(--bg-surface)] text-[var(--ink-primary)]'
                     : 'border-transparent text-[var(--ink-secondary)] hover:text-[var(--ink-primary)]'
@@ -570,7 +568,7 @@ export function DocumentPreviewModal({
                 role="tab"
                 aria-selected={rightTab === 'extracted'}
                 onClick={() => setRightTab('extracted')}
-                className={`rounded-t-lg border border-b-0 px-3 py-1.5 text-[13px] font-medium cursor-pointer transition-colors ${
+                className={`rounded-t-lg border border-b-0 px-3 py-1.5 text-[0.8125rem] font-medium cursor-pointer transition-colors ${
                   rightTab === 'extracted'
                     ? 'border-[var(--border-subtle)] bg-[var(--bg-surface)] text-[var(--ink-primary)]'
                     : 'border-transparent text-[var(--ink-secondary)] hover:text-[var(--ink-primary)]'
@@ -611,7 +609,7 @@ export function DocumentPreviewModal({
                   <div className="space-y-1.5">
                     <label
                       htmlFor="preview-doc-purchase"
-                      className="text-[13px] font-medium text-[var(--ink-secondary)]"
+                      className="text-[0.8125rem] font-medium text-[var(--ink-secondary)]"
                     >
                       Linked purchase
                     </label>
@@ -621,7 +619,7 @@ export function DocumentPreviewModal({
                         value={purchaseSearch}
                         onChange={(e) => setPurchaseSearch(e.target.value)}
                         placeholder="Filter purchases..."
-                        className="h-8 text-[12px]"
+                        className="h-8 text-[0.75rem]"
                       />
                     ) : null}
                     <Select
@@ -646,7 +644,7 @@ export function DocumentPreviewModal({
                       <Link
                         to={`/purchases/${linkedItemId}`}
                         onClick={onClose}
-                        className="inline-flex items-center gap-1 text-[12px] font-medium text-[var(--accent-ink)] hover:underline"
+                        className="inline-flex items-center gap-1 text-[0.75rem] font-medium text-[var(--accent-ink)] hover:underline"
                       >
                         <span>View purchase</span>
                         <ExternalLink className="h-3 w-3" aria-hidden="true" />
@@ -690,7 +688,7 @@ export function DocumentPreviewModal({
                 <NoticeBanner tone="warn">{extError}</NoticeBanner>
               ) : extraction ? (
                 <div className="space-y-4">
-                  <div className="flex flex-wrap items-center justify-between gap-2 text-[12px] text-[var(--ink-secondary)]">
+                  <div className="flex flex-wrap items-center justify-between gap-2 text-[0.75rem] text-[var(--ink-secondary)]">
                     <div className="flex flex-wrap items-center gap-2">
                       <Tag tone="accent">
                         {extraction.model_provider === 'groq' ? 'AI extracted' : extraction.model_provider || 'Extracted'}
@@ -709,8 +707,8 @@ export function DocumentPreviewModal({
                     />
                   ) : null}
 
-                  <div className="overflow-x-auto rounded-lg border border-[var(--border-subtle)]">
-                    <table className="w-full min-w-[320px] text-left text-[12px]">
+                  <div className="overflow-x-auto rounded-[2px] border border-[var(--border-subtle)]">
+                    <table className="w-full min-w-[320px] text-left text-[0.75rem]">
                       <thead className="border-b border-[var(--border-subtle)] bg-[var(--bg-subtle)] text-[var(--ink-secondary)]">
                         <tr>
                           <th scope="col" className="px-3 py-2 font-medium">Field</th>
@@ -731,7 +729,7 @@ export function DocumentPreviewModal({
                                   <div>
                                     <div>{field.value}</div>
                                     {field.evidence ? (
-                                      <div className="mt-0.5 text-[11px] text-[var(--ink-muted)]">
+                                      <div className="mt-0.5 text-[0.6875rem] text-[var(--ink-muted)]">
                                         “{field.evidence}”
                                         {field.page_number ? (
                                           <span className="font-mono-data ml-1">p.{field.page_number}</span>
@@ -758,7 +756,7 @@ export function DocumentPreviewModal({
                                     {Math.round(field.confidence * 100)}%
                                   </Tag>
                                 ) : (
-                                  <span className="text-[var(--ink-muted)]">—</span>
+                                  <span className="text-[var(--ink-muted)]">-</span>
                                 )}
                               </td>
                             </tr>
@@ -769,7 +767,7 @@ export function DocumentPreviewModal({
                   </div>
 
                   {!doc.item_id ? (
-                    <div className="flex flex-wrap items-center justify-between gap-2 rounded-lg border border-[var(--border-subtle)] bg-[var(--bg-subtle)] px-3 py-2.5 text-[12px] text-[var(--ink-secondary)]">
+                    <div className="flex flex-wrap items-center justify-between gap-2 rounded-[2px] border border-[var(--border-subtle)] bg-[var(--bg-subtle)] px-3 py-2.5 text-[0.75rem] text-[var(--ink-secondary)]">
                       <span>Not linked to a purchase record yet.</span>
                       <Link
                         to="/purchases/new?tab=upload"

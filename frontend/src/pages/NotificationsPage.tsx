@@ -1,6 +1,6 @@
 import { useCallback, useEffect, useState } from 'react'
 import { Link } from 'react-router-dom'
-import { Bell, CheckCheck, Settings } from 'lucide-react'
+import { Bell, CheckCheck, Settings } from '../components/icons'
 import { api, ApiError } from '../api/client'
 import type { NotificationItem } from '../api/types'
 import {
@@ -79,7 +79,7 @@ export function NotificationsPage() {
             </Button>
             <Link
               to="/settings"
-              className="inline-flex h-8 items-center gap-1.5 rounded-lg px-2.5 text-[13px] font-medium text-[var(--ink-secondary)] transition-colors duration-150 hover:bg-[var(--bg-subtle)] hover:text-[var(--ink-primary)]"
+              className="inline-flex h-8 items-center gap-1.5 rounded-[2px] px-2.5 text-[0.8125rem] font-medium text-[var(--ink-secondary)] transition-colors duration-150 hover:bg-[var(--bg-subtle)] hover:text-[var(--ink-primary)]"
             >
               <Settings className="h-3.5 w-3.5" strokeWidth={1.6} aria-hidden="true" />
               <span>Preferences</span>
@@ -90,7 +90,7 @@ export function NotificationsPage() {
 
       {/* Compact segmented filter */}
       <div
-        className="inline-flex rounded-lg border border-[var(--border-subtle)] bg-[var(--bg-subtle)] p-1"
+        className="inline-flex rounded-[2px] border border-[var(--border-subtle)] bg-[var(--bg-subtle)] p-1"
         role="tablist"
         aria-label="Filter notifications"
       >
@@ -99,7 +99,7 @@ export function NotificationsPage() {
           role="tab"
           aria-selected={filter === 'all'}
           onClick={() => setFilter('all')}
-          className={`rounded-md px-3.5 py-1.5 text-[13px] font-medium whitespace-nowrap cursor-pointer transition-colors duration-150 ${
+          className={`rounded-[2px] px-3.5 py-1.5 text-[0.8125rem] font-medium whitespace-nowrap cursor-pointer transition-colors duration-150 ${
             filter === 'all'
               ? 'border border-[var(--border-subtle)] bg-[var(--bg-surface)] text-[var(--ink-primary)]'
               : 'border border-transparent text-[var(--ink-secondary)] hover:text-[var(--ink-primary)]'
@@ -112,7 +112,7 @@ export function NotificationsPage() {
           role="tab"
           aria-selected={filter === 'unread'}
           onClick={() => setFilter('unread')}
-          className={`rounded-md px-3.5 py-1.5 text-[13px] font-medium whitespace-nowrap cursor-pointer transition-colors duration-150 ${
+          className={`rounded-[2px] px-3.5 py-1.5 text-[0.8125rem] font-medium whitespace-nowrap cursor-pointer transition-colors duration-150 ${
             filter === 'unread'
               ? 'border border-[var(--border-subtle)] bg-[var(--bg-surface)] text-[var(--ink-primary)]'
               : 'border border-transparent text-[var(--ink-secondary)] hover:text-[var(--ink-primary)]'
@@ -153,14 +153,14 @@ export function NotificationsPage() {
                 <div className="flex min-w-0 flex-1 items-start gap-3">
                   <span
                     aria-hidden="true"
-                    className={`mt-2 h-2 w-2 shrink-0 rounded-full ${
+                    className={`mt-2 h-2 w-2 shrink-0 rounded-[2px] ${
                       n.is_read ? 'bg-transparent' : 'bg-[var(--accent)]'
                     }`}
                   />
                   <div className="min-w-0 flex-1">
                     <div className="flex flex-wrap items-baseline justify-between gap-x-3 gap-y-0.5 sm:justify-start">
                       <span
-                        className={`text-[14px] text-[var(--ink-primary)] ${
+                        className={`text-[0.875rem] text-[var(--ink-primary)] ${
                           n.is_read ? 'font-normal' : 'font-medium'
                         }`}
                       >
@@ -168,12 +168,12 @@ export function NotificationsPage() {
                       </span>
                       <span
                         title={formatDateTime(n.created_at)}
-                        className="font-mono-data shrink-0 text-[11px] text-[var(--ink-muted)]"
+                        className="font-mono-data shrink-0 text-[0.6875rem] text-[var(--ink-muted)]"
                       >
                         {formatRelativeTime(n.created_at)}
                       </span>
                     </div>
-                    <p className="mt-0.5 text-[13px] text-[var(--ink-secondary)]">{n.message}</p>
+                    <p className="mt-0.5 text-[0.8125rem] text-[var(--ink-secondary)]">{n.message}</p>
                   </div>
                 </div>
 
@@ -190,7 +190,7 @@ export function NotificationsPage() {
                   ) : null}
                   <Link
                     to={n.action_url}
-                    className="inline-flex h-8 items-center rounded-lg border border-[var(--border-strong)] bg-[var(--bg-surface)] px-3 text-[12px] font-medium text-[var(--ink-primary)] transition-colors duration-150 hover:bg-[var(--bg-hover)]"
+                    className="inline-flex h-8 items-center rounded-[2px] border border-[var(--border-strong)] bg-[var(--bg-surface)] px-3 text-[0.75rem] font-medium text-[var(--ink-primary)] transition-colors duration-150 hover:bg-[var(--bg-hover)]"
                   >
                     Open
                   </Link>

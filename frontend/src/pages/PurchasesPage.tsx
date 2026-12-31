@@ -1,6 +1,6 @@
 import { useCallback, useEffect, useState } from 'react'
 import { Link } from 'react-router-dom'
-import { Package, Plus, Search } from 'lucide-react'
+import { Package, Plus, Search } from '../components/icons'
 import { api, ApiError } from '../api/client'
 import type { PaginatedItems, SearchHit } from '../api/types'
 import {
@@ -48,7 +48,7 @@ export function PurchasesPage() {
   }, [q, includeArchived, page])
 
   useEffect(() => {
-    const timer = window.setTimeout(() => void load(), 150)
+    const timer = window.setTimeout(() => void load(), 250)
     return () => window.clearTimeout(timer)
   }, [load])
 
@@ -60,7 +60,7 @@ export function PurchasesPage() {
         actions={
           <Link
             to="/purchases/new"
-            className="inline-flex h-9 items-center gap-2 rounded-lg bg-[var(--btn-primary-bg)] px-3.5 text-[14px] font-medium text-[var(--btn-primary-ink)] transition-colors duration-150 hover:bg-[var(--btn-primary-hover)]"
+            className="inline-flex h-9 items-center gap-2 rounded-[2px] bg-[var(--btn-primary-bg)] px-3.5 text-[0.875rem] font-medium text-[var(--btn-primary-ink)] transition-colors duration-150 hover:bg-[var(--btn-primary-hover)]"
           >
             <Plus className="h-4 w-4" strokeWidth={1.7} aria-hidden="true" />
             <span>Add purchase</span>
@@ -87,7 +87,7 @@ export function PurchasesPage() {
             className="pl-9"
           />
         </div>
-        <label className="inline-flex cursor-pointer items-center gap-2 text-[13px] text-[var(--ink-secondary)]">
+        <label className="inline-flex cursor-pointer items-center gap-2 text-[0.8125rem] text-[var(--ink-secondary)]">
           <input
             type="checkbox"
             checked={includeArchived}
@@ -118,7 +118,7 @@ export function PurchasesPage() {
             !q ? (
               <Link
                 to="/purchases/new"
-                className="inline-flex h-9 items-center rounded-lg bg-[var(--btn-primary-bg)] px-4 text-[14px] font-medium text-[var(--btn-primary-ink)] hover:bg-[var(--btn-primary-hover)]"
+                className="inline-flex h-9 items-center rounded-[2px] bg-[var(--btn-primary-bg)] px-4 text-[0.875rem] font-medium text-[var(--btn-primary-ink)] hover:bg-[var(--btn-primary-hover)]"
               >
                 Add purchase
               </Link>
@@ -130,8 +130,8 @@ export function PurchasesPage() {
           <Card className="overflow-hidden">
             {/* Desktop table */}
             <div className="hidden overflow-x-auto md:block">
-              <table className="w-full text-left text-[13px]">
-                <thead className="border-b border-[var(--border-subtle)] bg-[var(--bg-subtle)] text-[12px] text-[var(--ink-secondary)]">
+              <table className="w-full text-left text-[0.8125rem]">
+                <thead className="border-b border-[var(--border-subtle)] bg-[var(--bg-subtle)] text-[0.75rem] text-[var(--ink-secondary)]">
                   <tr>
                     <th scope="col" className="px-4 py-2.5 font-medium">Product</th>
                     <th scope="col" className="px-4 py-2.5 font-medium">Merchant</th>
@@ -158,12 +158,12 @@ export function PurchasesPage() {
                         ) : null}
                       </td>
                       <td className="px-4 py-3 text-[var(--ink-secondary)]">
-                        {item.merchant || item.brand || '—'}
+                        {item.merchant || item.brand || '-'}
                       </td>
-                      <td className="font-mono-data whitespace-nowrap px-4 py-3 text-[12px] text-[var(--ink-secondary)]">
-                        {item.invoice_number || '—'}
+                      <td className="font-mono-data whitespace-nowrap px-4 py-3 text-[0.75rem] text-[var(--ink-secondary)]">
+                        {item.invoice_number || '-'}
                       </td>
-                      <td className="font-mono-data whitespace-nowrap px-4 py-3 text-[12px] text-[var(--ink-secondary)]">
+                      <td className="font-mono-data whitespace-nowrap px-4 py-3 text-[0.75rem] text-[var(--ink-secondary)]">
                         {formatDate(item.purchase_date)}
                       </td>
                       <td className="whitespace-nowrap px-4 py-3">
@@ -188,11 +188,11 @@ export function PurchasesPage() {
                   >
                     <div className="flex items-start justify-between gap-3">
                       <p className="min-w-0 font-medium text-[var(--ink-primary)]">{item.name}</p>
-                      <span className="font-mono-data shrink-0 text-[13px] text-[var(--ink-primary)]">
+                      <span className="font-mono-data shrink-0 text-[0.8125rem] text-[var(--ink-primary)]">
                         {formatPaise(item.price_paise, item.currency)}
                       </span>
                     </div>
-                    <p className="mt-1 text-[12px] text-[var(--ink-muted)]">
+                    <p className="mt-1 text-[0.75rem] text-[var(--ink-muted)]">
                       {item.merchant || item.brand || 'Manual'} · {formatDate(item.purchase_date)}
                       {item.invoice_number ? ` · ${item.invoice_number}` : ''}
                     </p>
@@ -207,7 +207,7 @@ export function PurchasesPage() {
           </Card>
 
           {result.total_pages > 1 ? (
-            <div className="flex items-center justify-between text-[13px] text-[var(--ink-secondary)]">
+            <div className="flex items-center justify-between text-[0.8125rem] text-[var(--ink-secondary)]">
               <span className="font-mono-data">
                 Page {result.page} of {result.total_pages} ({result.total} total)
               </span>
@@ -236,7 +236,7 @@ export function PurchasesPage() {
 
       {docHits.length > 0 ? (
         <section aria-labelledby="doc-matches-heading" className="space-y-3">
-          <h2 id="doc-matches-heading" className="text-[16px] font-medium text-[var(--ink-primary)]">
+          <h2 id="doc-matches-heading" className="text-[1rem] font-medium text-[var(--ink-primary)]">
             Matches inside documents ({docHits.length})
           </h2>
           <Card className="overflow-hidden">
@@ -248,13 +248,13 @@ export function PurchasesPage() {
                     className="block px-4 py-3 transition-colors duration-150 hover:bg-[var(--bg-subtle)]"
                   >
                     <div className="flex flex-wrap items-center gap-2">
-                      <span className="text-[14px] font-medium text-[var(--ink-primary)]">
+                      <span className="text-[0.875rem] font-medium text-[var(--ink-primary)]">
                         {hit.title}
                       </span>
                       {hit.page_number ? <Tag mono>p.{hit.page_number}</Tag> : null}
                       <Tag>{hit.hit_type === 'chunk' ? 'Document text' : 'File'}</Tag>
                     </div>
-                    <p className="mt-1 text-[13px] text-[var(--ink-secondary)]">{hit.snippet}</p>
+                    <p className="mt-1 text-[0.8125rem] text-[var(--ink-secondary)]">{hit.snippet}</p>
                   </Link>
                 </li>
               ))}

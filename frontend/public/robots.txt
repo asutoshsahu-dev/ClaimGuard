@@ -1,0 +1,17 @@
+User-agent: *
+Allow: /
+Allow: /login
+Allow: /privacy
+Allow: /terms
+Allow: /forgot-password
+Disallow: /purchases
+Disallow: /coverage
+Disallow: /subscriptions
+Disallow: /documents
+Disallow: /notifications
+Disallow: /assistant
+Disallow: /insights
+Disallow: /settings
+Disallow: /api/
+
+Sitemap: https://myclaimguard.vercel.app/sitemap.xml

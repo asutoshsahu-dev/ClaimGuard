@@ -64,7 +64,7 @@ export function rupeesInputToPaise(input: string): number | null {
 }
 
 export function formatDate(isoDate: string | null | undefined): string {
-  if (!isoDate) return '—'
+  if (!isoDate) return '-'
   const datePart = isoDate.length > 10 ? new Date(isoDate) : new Date(`${isoDate}T00:00:00`)
   if (Number.isNaN(datePart.getTime())) return isoDate
   return datePart.toLocaleDateString('en-IN', {
@@ -75,7 +75,7 @@ export function formatDate(isoDate: string | null | undefined): string {
 }
 
 export function formatDateTime(iso: string | null | undefined): string {
-  if (!iso) return '—'
+  if (!iso) return '-'
   const d = new Date(iso)
   if (Number.isNaN(d.getTime())) return iso
   return d.toLocaleString('en-IN', {
@@ -87,7 +87,7 @@ export function formatDateTime(iso: string | null | undefined): string {
 }
 
 export function formatRelativeTime(iso: string | null | undefined, nowMs = Date.now()): string {
-  if (!iso) return '—'
+  if (!iso) return '-'
   const d = new Date(iso)
   if (Number.isNaN(d.getTime())) return iso
   const diffSec = Math.round((nowMs - d.getTime()) / 1000)
@@ -118,7 +118,7 @@ export function formatRemainingLabel(event: TimelineEvent): string {
     return `In ${Math.round(event.hours_remaining / 24)}d`
   }
   const d = event.days_remaining
-  if (d == null) return '—'
+  if (d == null) return '-'
   if (d < 0) return `${Math.abs(d)}d ago`
   if (d === 0) return 'Today'
   if (d === 1) return 'Tomorrow'

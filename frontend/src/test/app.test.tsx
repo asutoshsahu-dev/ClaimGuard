@@ -132,7 +132,7 @@ describe('ClaimGuard UI', () => {
                 upcoming_sub_7d_paise: 69900,
                 upcoming_sub_30d_paise: 89800,
                 upcoming_sub_count_30d: 2,
-                top_priority_title: 'Gel-Kayano 31 — Return window',
+                top_priority_title: 'Gel-Kayano 31: Return window',
                 factual_summary: '2 deadlines due within 7 days.',
                 suggestion: 'Review your return window and trial renewal this week.',
                 narrative_source: 'rules',
@@ -172,7 +172,7 @@ describe('ClaimGuard UI', () => {
                   event_type: 'return',
                   target_id: 'item-1',
                   item_id: 'item-1',
-                  title: 'Gel-Kayano 31 — Return window',
+                  title: 'Gel-Kayano 31: Return window',
                   subtitle: 'StrideKart',
                   deadline_date: '2026-12-26',
                   days_remaining: 1,
@@ -223,7 +223,7 @@ describe('ClaimGuard UI', () => {
                 event_type: 'return',
                 target_id: 'item-1',
                 item_id: 'item-1',
-                title: 'Gel-Kayano 31 — Return window',
+                title: 'Gel-Kayano 31: Return window',
                 subtitle: 'StrideKart',
                 deadline_date: '2026-12-26',
                 days_remaining: 1,
@@ -260,8 +260,8 @@ describe('ClaimGuard UI', () => {
     ).toBeInTheDocument()
     expect(screen.queryByRole('button', { name: /try demo account/i })).not.toBeInTheDocument()
 
-    await user.type(screen.getByLabelText(/^email$/i), 'aarav@example.com')
-    await user.type(screen.getByLabelText(/^password$/i), 'StrongPass123!')
+    await user.type(screen.getByLabelText(/^email/i), 'aarav@example.com')
+    await user.type(screen.getByLabelText(/^password/i), 'StrongPass123!')
     await user.click(screen.getByRole('button', { name: /^sign in$/i }))
 
     await waitFor(() => {
@@ -278,7 +278,7 @@ describe('ClaimGuard UI', () => {
     expect(screen.queryByText('Purchase Protection Score')).not.toBeInTheDocument()
     expect(screen.queryByText('Weekly Protection Report')).not.toBeInTheDocument()
     expect(screen.queryByText('AI Copilot')).not.toBeInTheDocument()
-    expect(screen.getAllByText('Gel-Kayano 31 — Return window').length).toBeGreaterThanOrEqual(1)
+    expect(screen.getAllByText('Gel-Kayano 31: Return window').length).toBeGreaterThanOrEqual(1)
     expect(screen.getByText('Critical')).toBeInTheDocument()
   })
 
@@ -357,7 +357,7 @@ describe('ClaimGuard UI', () => {
                 upcoming_sub_7d_paise: 69900,
                 upcoming_sub_30d_paise: 89800,
                 upcoming_sub_count_30d: 2,
-                top_priority_title: 'Gel-Kayano 31 — Return window',
+                top_priority_title: 'Gel-Kayano 31: Return window',
                 factual_summary: '2 deadlines due within 7 days.',
                 suggestion: 'Review your return window and trial renewal this week.',
                 narrative_source: 'rules',
@@ -397,7 +397,7 @@ describe('ClaimGuard UI', () => {
                   event_type: 'return',
                   target_id: 'item-1',
                   item_id: 'item-1',
-                  title: 'Gel-Kayano 31 — Return window',
+                  title: 'Gel-Kayano 31: Return window',
                   subtitle: 'StrideKart',
                   deadline_date: '2026-12-26',
                   days_remaining: 1,
@@ -555,7 +555,7 @@ describe('ClaimGuard UI', () => {
                 status: 'setup',
                 total_score: null,
                 breakdown: [
-                  { key: 'warranty_coverage', label: 'Warranty Coverage', weight: 28, score: null, detail: 'Insufficient data — add a purchase' },
+                  { key: 'warranty_coverage', label: 'Warranty Coverage', weight: 28, score: null, detail: 'Insufficient data: add a purchase' },
                   { key: 'deadline_readiness', label: 'Deadline Readiness', weight: 20, score: null, detail: 'No deadlines recorded yet' },
                 ],
                 calculation_note: 'Calculated only after at least one purchase is recorded.',
@@ -714,7 +714,7 @@ describe('ClaimGuard UI', () => {
                 status: 'setup',
                 total_score: null,
                 breakdown: [
-                  { key: 'warranty_coverage', label: 'Warranty Coverage', weight: 28, score: null, detail: 'Insufficient data — add a purchase' },
+                  { key: 'warranty_coverage', label: 'Warranty Coverage', weight: 28, score: null, detail: 'Insufficient data: add a purchase' },
                   { key: 'deadline_readiness', label: 'Deadline Readiness', weight: 20, score: null, detail: 'No deadlines recorded yet' },
                 ],
                 calculation_note: 'Calculated only after at least one purchase is recorded.',
@@ -1171,10 +1171,10 @@ describe('ClaimGuard UI', () => {
     expect(screen.getByText('PN')).toBeInTheDocument()
     const footerEmail = screen.getByText('priya@example.com')
     expect(footerEmail).toHaveAttribute('title', 'priya@example.com')
-    expect(footerEmail).toHaveClass('truncate', 'text-[11px]')
+    expect(footerEmail).toHaveClass('truncate', 'text-[0.6875rem]')
     expect(footerEmail.parentElement).toHaveClass('min-w-0', 'flex-1')
-    expect(screen.getByRole('button', { name: /switch to dark mode/i })).toHaveClass('h-7', 'w-7')
-    expect(screen.getByRole('button', { name: /sign out/i })).toHaveClass('h-7', 'w-7')
+    expect(screen.getByRole('button', { name: /switch to dark mode/i })).toHaveClass('h-8', 'w-8')
+    expect(screen.getByRole('button', { name: /sign out/i })).toHaveClass('h-8', 'w-8')
 
     const fileInput = document.querySelector('input[type="file"]') as HTMLInputElement
 
@@ -1193,8 +1193,8 @@ describe('ClaimGuard UI', () => {
     const bar = screen.getByRole('progressbar')
     expect(bar).toHaveAttribute('aria-valuenow', '5')
     expect(screen.getByText('5%')).toBeInTheDocument()
-    expect(await screen.findByText(/document uploaded — ready for review\./i)).toBeInTheDocument()
-    expect(screen.queryByText(/invoice\.pdf — ready for review\./i)).not.toBeInTheDocument()
+    expect(await screen.findByText(/document uploaded: ready for review\./i)).toBeInTheDocument()
+    expect(screen.queryByText(/invoice\.pdf: ready for review\./i)).not.toBeInTheDocument()
     expect(uploadCalls).toBe(1)
     window.history.pushState({}, '', '/')
   })
@@ -1533,12 +1533,12 @@ describe('ClaimGuard UI', () => {
     returnRecords = true
     window.history.pushState({}, '', '/coverage')
     render(<App />)
-    expect(await screen.findByText(/ThinkPad E14 — Battery/)).toBeInTheDocument()
+    expect(await screen.findByText(/ThinkPad E14: Battery/)).toBeInTheDocument()
     await user.click(screen.getByRole('button', { name: /filter warranties by status/i }))
     await user.click(screen.getByRole('option', { name: 'Expired' }))
     expect(await screen.findByText('No warranties match')).toBeInTheDocument()
     await user.click(screen.getByRole('button', { name: /clear filters/i }))
-    expect(await screen.findByText(/ThinkPad E14 — Battery/)).toBeInTheDocument()
+    expect(await screen.findByText(/ThinkPad E14: Battery/)).toBeInTheDocument()
     window.history.pushState({}, '', '/')
   })
 

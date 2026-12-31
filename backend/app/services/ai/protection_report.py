@@ -160,7 +160,7 @@ def build_protection_overview(
     critical_alert_count = sum(1 for a in alerts if a["severity"] == "critical")
     soon_alert_count = sum(1 for a in alerts if a["severity"] == "soon")
 
-    # Explainable Protection Score — never award 100 when no data exists
+    # Explainable Protection Score: never award 100 when no data exists
     if total_items == 0:
         score_status = "setup"
         warranty_score: int | None = None
@@ -200,7 +200,7 @@ def build_protection_overview(
             "detail": (
                 f"{items_with_active_warranty} of {total_items} purchases have active coverage"
                 if total_items
-                else "Insufficient data — add a purchase"
+                else "Insufficient data: add a purchase"
             ),
         },
         {
@@ -211,7 +211,7 @@ def build_protection_overview(
             "detail": (
                 f"{items_with_doc} of {total_items} purchases have an attached invoice"
                 if total_items
-                else "Insufficient data — upload an invoice"
+                else "Insufficient data: upload an invoice"
             ),
         },
         {
@@ -222,7 +222,7 @@ def build_protection_overview(
             "detail": (
                 f"{items_with_refs} of {total_items} purchases record invoice, order, or serial ID"
                 if total_items
-                else "Insufficient data — save invoice or serial IDs"
+                else "Insufficient data: save invoice or serial IDs"
             ),
         },
         {
@@ -240,7 +240,7 @@ def build_protection_overview(
             "detail": (
                 f"{items_with_return_policy} of {total_items} purchases note a return deadline or policy"
                 if total_items
-                else "Insufficient data — record return policies"
+                else "Insufficient data: record return policies"
             ),
         },
     ]

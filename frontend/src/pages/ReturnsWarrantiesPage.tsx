@@ -1,6 +1,6 @@
 import { useCallback, useEffect, useMemo, useRef, useState } from 'react'
 import { Link } from 'react-router-dom'
-import { Check, ChevronDown, Plus, RotateCcw, Search, ShieldCheck } from 'lucide-react'
+import { Check, ChevronDown, Plus, RotateCcw, Search, ShieldCheck } from '../components/icons'
 import { api, ApiError } from '../api/client'
 import type { ReturnEntry, WarrantyListEntry } from '../api/types'
 import {
@@ -87,13 +87,11 @@ function StatusDropdown({
         aria-expanded={open}
         aria-label={label}
         onClick={() => setOpen((v) => !v)}
-        className="flex h-9 w-full items-center justify-between gap-2 rounded-lg border border-[var(--border-strong)] bg-[var(--bg-input)] px-3 text-[13px] text-[var(--ink-primary)] transition-colors duration-150 hover:bg-[var(--bg-subtle)] cursor-pointer"
+        className="flex h-9 w-full items-center justify-between gap-2 rounded-[2px] border border-[var(--border-strong)] bg-[var(--bg-input)] px-3 text-[0.8125rem] text-[var(--ink-primary)] transition-colors duration-150 hover:bg-[var(--bg-subtle)] cursor-pointer"
       >
         <span className="truncate">{activeOption.label}</span>
         <ChevronDown
-          className={`h-3.5 w-3.5 shrink-0 text-[var(--ink-muted)] transition-transform duration-150 ${
-            open ? 'rotate-180' : ''
-          }`}
+          className={`h-3.5 w-3.5 shrink-0 text-[var(--ink-muted)] `}
           strokeWidth={1.7}
           aria-hidden="true"
         />
@@ -103,7 +101,7 @@ function StatusDropdown({
         <ul
           role="listbox"
           aria-label={label}
-          className="cg-fade-up absolute right-0 z-30 mt-1.5 w-full overflow-hidden rounded-lg border border-[var(--border-strong)] bg-[var(--bg-surface)] py-1 shadow-lg"
+          className="cg-fade-up absolute right-0 z-30 mt-1.5 w-full overflow-hidden rounded-[2px] border border-[var(--border-strong)] bg-[var(--bg-surface)] py-1"
         >
           {options.map((opt) => {
             const selected = opt.value === value
@@ -117,7 +115,7 @@ function StatusDropdown({
                     onChange(opt.value)
                     setOpen(false)
                   }}
-                  className={`flex w-full items-center justify-between gap-2 px-3 py-1.5 text-left text-[13px] transition-colors duration-100 cursor-pointer ${
+                  className={`flex w-full items-center justify-between gap-2 px-3 py-1.5 text-left text-[0.8125rem] transition-colors duration-100 cursor-pointer ${
                     selected
                       ? 'bg-[var(--bg-subtle)] font-medium text-[var(--ink-primary)]'
                       : 'text-[var(--ink-secondary)] hover:bg-[var(--bg-subtle)] hover:text-[var(--ink-primary)]'
@@ -221,7 +219,7 @@ export function ReturnsWarrantiesPage() {
         actions={
           <Link
             to="/purchases/new"
-            className="inline-flex h-9 items-center gap-2 rounded-lg bg-[var(--btn-primary-bg)] px-3.5 text-[13px] font-medium text-[var(--btn-primary-ink)] transition-colors duration-150 hover:bg-[var(--btn-primary-hover)]"
+            className="inline-flex h-9 items-center gap-2 rounded-[2px] bg-[var(--btn-primary-bg)] px-3.5 text-[0.8125rem] font-medium text-[var(--btn-primary-ink)] transition-colors duration-150 hover:bg-[var(--btn-primary-hover)]"
           >
             <Plus className="h-4 w-4" strokeWidth={1.8} aria-hidden="true" />
             <span>Add purchase</span>
@@ -232,7 +230,7 @@ export function ReturnsWarrantiesPage() {
       {/* Single horizontal toolbar */}
       <div className="flex flex-wrap items-center justify-between gap-3">
         <div
-          className="inline-flex w-full max-w-full overflow-x-auto rounded-lg border border-[var(--border-subtle)] bg-[var(--bg-subtle)] p-1 sm:w-auto"
+          className="inline-flex w-full max-w-full overflow-x-auto rounded-[2px] border border-[var(--border-subtle)] bg-[var(--bg-subtle)] p-1 sm:w-auto"
           role="tablist"
           aria-label="Coverage view"
         >
@@ -241,7 +239,7 @@ export function ReturnsWarrantiesPage() {
             role="tab"
             aria-selected={tab === 'warranties'}
             onClick={() => setTab('warranties')}
-            className={`flex-1 rounded-md px-3.5 py-1.5 text-[13px] font-medium whitespace-nowrap cursor-pointer transition-colors duration-150 sm:flex-none ${
+            className={`flex-1 rounded-[2px] px-3.5 py-1.5 text-[0.8125rem] font-medium whitespace-nowrap cursor-pointer transition-colors duration-150 sm:flex-none ${
               tab === 'warranties'
                 ? 'border border-[var(--border-subtle)] bg-[var(--bg-surface)] text-[var(--ink-primary)]'
                 : 'border border-transparent text-[var(--ink-secondary)] hover:text-[var(--ink-primary)]'
@@ -254,7 +252,7 @@ export function ReturnsWarrantiesPage() {
             role="tab"
             aria-selected={tab === 'returns'}
             onClick={() => setTab('returns')}
-            className={`flex-1 rounded-md px-3.5 py-1.5 text-[13px] font-medium whitespace-nowrap cursor-pointer transition-colors duration-150 sm:flex-none ${
+            className={`flex-1 rounded-[2px] px-3.5 py-1.5 text-[0.8125rem] font-medium whitespace-nowrap cursor-pointer transition-colors duration-150 sm:flex-none ${
               tab === 'returns'
                 ? 'border border-[var(--border-subtle)] bg-[var(--bg-surface)] text-[var(--ink-primary)]'
                 : 'border border-transparent text-[var(--ink-secondary)] hover:text-[var(--ink-primary)]'
@@ -279,7 +277,7 @@ export function ReturnsWarrantiesPage() {
                 tab === 'warranties' ? 'Search product or part...' : 'Search product or seller...'
               }
               aria-label={tab === 'warranties' ? 'Search warranties' : 'Search return windows'}
-              className="h-9 w-full rounded-lg border border-[var(--border-strong)] bg-[var(--bg-input)] pl-8 pr-3 text-[13px] text-[var(--ink-primary)] placeholder:text-[var(--ink-muted)] transition-colors duration-150 focus:border-[var(--accent)] focus:outline-none"
+              className="h-9 w-full rounded-[2px] border border-[var(--border-strong)] bg-[var(--bg-input)] pl-8 pr-3 text-[0.8125rem] text-[var(--ink-primary)] placeholder:text-[var(--ink-muted)] transition-colors duration-150 focus:border-[var(--accent)] focus:outline-none"
             />
           </div>
 
@@ -315,7 +313,7 @@ export function ReturnsWarrantiesPage() {
               action={
                 <Link
                   to="/purchases/new"
-                  className="inline-flex h-9 items-center gap-1.5 rounded-lg border border-[var(--border-strong)] bg-[var(--bg-secondary-btn)] px-3.5 text-[13px] font-medium text-[var(--ink-primary)] transition-colors duration-150 hover:bg-[var(--bg-hover)]"
+                  className="inline-flex h-9 items-center gap-1.5 rounded-[2px] border border-[var(--border-strong)] bg-[var(--bg-secondary-btn)] px-3.5 text-[0.8125rem] font-medium text-[var(--ink-primary)] transition-colors duration-150 hover:bg-[var(--bg-hover)]"
                 >
                   <Plus className="h-3.5 w-3.5" strokeWidth={1.8} aria-hidden="true" />
                   <span>Add purchase</span>
@@ -331,7 +329,7 @@ export function ReturnsWarrantiesPage() {
                 <button
                   type="button"
                   onClick={clearFilters}
-                  className="text-[13px] font-medium text-[var(--accent-ink)] hover:underline cursor-pointer"
+                  className="text-[0.8125rem] font-medium text-[var(--accent-ink)] hover:underline cursor-pointer"
                 >
                   Clear filters
                 </button>
@@ -350,14 +348,14 @@ export function ReturnsWarrantiesPage() {
                     <div className="flex flex-wrap items-center gap-2">
                       <Link
                         to={`/purchases/${w.item_id}`}
-                        className="text-[14px] font-medium text-[var(--ink-primary)] hover:text-[var(--accent-ink)] hover:underline"
+                        className="text-[0.875rem] font-medium text-[var(--ink-primary)] hover:text-[var(--accent-ink)] hover:underline"
                       >
-                        {w.item_name} — {w.part_name}
+                        {w.item_name}: {w.part_name}
                       </Link>
                       <Tag>{w.coverage_type}</Tag>
                       <Tag>{w.source_type.replace('_', ' ')}</Tag>
                     </div>
-                    <p className="font-mono-data mt-1 text-[12px] text-[var(--ink-muted)]">
+                    <p className="font-mono-data mt-1 text-[0.75rem] text-[var(--ink-muted)]">
                       {formatDate(w.coverage_start_date)} to {formatDate(w.expires_on)} ·{' '}
                       {w.days_remaining >= 0
                         ? `${w.days_remaining}d left`
@@ -368,7 +366,7 @@ export function ReturnsWarrantiesPage() {
                     <UrgencyBadge urgency={covUrgency(w.days_remaining, w.status)} />
                     <Link
                       to={`/purchases/${w.item_id}/claim-pack`}
-                      className="inline-flex h-8 items-center rounded-lg border border-[var(--border-strong)] px-3 text-[12px] font-medium text-[var(--ink-primary)] hover:bg-[var(--bg-subtle)]"
+                      className="inline-flex h-8 items-center rounded-[2px] border border-[var(--border-strong)] px-3 text-[0.75rem] font-medium text-[var(--ink-primary)] hover:bg-[var(--bg-subtle)]"
                     >
                       Claim pack
                     </Link>
@@ -387,7 +385,7 @@ export function ReturnsWarrantiesPage() {
             action={
               <Link
                 to="/purchases/new"
-                className="inline-flex h-9 items-center gap-1.5 rounded-lg border border-[var(--border-strong)] bg-[var(--bg-secondary-btn)] px-3.5 text-[13px] font-medium text-[var(--ink-primary)] transition-colors duration-150 hover:bg-[var(--bg-hover)]"
+                className="inline-flex h-9 items-center gap-1.5 rounded-[2px] border border-[var(--border-strong)] bg-[var(--bg-secondary-btn)] px-3.5 text-[0.8125rem] font-medium text-[var(--ink-primary)] transition-colors duration-150 hover:bg-[var(--bg-hover)]"
               >
                 <Plus className="h-3.5 w-3.5" strokeWidth={1.8} aria-hidden="true" />
                 <span>Add purchase</span>
@@ -403,7 +401,7 @@ export function ReturnsWarrantiesPage() {
               <button
                 type="button"
                 onClick={clearFilters}
-                className="text-[13px] font-medium text-[var(--accent-ink)] hover:underline cursor-pointer"
+                className="text-[0.8125rem] font-medium text-[var(--accent-ink)] hover:underline cursor-pointer"
               >
                 Clear filters
               </button>
@@ -422,13 +420,13 @@ export function ReturnsWarrantiesPage() {
                   <div className="flex flex-wrap items-center gap-2">
                     <Link
                       to={`/purchases/${r.item_id}`}
-                      className="text-[14px] font-medium text-[var(--ink-primary)] hover:text-[var(--accent-ink)] hover:underline"
+                      className="text-[0.875rem] font-medium text-[var(--ink-primary)] hover:text-[var(--accent-ink)] hover:underline"
                     >
                       {r.item_name}
                     </Link>
                     <Tag>{r.return_policy_type}</Tag>
                   </div>
-                  <p className="mt-1 text-[12px] text-[var(--ink-muted)]">
+                  <p className="mt-1 text-[0.75rem] text-[var(--ink-muted)]">
                     {r.merchant || 'Merchant not set'} · Deadline {formatDate(r.return_deadline_date)} ·{' '}
                     {r.days_remaining >= 0 ? `${r.days_remaining}d left` : `${Math.abs(r.days_remaining)}d ago`}
                     {r.price_paise != null ? ` · ${formatPaise(r.price_paise, r.currency)}` : ''}

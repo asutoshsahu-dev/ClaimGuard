@@ -1,6 +1,6 @@
 import { useEffect, useRef, useState, type FormEvent } from 'react'
 import { useNavigate } from 'react-router-dom'
-import { Download, Eye, EyeOff } from 'lucide-react'
+import { Download, Eye, EyeOff } from '../components/icons'
 import { api, ApiError } from '../api/client'
 import { useAuth } from '../app/AuthContext'
 import {
@@ -9,6 +9,7 @@ import {
   ConfirmDialog,
   Field,
   Input,
+  NoticeBanner,
   PageHeader,
   Select,
   Tag,
@@ -56,7 +57,7 @@ function ToggleSwitch({
       aria-label={label}
       disabled={disabled}
       onClick={() => onChange(!checked)}
-      className={`relative inline-flex h-6 w-11 shrink-0 items-center rounded-full border transition-colors duration-200 focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-[var(--accent)] disabled:cursor-not-allowed disabled:opacity-50 cursor-pointer ${
+      className={`relative inline-flex h-6 w-11 shrink-0 items-center rounded-[2px] border focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-[var(--accent)] disabled:cursor-not-allowed disabled:opacity-50 cursor-pointer ${
         checked
           ? 'border-[var(--accent)] bg-[var(--accent)]'
           : 'border-[var(--border-strong)] bg-[var(--ring-track)]'
@@ -64,8 +65,8 @@ function ToggleSwitch({
     >
       <span
         aria-hidden="true"
-        className={`pointer-events-none inline-block h-4 w-4 rounded-full bg-white shadow-sm transition-transform duration-200 ease-[cubic-bezier(0.22,1,0.36,1)] ${
-          checked ? 'translate-x-5' : 'translate-x-0.5'
+        className={`pointer-events-none inline-block h-4 w-4 rounded-[1px] bg-[#faf8f3] ${
+          checked ? 'translate-x-5' : 'translate-x-1'
         }`}
       />
     </button>
@@ -98,6 +99,15 @@ export function SettingsPage() {
   const [showConfirmPw, setShowConfirmPw] = useState(false)
   const [updatingPassword, setUpdatingPassword] = useState(false)
   const [passwordError, setPasswordError] = useState<string | null>(null)
+
+  // Two-Factor Authentication (TOTP)
+  const [mfaSetupSecret, setMfaSetupSecret] = useState<string | null>(null)
+  const [mfaOtpUri, setMfaOtpUri] = useState<string | null>(null)
+  const [mfaVerifyCode, setMfaVerifyCode] = useState('')
+  const [mfaDisableCode, setMfaDisableCode] = useState('')
+  const [recoveryCodes, setRecoveryCodes] = useState<string[]>([])
+  const [mfaBusy, setMfaBusy] = useState(false)
+  const [mfaError, setMfaError] = useState<string | null>(null)
 
   // Data & Account
   const [exporting, setExporting] = useState<'csv' | 'json' | null>(null)
@@ -134,6 +144,7 @@ export function SettingsPage() {
 
   const handleSavePrefs = async (e: FormEvent) => {
     e.preventDefault()
+    if (savingPrefs) return
     if (!name.trim()) {
       setPrefsError('Enter a display name.')
       return
@@ -189,6 +200,7 @@ export function SettingsPage() {
 
   const handlePasswordUpdate = async (e: FormEvent) => {
     e.preventDefault()
+    if (updatingPassword) return
     setPasswordError(null)
     if (!currentPassword) {
       setPasswordError('Enter your current password.')
@@ -219,6 +231,63 @@ export function SettingsPage() {
       setPasswordError(err instanceof ApiError ? err.message : 'Could not update password.')
     } finally {
       setUpdatingPassword(false)
+    }
+  }
+
+  const handleStart2FA = async () => {
+    setMfaBusy(true)
+    setMfaError(null)
+    setRecoveryCodes([])
+    try {
+      const res = await api.setupTwoFactor()
+      setMfaSetupSecret(res.secret)
+      setMfaOtpUri(res.otpauth_uri)
+    } catch (err) {
+      setMfaError(err instanceof ApiError ? err.message : 'Could not initialize two-factor authentication.')
+    } finally {
+      setMfaBusy(false)
+    }
+  }
+
+  const handleEnable2FA = async () => {
+    if (mfaVerifyCode.trim().length < 6) {
+      setMfaError('Enter the 6-digit code from your authenticator app.')
+      return
+    }
+    setMfaBusy(true)
+    setMfaError(null)
+    try {
+      const res = await api.enableTwoFactor({ code: mfaVerifyCode.trim() })
+      setRecoveryCodes(res.recovery_codes)
+      setMfaSetupSecret(null)
+      setMfaOtpUri(null)
+      setMfaVerifyCode('')
+      await refreshUser()
+      showToast('Two-factor authentication enabled.')
+    } catch (err) {
+      setMfaError(err instanceof ApiError ? err.message : 'Could not verify code.')
+    } finally {
+      setMfaBusy(false)
+    }
+  }
+
+  const handleDisable2FA = async () => {
+    if (mfaDisableCode.trim().length < 6) {
+      setMfaError('Enter an authenticator or recovery code to disable 2FA.')
+      return
+    }
+    setMfaBusy(true)
+    setMfaError(null)
+    try {
+      await api.disableTwoFactor({ code: mfaDisableCode.trim() })
+      setMfaDisableCode('')
+      setRecoveryCodes([])
+      await refreshUser()
+      showToast('Two-factor authentication disabled.')
+    } catch (err) {
+      setMfaError(err instanceof ApiError ? err.message : 'Could not disable two-factor authentication.')
+    } finally {
+      setMfaBusy(false)
     }
   }
 
@@ -262,7 +331,7 @@ export function SettingsPage() {
   }
 
   return (
-    <div className="max-w-[720px] space-y-6 pb-6">
+    <div className="max-w-[45rem] space-y-6 pb-6">
       <PageHeader
         title="Settings"
         subtitle="Manage your profile, reminders, security, and account data."
@@ -272,10 +341,10 @@ export function SettingsPage() {
       <Card className="p-4 sm:p-6">
         <form onSubmit={handleSavePrefs} className="space-y-4" noValidate>
           <div className="space-y-1">
-            <h2 className="text-[16px] font-medium text-[var(--ink-primary)]">
+            <h2 className="text-[1rem] font-medium text-[var(--ink-primary)]">
               Profile &amp; Preferences
             </h2>
-            <p className="text-[13px] text-[var(--ink-muted)]">
+            <p className="text-[0.8125rem] text-[var(--ink-muted)]">
               Personalize how totals and deadlines are displayed across ClaimGuard.
             </p>
           </div>
@@ -335,7 +404,7 @@ export function SettingsPage() {
           </div>
 
           {prefsError ? (
-            <p role="alert" className="text-[13px] text-[var(--crit-ink)]">
+            <p role="alert" className="text-[0.8125rem] text-[var(--crit-ink)]">
               {prefsError}
             </p>
           ) : null}
@@ -351,10 +420,10 @@ export function SettingsPage() {
       {/* 2. Reminders & Notifications */}
       <Card className="space-y-5 p-4 sm:p-6">
         <div className="space-y-1">
-          <h2 className="text-[16px] font-medium text-[var(--ink-primary)]">
+          <h2 className="text-[1rem] font-medium text-[var(--ink-primary)]">
             Reminders &amp; Notifications
           </h2>
-          <p className="text-[13px] text-[var(--ink-muted)]">
+          <p className="text-[0.8125rem] text-[var(--ink-muted)]">
             Choose how and when ClaimGuard alerts you about upcoming deadlines.
           </p>
         </div>
@@ -364,11 +433,11 @@ export function SettingsPage() {
             <div className="min-w-0">
               <label
                 htmlFor="toggle-in-app"
-                className="block text-[14px] font-medium text-[var(--ink-primary)] cursor-pointer"
+                className="block text-[0.875rem] font-medium text-[var(--ink-primary)] cursor-pointer"
               >
                 In-app alerts
               </label>
-              <p className="text-[12px] text-[var(--ink-muted)]">
+              <p className="text-[0.75rem] text-[var(--ink-muted)]">
                 Show deadline alerts inside your Notifications inbox.
               </p>
             </div>
@@ -388,15 +457,13 @@ export function SettingsPage() {
               <div className="flex flex-wrap items-center gap-2">
                 <label
                   htmlFor="toggle-email"
-                  className="text-[14px] font-medium text-[var(--ink-primary)] cursor-pointer"
+                  className="text-[0.875rem] font-medium text-[var(--ink-primary)] cursor-pointer"
                 >
                   Email reminders
                 </label>
-                {emailConfigured === false ? (
-                  <Tag tone="neutral">In-app only</Tag>
-                ) : null}
+                {emailConfigured === false ? <Tag tone="neutral">In-app only</Tag> : null}
               </div>
-              <p className="text-[12px] text-[var(--ink-muted)]">
+              <p className="text-[0.75rem] text-[var(--ink-muted)]">
                 Send scheduled reminders to your account email address.
               </p>
             </div>
@@ -414,33 +481,35 @@ export function SettingsPage() {
           </div>
         </div>
 
-        <div className="space-y-2.5 border-t border-[var(--border-subtle)] pt-4">
-          <p className="text-[13px] font-medium text-[var(--ink-primary)]">Reminder schedule</p>
-          <div className="flex flex-wrap gap-x-5 gap-y-2.5">
+        <details className="rounded-[2px] border border-[var(--border-subtle)] bg-[var(--bg-subtle)] p-3.5" open>
+          <summary className="cursor-pointer text-[0.8125rem] font-medium text-[var(--ink-primary)]">
+            Reminder schedule
+          </summary>
+          <div className="mt-3 flex flex-wrap gap-x-5 gap-y-2.5">
             {REMINDER_DAY_OPTIONS.map((opt) => (
               <label
                 key={opt.day}
-                className="inline-flex cursor-pointer items-center gap-2 text-[13px] text-[var(--ink-secondary)]"
+                className="inline-flex cursor-pointer items-center gap-2 text-[0.8125rem] text-[var(--ink-secondary)]"
               >
                 <input
                   type="checkbox"
                   checked={reminderDays.includes(opt.day)}
                   onChange={() => toggleDay(opt.day)}
-                  className="h-4 w-4 rounded accent-[var(--accent)]"
+                  className="h-4 w-4 accent-[var(--accent)]"
                 />
                 <span>{opt.label}</span>
               </label>
             ))}
           </div>
-        </div>
+        </details>
       </Card>
 
-      {/* 3. Security (Update Password) */}
-      <Card className="p-4 sm:p-6">
+      {/* 3. Security (Update Password + expandable 2FA) */}
+      <Card className="space-y-5 p-4 sm:p-6">
         <form onSubmit={handlePasswordUpdate} className="space-y-4" noValidate>
           <div className="space-y-1">
-            <h2 className="text-[16px] font-medium text-[var(--ink-primary)]">Security</h2>
-            <p className="text-[13px] text-[var(--ink-muted)]">
+            <h2 className="text-[1rem] font-medium text-[var(--ink-primary)]">Security</h2>
+            <p className="text-[0.8125rem] text-[var(--ink-muted)]">
               Update your account password. Changing it signs out other active sessions.
             </p>
           </div>
@@ -453,13 +522,13 @@ export function SettingsPage() {
                 autoComplete="current-password"
                 value={currentPassword}
                 onChange={(e) => setCurrentPassword(e.target.value)}
-                className="pr-10"
+                className="pr-11"
               />
               <button
                 type="button"
                 onClick={() => setShowCurrentPw((v) => !v)}
                 aria-label={showCurrentPw ? 'Hide current password' : 'Show current password'}
-                className="absolute right-2 top-1/2 -translate-y-1/2 rounded-md p-1.5 text-[var(--ink-muted)] hover:bg-[var(--bg-subtle)] cursor-pointer"
+                className="absolute right-1 top-1/2 flex h-9 w-9 -translate-y-1/2 items-center justify-center rounded-[2px] text-[var(--ink-muted)] hover:bg-[var(--bg-subtle)] cursor-pointer"
               >
                 {showCurrentPw ? (
                   <EyeOff className="h-4 w-4" strokeWidth={1.6} />
@@ -479,13 +548,13 @@ export function SettingsPage() {
                   autoComplete="new-password"
                   value={newPassword}
                   onChange={(e) => setNewPassword(e.target.value)}
-                  className="pr-10"
+                  className="pr-11"
                 />
                 <button
                   type="button"
                   onClick={() => setShowNewPw((v) => !v)}
                   aria-label={showNewPw ? 'Hide new password' : 'Show new password'}
-                  className="absolute right-2 top-1/2 -translate-y-1/2 rounded-md p-1.5 text-[var(--ink-muted)] hover:bg-[var(--bg-subtle)] cursor-pointer"
+                  className="absolute right-1 top-1/2 flex h-9 w-9 -translate-y-1/2 items-center justify-center rounded-[2px] text-[var(--ink-muted)] hover:bg-[var(--bg-subtle)] cursor-pointer"
                 >
                   {showNewPw ? (
                     <EyeOff className="h-4 w-4" strokeWidth={1.6} />
@@ -503,13 +572,13 @@ export function SettingsPage() {
                   autoComplete="new-password"
                   value={confirmPassword}
                   onChange={(e) => setConfirmPassword(e.target.value)}
-                  className="pr-10"
+                  className="pr-11"
                 />
                 <button
                   type="button"
                   onClick={() => setShowConfirmPw((v) => !v)}
                   aria-label={showConfirmPw ? 'Hide confirm password' : 'Show confirm password'}
-                  className="absolute right-2 top-1/2 -translate-y-1/2 rounded-md p-1.5 text-[var(--ink-muted)] hover:bg-[var(--bg-subtle)] cursor-pointer"
+                  className="absolute right-1 top-1/2 flex h-9 w-9 -translate-y-1/2 items-center justify-center rounded-[2px] text-[var(--ink-muted)] hover:bg-[var(--bg-subtle)] cursor-pointer"
                 >
                   {showConfirmPw ? (
                     <EyeOff className="h-4 w-4" strokeWidth={1.6} />
@@ -522,7 +591,7 @@ export function SettingsPage() {
           </div>
 
           {passwordError ? (
-            <p role="alert" className="text-[13px] text-[var(--crit-ink)]">
+            <p role="alert" className="text-[0.8125rem] text-[var(--crit-ink)]">
               {passwordError}
             </p>
           ) : null}
@@ -533,21 +602,102 @@ export function SettingsPage() {
             </Button>
           </div>
         </form>
+
+        <details className="rounded-[2px] border border-[var(--border-subtle)] bg-[var(--bg-subtle)] p-4">
+          <summary className="cursor-pointer text-[0.875rem] font-medium text-[var(--ink-primary)]">
+            Advanced: Two-factor authentication (TOTP)
+          </summary>
+          <div className="mt-3 space-y-3 text-[0.8125rem] text-[var(--ink-secondary)]">
+            {mfaError ? <NoticeBanner tone="danger">{mfaError}</NoticeBanner> : null}
+            {recoveryCodes.length > 0 ? (
+              <div className="space-y-2 rounded-[2px] border border-[var(--alert-border)] bg-[var(--alert-bg)] p-3 text-[var(--alert-ink)]">
+                <p className="font-semibold">Save these single-use recovery codes now:</p>
+                <div className="grid grid-cols-2 gap-1 font-mono-data text-[0.75rem]">
+                  {recoveryCodes.map((code) => (
+                    <span key={code}>{code}</span>
+                  ))}
+                </div>
+              </div>
+            ) : null}
+
+            {user?.totp_enabled ? (
+              <div className="space-y-3">
+                <p>Two-factor authentication is currently enabled on your account.</p>
+                <div className="flex flex-wrap items-end gap-2">
+                  <div className="flex-1 min-w-[12rem]">
+                    <Field id="mfa-disable-code" label="Authenticator or recovery code">
+                      <Input
+                        id="mfa-disable-code"
+                        value={mfaDisableCode}
+                        onChange={(e) => setMfaDisableCode(e.target.value)}
+                        placeholder="123456"
+                        className="font-mono-data"
+                      />
+                    </Field>
+                  </div>
+                  <Button
+                    variant="secondary"
+                    size="sm"
+                    loading={mfaBusy}
+                    onClick={() => void handleDisable2FA()}
+                  >
+                    Disable 2FA
+                  </Button>
+                </div>
+              </div>
+            ) : mfaSetupSecret ? (
+              <div className="space-y-3">
+                <p>
+                  Add this secret key to your authenticator app (such as Google Authenticator, 1Password, or Bitwarden):
+                </p>
+                <p className="font-mono-data break-all rounded-[2px] border border-[var(--border-strong)] bg-[var(--bg-surface)] px-3 py-2 text-[0.8125rem] text-[var(--ink-primary)]">
+                  {mfaSetupSecret}
+                </p>
+                {mfaOtpUri ? (
+                  <p className="break-all text-[0.75rem] text-[var(--ink-muted)]">URI: {mfaOtpUri}</p>
+                ) : null}
+                <div className="flex flex-wrap items-end gap-2">
+                  <div className="flex-1 min-w-[12rem]">
+                    <Field id="mfa-verify-code" label="6-digit code from app">
+                      <Input
+                        id="mfa-verify-code"
+                        value={mfaVerifyCode}
+                        onChange={(e) => setMfaVerifyCode(e.target.value)}
+                        placeholder="123456"
+                        className="font-mono-data"
+                      />
+                    </Field>
+                  </div>
+                  <Button size="sm" loading={mfaBusy} onClick={() => void handleEnable2FA()}>
+                    Enable 2FA
+                  </Button>
+                </div>
+              </div>
+            ) : (
+              <div className="flex flex-wrap items-center justify-between gap-3">
+                <p>Protect sign-in with time-based one-time passwords and recovery codes.</p>
+                <Button variant="secondary" size="sm" loading={mfaBusy} onClick={() => void handleStart2FA()}>
+                  Set up 2FA
+                </Button>
+              </div>
+            )}
+          </div>
+        </details>
       </Card>
 
       {/* 4. Data & Account */}
       <Card className="space-y-5 p-4 sm:p-6">
         <div className="space-y-1">
-          <h2 className="text-[16px] font-medium text-[var(--ink-primary)]">Data &amp; Account</h2>
-          <p className="text-[13px] text-[var(--ink-muted)]">
+          <h2 className="text-[1rem] font-medium text-[var(--ink-primary)]">Data &amp; Account</h2>
+          <p className="text-[0.8125rem] text-[var(--ink-muted)]">
             Download a copy of your records or manage stored account data.
           </p>
         </div>
 
         <div className="flex flex-wrap items-center justify-between gap-4">
           <div className="min-w-0">
-            <p className="text-[14px] font-medium text-[var(--ink-primary)]">Export data</p>
-            <p className="text-[12px] text-[var(--ink-muted)]">
+            <p className="text-[0.875rem] font-medium text-[var(--ink-primary)]">Export data</p>
+            <p className="text-[0.75rem] text-[var(--ink-muted)]">
               Download your purchases, warranties, and subscriptions.
             </p>
           </div>
@@ -575,28 +725,28 @@ export function SettingsPage() {
           </div>
         </div>
 
-        <div className="space-y-3 rounded-lg border border-[var(--crit-border)] bg-[var(--crit-bg)]/40 p-4">
+        <div className="space-y-3 rounded-[2px] border border-[var(--crit-border)] bg-[var(--crit-bg)] p-4">
           <div className="flex flex-wrap items-center justify-between gap-3">
             <div className="min-w-0">
-              <p className="text-[14px] font-medium text-[var(--ink-primary)]">Clear all data</p>
-              <p className="text-[12px] text-[var(--ink-secondary)]">
+              <p className="text-[0.875rem] font-medium text-[var(--ink-primary)]">Clear all data</p>
+              <p className="text-[0.75rem] text-[var(--ink-secondary)]">
                 Remove all saved purchases, documents, subscriptions, and alerts while keeping your account.
               </p>
             </div>
             <Button
               variant="secondary"
               size="sm"
-              className="shrink-0 border-[var(--crit-border)] text-[var(--crit-ink)] hover:bg-[var(--crit-bg)]"
+              className="shrink-0 border-[var(--crit-border)] text-[var(--crit-ink)] hover:bg-[var(--bg-surface)]"
               onClick={() => setConfirmClear(true)}
             >
               Clear all data
             </Button>
           </div>
 
-          <div className="flex flex-wrap items-center justify-between gap-3 border-t border-[var(--crit-border)]/60 pt-3">
+          <div className="flex flex-wrap items-center justify-between gap-3 border-t border-[var(--crit-border)] pt-3">
             <div className="min-w-0">
-              <p className="text-[14px] font-medium text-[var(--crit-ink)]">Delete account</p>
-              <p className="text-[12px] text-[var(--ink-secondary)]">
+              <p className="text-[0.875rem] font-medium text-[var(--crit-ink)]">Delete account</p>
+              <p className="text-[0.75rem] text-[var(--ink-secondary)]">
                 Permanently erase your account, profile, and all private uploaded files.
               </p>
             </div>

@@ -5,6 +5,7 @@ from typing import Protocol
 import httpx
 
 from app.config import Settings
+from app.services.circuit_breaker import email_circuit
 
 
 class EmailProvider(Protocol):
@@ -28,18 +29,24 @@ class ResendEmailProvider:
         self.sender = settings.email_from
 
     def send(self, to_email: str, subject: str, body_text: str) -> None:
-        with httpx.Client(timeout=15.0) as client:
-            resp = client.post(
-                "https://api.resend.com/emails",
-                headers={"Authorization": f"Bearer {self.api_key}"},
-                json={
-                    "from": self.sender,
-                    "to": [to_email],
-                    "subject": subject,
-                    "text": body_text,
-                },
-            )
-            resp.raise_for_status()
+        email_circuit.before_call()
+        try:
+            with httpx.Client(timeout=15.0) as client:
+                resp = client.post(
+                    "https://api.resend.com/emails",
+                    headers={"Authorization": f"Bearer {self.api_key}"},
+                    json={
+                        "from": self.sender,
+                        "to": [to_email],
+                        "subject": subject,
+                        "text": body_text,
+                    },
+                )
+                resp.raise_for_status()
+            email_circuit.record_success()
+        except Exception:
+            email_circuit.record_failure()
+            raise
 
 
 class SmtpEmailProvider:

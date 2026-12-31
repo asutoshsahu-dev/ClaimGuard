@@ -13,7 +13,10 @@ sys.path.insert(0, str(Path(__file__).resolve().parents[1]))
 from app.config import get_settings
 from app.database import Base, get_db, get_engine, get_session_factory, reset_db_engine
 from app.main import create_app
+from app.observability import metrics
 from app.services.auth_service import rate_limiter
+from app.services.cache import cache
+from app.services.circuit_breaker import email_circuit, llm_circuit
 
 
 def make_minimal_pdf(pages_lines: list[list[str]]) -> bytes:
@@ -85,6 +88,10 @@ def test_env(tmp_path: Path, monkeypatch: pytest.MonkeyPatch) -> Generator[dict[
         monkeypatch.setenv(k, v)
     get_settings.cache_clear()
     rate_limiter.reset()
+    cache.close()
+    metrics.reset()
+    llm_circuit.reset()
+    email_circuit.reset()
     reset_db_engine(db_url)
     Base.metadata.create_all(bind=get_engine())
     yield env

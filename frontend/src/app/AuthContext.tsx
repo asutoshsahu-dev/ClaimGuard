@@ -2,11 +2,17 @@ import { createContext, useCallback, useContext, useEffect, useState, type React
 import { api, getStoredToken, setStoredToken } from '../api/client'
 import type { User } from '../api/types'
 
+interface LoginOutcome {
+  mfaRequired: boolean
+  mfaToken?: string
+}
+
 interface AuthContextValue {
   user: User | null
   loading: boolean
-  login: (email: string, password: string) => Promise<void>
-  register: (name: string, email: string, password: string) => Promise<void>
+  login: (email: string, password: string, website?: string) => Promise<LoginOutcome>
+  verifyTwoFactor: (mfaToken: string, code: string) => Promise<void>
+  register: (name: string, email: string, password: string, website?: string) => Promise<void>
   logout: () => Promise<void>
   refreshUser: () => Promise<void>
   clearSession: () => void
@@ -40,14 +46,24 @@ export function AuthProvider({ children }: { children: ReactNode }) {
     void refreshUser()
   }, [refreshUser])
 
-  const login = useCallback(async (email: string, password: string) => {
-    const res = await api.login({ email, password })
+  const login = useCallback(async (email: string, password: string, website = ''): Promise<LoginOutcome> => {
+    const res = await api.login({ email, password, website })
+    if (res.mfa_required && res.mfa_token) {
+      return { mfaRequired: true, mfaToken: res.mfa_token }
+    }
+    setStoredToken(res.access_token)
+    setUser(res.user)
+    return { mfaRequired: false }
+  }, [])
+
+  const verifyTwoFactor = useCallback(async (mfaToken: string, code: string) => {
+    const res = await api.verifyTwoFactorLogin({ mfa_token: mfaToken, code })
     setStoredToken(res.access_token)
     setUser(res.user)
   }, [])
 
-  const register = useCallback(async (name: string, email: string, password: string) => {
-    const res = await api.register({ name, email, password })
+  const register = useCallback(async (name: string, email: string, password: string, website = '') => {
+    const res = await api.register({ name, email, password, website })
     setStoredToken(res.access_token)
     setUser(res.user)
   }, [])
@@ -68,7 +84,7 @@ export function AuthProvider({ children }: { children: ReactNode }) {
 
   return (
     <AuthContext.Provider
-      value={{ user, loading, login, register, logout, refreshUser, clearSession }}
+      value={{ user, loading, login, verifyTwoFactor, register, logout, refreshUser, clearSession }}
     >
       {children}
     </AuthContext.Provider>

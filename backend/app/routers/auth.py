@@ -4,8 +4,9 @@ import io
 import json
 import logging
 from datetime import UTC, datetime
+from urllib.parse import urlparse
 
-from fastapi import APIRouter, Depends, Query, Request, Response, status
+from fastapi import APIRouter, Cookie, Depends, Query, Request, Response, status
 from sqlalchemy import delete, select
 from sqlalchemy.orm import Session, selectinload
 
@@ -13,6 +14,7 @@ from app.config import Settings, get_settings
 from app.database import get_db
 from app.dependencies import get_current_user
 from app.errors import AppError
+from app.integrations.email import get_email_provider
 from app.integrations.storage import get_storage_backend
 from app.models import (
     AIConversation,
@@ -30,25 +32,53 @@ from app.models import (
 from app.schemas import (
     AuthResponse,
     ChangePasswordRequest,
+    ForgotPasswordRequest,
     LoginRequest,
+    MessageOut,
     RefreshRequest,
     RegisterRequest,
+    ResetPasswordRequest,
+    TwoFactorCodeRequest,
+    TwoFactorEnableOut,
+    TwoFactorLoginVerifyRequest,
+    TwoFactorSetupOut,
     UpdateProfileRequest,
     UserOut,
+    VerifyEmailRequest,
 )
 from app.services.auth_service import (
     authenticate_user,
+    consume_email_verification_token,
+    consume_password_reset_token,
     create_access_token,
+    create_email_verification_token,
+    create_mfa_challenge_token,
+    create_password_reset_token,
     create_refresh_token,
+    decode_mfa_challenge_token,
     hash_password,
     rate_limiter,
     register_user,
+    revoke_all_refresh_tokens,
     rotate_refresh_token,
     verify_password,
+)
+from app.services.cache import cache
+from app.services.security_tokens import (
+    build_otpauth_uri,
+    consume_recovery_code,
+    decrypt_secret,
+    encrypt_secret,
+    generate_recovery_codes,
+    generate_totp_secret,
+    verify_totp,
 )
 
 router = APIRouter(prefix="/auth", tags=["auth"])
 logger = logging.getLogger("claimguard.auth")
+
+REFRESH_COOKIE_NAME = "cg_refresh_token"
+REFRESH_COOKIE_MAX_AGE = 14 * 24 * 3600
 
 
 def _client_key(request: Request, suffix: str) -> str:
@@ -56,9 +86,50 @@ def _client_key(request: Request, suffix: str) -> str:
     return f"{suffix}:{ip}"
 
 
-def _issue_session(db: Session, user: User, settings: Settings) -> AuthResponse:
+def _check_honeypot(website: str | None) -> None:
+    if website and website.strip():
+        raise AppError("SPAM_DETECTED", "Request could not be processed.", status.HTTP_400_BAD_REQUEST)
+
+
+def _set_refresh_cookie(response: Response, refresh_token: str, settings: Settings) -> None:
+    response.set_cookie(
+        key=REFRESH_COOKIE_NAME,
+        value=refresh_token,
+        httponly=True,
+        secure=settings.effective_cookie_secure,
+        samesite="lax",
+        max_age=REFRESH_COOKIE_MAX_AGE,
+        path="/api/v1/auth",
+    )
+
+
+def _clear_refresh_cookie(response: Response, settings: Settings) -> None:
+    response.delete_cookie(
+        key=REFRESH_COOKIE_NAME,
+        httponly=True,
+        secure=settings.effective_cookie_secure,
+        samesite="lax",
+        path="/api/v1/auth",
+    )
+
+
+def _verify_cookie_csrf(request: Request, settings: Settings) -> None:
+    """When authenticating via cookie (no JSON body token), enforce same-origin or custom header."""
+    origin = request.headers.get("Origin")
+    if origin:
+        parsed = urlparse(origin)
+        origin_base = f"{parsed.scheme}://{parsed.netloc}".rstrip("/")
+        allowed = {o.rstrip("/") for o in settings.cors_origins}
+        if settings.public_app_url:
+            allowed.add(settings.public_app_url.rstrip("/"))
+        if origin_base not in allowed:
+            raise AppError("CSRF_REJECTED", "Cross-origin request rejected.", status.HTTP_403_FORBIDDEN)
+
+
+def _issue_session(db: Session, user: User, settings: Settings, response: Response) -> AuthResponse:
     access, expires_in = create_access_token(user, settings)
     refresh = create_refresh_token(db, user)
+    _set_refresh_cookie(response, refresh, settings)
     return AuthResponse(
         access_token=access,
         refresh_token=refresh,
@@ -67,39 +138,117 @@ def _issue_session(db: Session, user: User, settings: Settings) -> AuthResponse:
     )
 
 
+def _try_send_email(settings: Settings, to_email: str, subject: str, body: str) -> bool:
+    provider = get_email_provider(settings)
+    if not provider.enabled:
+        return False
+    try:
+        provider.send(to_email, subject, body)
+        return True
+    except Exception as exc:
+        logger.warning("Failed sending auth email: %s", type(exc).__name__)
+        return False
+
+
 @router.post("/register", response_model=AuthResponse, status_code=status.HTTP_201_CREATED)
 def register(
     payload: RegisterRequest,
     request: Request,
+    response: Response,
     db: Session = Depends(get_db),
     settings: Settings = Depends(get_settings),
 ) -> AuthResponse:
+    _check_honeypot(payload.website)
     if settings.rate_limit_enabled:
         rate_limiter.check(_client_key(request, "register"), limit=10, window_seconds=60)
     user = register_user(db, payload)
-    return _issue_session(db, user, settings)
+    raw_verify = create_email_verification_token(
+        db, user, ttl_hours=settings.email_verification_ttl_hours
+    )
+    verify_url = f"{settings.public_app_url.rstrip('/')}/verify-email?token={raw_verify}"
+    _try_send_email(
+        settings,
+        user.email,
+        "ClaimGuard: Verify your email address",
+        f"Welcome to ClaimGuard.\n\nConfirm your email using this single-use link:\n{verify_url}\n\n"
+        f"This link expires in {settings.email_verification_ttl_hours} hours.",
+    )
+    return _issue_session(db, user, settings, response)
 
 
 @router.post("/login", response_model=AuthResponse)
 def login(
     payload: LoginRequest,
     request: Request,
+    response: Response,
+    db: Session = Depends(get_db),
+    settings: Settings = Depends(get_settings),
+) -> AuthResponse:
+    _check_honeypot(payload.website)
+    if settings.rate_limit_enabled:
+        rate_limiter.check(_client_key(request, "login"), limit=15, window_seconds=60)
+    user = authenticate_user(db, payload.email, payload.password)
+    if user.totp_enabled and user.totp_secret_encrypted:
+        mfa_token = create_mfa_challenge_token(user, settings)
+        return AuthResponse(
+            access_token="",
+            refresh_token=None,
+            expires_in=300,
+            user=None,
+            mfa_required=True,
+            mfa_token=mfa_token,
+        )
+    return _issue_session(db, user, settings, response)
+
+
+@router.post("/2fa/verify-login", response_model=AuthResponse)
+def verify_two_factor_login(
+    payload: TwoFactorLoginVerifyRequest,
+    request: Request,
+    response: Response,
     db: Session = Depends(get_db),
     settings: Settings = Depends(get_settings),
 ) -> AuthResponse:
     if settings.rate_limit_enabled:
-        rate_limiter.check(_client_key(request, "login"), limit=15, window_seconds=60)
-    user = authenticate_user(db, payload.email, payload.password)
-    return _issue_session(db, user, settings)
+        rate_limiter.check(_client_key(request, "mfa_verify"), limit=10, window_seconds=60)
+    user_id_str = decode_mfa_challenge_token(payload.mfa_token, settings)
+    from uuid import UUID
+
+    user = db.get(User, UUID(user_id_str))
+    if user is None or not user.totp_enabled or not user.totp_secret_encrypted:
+        raise AppError("INVALID_MFA_CODE", "Two-factor verification unavailable.", status.HTTP_401_UNAUTHORIZED)
+    secret = decrypt_secret(user.totp_secret_encrypted, settings.jwt_secret_key)
+    if verify_totp(secret, payload.code):
+        return _issue_session(db, user, settings, response)
+    matched, remaining = consume_recovery_code(payload.code, list(user.recovery_codes_json or []))
+    if matched:
+        user.recovery_codes_json = remaining
+        db.commit()
+        return _issue_session(db, user, settings, response)
+    raise AppError("INVALID_MFA_CODE", "Invalid authenticator or recovery code.", status.HTTP_401_UNAUTHORIZED)
 
 
 @router.post("/refresh", response_model=AuthResponse)
 def refresh_session(
-    payload: RefreshRequest,
+    request: Request,
+    response: Response,
+    payload: RefreshRequest | None = None,
+    cookie_token: str | None = Cookie(default=None, alias=REFRESH_COOKIE_NAME),
     db: Session = Depends(get_db),
     settings: Settings = Depends(get_settings),
 ) -> AuthResponse:
-    user, access, expires_in, new_refresh = rotate_refresh_token(db, payload.refresh_token, settings)
+    raw_token = payload.refresh_token if payload and payload.refresh_token else None
+    if not raw_token:
+        _verify_cookie_csrf(request, settings)
+        raw_token = cookie_token
+    if not raw_token:
+        raise AppError(
+            "INVALID_REFRESH_TOKEN",
+            "Refresh token is missing. Please sign in again.",
+            status.HTTP_401_UNAUTHORIZED,
+        )
+    user, access, expires_in, new_refresh = rotate_refresh_token(db, raw_token, settings)
+    _set_refresh_cookie(response, new_refresh, settings)
     return AuthResponse(
         access_token=access,
         refresh_token=new_refresh,
@@ -110,16 +259,167 @@ def refresh_session(
 
 @router.post("/logout", status_code=status.HTTP_204_NO_CONTENT)
 def logout(
+    request: Request,
     payload: RefreshRequest | None = None,
+    cookie_token: str | None = Cookie(default=None, alias=REFRESH_COOKIE_NAME),
     db: Session = Depends(get_db),
+    settings: Settings = Depends(get_settings),
 ) -> Response:
-    if payload is not None and payload.refresh_token:
-        digest = hashlib.sha256(payload.refresh_token.encode("utf-8")).hexdigest()
+    raw_token = payload.refresh_token if payload and payload.refresh_token else cookie_token
+    if cookie_token and not (payload and payload.refresh_token):
+        _verify_cookie_csrf(request, settings)
+    if raw_token:
+        digest = hashlib.sha256(raw_token.encode("utf-8")).hexdigest()
         row = db.scalar(select(RefreshToken).where(RefreshToken.token_hash == digest))
         if row is not None:
             row.revoked_at = utcnow()
             db.commit()
-    return Response(status_code=status.HTTP_204_NO_CONTENT)
+    resp = Response(status_code=status.HTTP_204_NO_CONTENT)
+    _clear_refresh_cookie(resp, settings)
+    return resp
+
+
+@router.post("/forgot-password", response_model=MessageOut)
+def forgot_password(
+    payload: ForgotPasswordRequest,
+    request: Request,
+    db: Session = Depends(get_db),
+    settings: Settings = Depends(get_settings),
+) -> MessageOut:
+    _check_honeypot(payload.website)
+    if settings.rate_limit_enabled:
+        rate_limiter.check(_client_key(request, "forgot_pw"), limit=6, window_seconds=60)
+    normalized = payload.email.strip().lower()
+    user = db.scalar(select(User).where(User.email == normalized))
+    if user is not None:
+        raw_token = create_password_reset_token(
+            db, user, ttl_minutes=settings.password_reset_ttl_minutes
+        )
+        reset_url = f"{settings.public_app_url.rstrip('/')}/reset-password?token={raw_token}"
+        _try_send_email(
+            settings,
+            user.email,
+            "ClaimGuard: Password reset request",
+            f"Use this single-use link to reset your password:\n{reset_url}\n\n"
+            f"This link expires in {settings.password_reset_ttl_minutes} minutes. "
+            "If you did not request this, you can safely ignore this email.",
+        )
+    # Generic response prevents email enumeration.
+    return MessageOut(
+        message="If an account matches that email address, a single-use password reset link has been sent."
+    )
+
+
+@router.post("/reset-password", response_model=MessageOut)
+def reset_password(
+    payload: ResetPasswordRequest,
+    request: Request,
+    db: Session = Depends(get_db),
+    settings: Settings = Depends(get_settings),
+) -> MessageOut:
+    if settings.rate_limit_enabled:
+        rate_limiter.check(_client_key(request, "reset_pw"), limit=10, window_seconds=60)
+    consume_password_reset_token(db, payload.token, payload.new_password)
+    return MessageOut(message="Your password has been updated. Please sign in with your new password.")
+
+
+@router.post("/verify-email", response_model=MessageOut)
+def verify_email(
+    payload: VerifyEmailRequest,
+    request: Request,
+    db: Session = Depends(get_db),
+    settings: Settings = Depends(get_settings),
+) -> MessageOut:
+    if settings.rate_limit_enabled:
+        rate_limiter.check(_client_key(request, "verify_email"), limit=15, window_seconds=60)
+    consume_email_verification_token(db, payload.token)
+    return MessageOut(message="Email address verified.")
+
+
+@router.post("/resend-verification", response_model=MessageOut)
+def resend_verification(
+    request: Request,
+    current_user: User = Depends(get_current_user),
+    db: Session = Depends(get_db),
+    settings: Settings = Depends(get_settings),
+) -> MessageOut:
+    if settings.rate_limit_enabled:
+        rate_limiter.check(f"resend_verify:{current_user.id}", limit=3, window_seconds=300)
+    if current_user.email_verified:
+        return MessageOut(message="Your email address is already verified.")
+    raw_verify = create_email_verification_token(
+        db, current_user, ttl_hours=settings.email_verification_ttl_hours
+    )
+    verify_url = f"{settings.public_app_url.rstrip('/')}/verify-email?token={raw_verify}"
+    sent = _try_send_email(
+        settings,
+        current_user.email,
+        "ClaimGuard: Verify your email address",
+        f"Confirm your email using this single-use link:\n{verify_url}\n\n"
+        f"This link expires in {settings.email_verification_ttl_hours} hours.",
+    )
+    if sent:
+        return MessageOut(message="Verification email sent. Check your inbox.")
+    return MessageOut(
+        message="Verification link generated, but outbound email delivery is not configured on this server."
+    )
+
+
+@router.post("/2fa/setup", response_model=TwoFactorSetupOut)
+def setup_two_factor(
+    current_user: User = Depends(get_current_user),
+    db: Session = Depends(get_db),
+    settings: Settings = Depends(get_settings),
+) -> TwoFactorSetupOut:
+    secret = generate_totp_secret()
+    current_user.totp_secret_encrypted = encrypt_secret(secret, settings.jwt_secret_key)
+    current_user.totp_enabled = False
+    db.commit()
+    return TwoFactorSetupOut(
+        secret=secret,
+        otpauth_uri=build_otpauth_uri(secret, current_user.email, settings.mfa_issuer),
+    )
+
+
+@router.post("/2fa/enable", response_model=TwoFactorEnableOut)
+def enable_two_factor(
+    payload: TwoFactorCodeRequest,
+    current_user: User = Depends(get_current_user),
+    db: Session = Depends(get_db),
+    settings: Settings = Depends(get_settings),
+) -> TwoFactorEnableOut:
+    if not current_user.totp_secret_encrypted:
+        raise AppError("MFA_NOT_INITIALIZED", "Start two-factor setup first.", status.HTTP_400_BAD_REQUEST)
+    secret = decrypt_secret(current_user.totp_secret_encrypted, settings.jwt_secret_key)
+    if not verify_totp(secret, payload.code):
+        raise AppError("INVALID_MFA_CODE", "Verification code did not match. Try again.", status.HTTP_400_BAD_REQUEST)
+    raw_codes, hashes = generate_recovery_codes(8)
+    current_user.totp_enabled = True
+    current_user.recovery_codes_json = hashes
+    db.commit()
+    return TwoFactorEnableOut(enabled=True, recovery_codes=raw_codes)
+
+
+@router.post("/2fa/disable", response_model=MessageOut)
+def disable_two_factor(
+    payload: TwoFactorCodeRequest,
+    current_user: User = Depends(get_current_user),
+    db: Session = Depends(get_db),
+    settings: Settings = Depends(get_settings),
+) -> MessageOut:
+    if not current_user.totp_enabled or not current_user.totp_secret_encrypted:
+        return MessageOut(message="Two-factor authentication is already disabled.")
+    secret = decrypt_secret(current_user.totp_secret_encrypted, settings.jwt_secret_key)
+    valid = verify_totp(secret, payload.code)
+    if not valid:
+        valid, _ = consume_recovery_code(payload.code, list(current_user.recovery_codes_json or []))
+    if not valid:
+        raise AppError("INVALID_MFA_CODE", "Enter a valid authenticator or recovery code.", status.HTTP_400_BAD_REQUEST)
+    current_user.totp_enabled = False
+    current_user.totp_secret_encrypted = None
+    current_user.recovery_codes_json = None
+    db.commit()
+    return MessageOut(message="Two-factor authentication disabled.")
 
 
 @router.get("/me", response_model=UserOut)
@@ -140,6 +440,7 @@ def update_me(
         setattr(current_user, field, value)
     db.commit()
     db.refresh(current_user)
+    cache.delete_prefix(f"dash:{current_user.id}:")
     return UserOut.model_validate(current_user)
 
 
@@ -166,15 +467,11 @@ def change_password(
             status.HTTP_400_BAD_REQUEST,
         )
     current_user.password_hash = hash_password(payload.new_password)
-    now = utcnow()
-    for token_row in db.scalars(
-        select(RefreshToken).where(
-            RefreshToken.user_id == current_user.id, RefreshToken.revoked_at.is_(None)
-        )
-    ).all():
-        token_row.revoked_at = now
+    revoke_all_refresh_tokens(db, current_user.id)
     db.commit()
-    return Response(status_code=status.HTTP_204_NO_CONTENT)
+    resp = Response(status_code=status.HTTP_204_NO_CONTENT)
+    _clear_refresh_cookie(resp, settings)
+    return resp
 
 
 def _csv_cell(val: object) -> str:
@@ -261,7 +558,7 @@ def export_my_data(
                 writer.writerow(
                     [
                         _csv_cell("warranty"),
-                        _csv_cell(f"{item.name} — {cov.part_name}"),
+                        _csv_cell(f"{item.name}: {cov.part_name}"),
                         _csv_cell(cov.provider),
                         _csv_cell(cov.coverage_type),
                         _csv_cell(cov.coverage_start_date.isoformat()),
@@ -305,6 +602,8 @@ def export_my_data(
             "email": current_user.email,
             "timezone": current_user.timezone,
             "default_currency": current_user.default_currency,
+            "email_verified": current_user.email_verified,
+            "totp_enabled": current_user.totp_enabled,
             "in_app_notifications_enabled": current_user.in_app_notifications_enabled,
             "email_notifications_enabled": current_user.email_notifications_enabled,
             "reminder_days_json": current_user.reminder_days_json,
@@ -420,6 +719,7 @@ def clear_my_data(
     db.execute(delete(IdempotencyKey).where(IdempotencyKey.user_id == uid))
     db.execute(delete(AuditLog).where(AuditLog.user_id == uid))
     db.commit()
+    cache.delete_prefix(f"dash:{uid}:")
     for key in keys:
         try:
             storage.delete(key)
@@ -435,14 +735,16 @@ def delete_me(
     settings: Settings = Depends(get_settings),
 ) -> Response:
     storage = get_storage_backend(settings)
-    keys = list(
-        db.scalars(select(Document.storage_key).where(Document.user_id == current_user.id)).all()
-    )
+    uid = current_user.id
+    keys = list(db.scalars(select(Document.storage_key).where(Document.user_id == uid)).all())
     db.delete(current_user)
     db.commit()
+    cache.delete_prefix(f"dash:{uid}:")
     for key in keys:
         try:
             storage.delete(key)
         except Exception as exc:
             logger.warning("Failed to delete stored file key=%s: %s", key, type(exc).__name__)
-    return Response(status_code=status.HTTP_204_NO_CONTENT)
+    resp = Response(status_code=status.HTTP_204_NO_CONTENT)
+    _clear_refresh_cookie(resp, settings)
+    return resp

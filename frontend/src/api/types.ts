@@ -15,6 +15,9 @@ export interface User {
   in_app_notifications_enabled?: boolean
   email_notifications_enabled: boolean
   reminder_days_json: number[]
+  role?: string
+  email_verified?: boolean
+  totp_enabled?: boolean
   created_at: string
 }
 
@@ -23,7 +26,9 @@ export interface AuthResponse {
   refresh_token?: string | null
   token_type: string
   expires_in: number
-  user: User
+  user: User | null
+  mfa_required?: boolean
+  mfa_token?: string | null
 }
 
 export interface WarrantyCoverage {
@@ -314,6 +319,7 @@ export interface SearchHit {
 export interface SearchResponse {
   query: string
   retrieval_mode: 'hybrid' | 'keyword'
+  retrieval_engine?: string | null
   hits: SearchHit[]
 }
 
@@ -494,6 +500,7 @@ export interface AskResponse {
   }>
   insufficient_evidence: boolean
   retrieval_mode: 'hybrid' | 'keyword'
+  retrieval_engine?: string | null
   llm_used: boolean
   notice: string | null
 }

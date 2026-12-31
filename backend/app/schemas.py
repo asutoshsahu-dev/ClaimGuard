@@ -39,6 +39,7 @@ class RegisterRequest(BaseModel):
     email: EmailStr
     password: str = Field(min_length=8, max_length=128)
     timezone: str = "Asia/Kolkata"
+    website: str = Field(default="", max_length=200)
 
     @field_validator("name")
     @classmethod
@@ -57,6 +58,7 @@ class RegisterRequest(BaseModel):
 class LoginRequest(BaseModel):
     email: EmailStr
     password: str = Field(min_length=1, max_length=128)
+    website: str = Field(default="", max_length=200)
 
 
 class UserOut(BaseModel):
@@ -70,6 +72,9 @@ class UserOut(BaseModel):
     in_app_notifications_enabled: bool = True
     email_notifications_enabled: bool
     reminder_days_json: list[int] = Field(default_factory=lambda: [30, 7, 3, 1, 0])
+    role: str = "user"
+    email_verified: bool = False
+    totp_enabled: bool = False
     created_at: datetime
 
 
@@ -78,11 +83,50 @@ class AuthResponse(BaseModel):
     refresh_token: str | None = None
     token_type: str = "bearer"
     expires_in: int
-    user: UserOut
+    user: UserOut | None = None
+    mfa_required: bool = False
+    mfa_token: str | None = None
 
 
 class RefreshRequest(BaseModel):
-    refresh_token: str = Field(min_length=16, max_length=256)
+    refresh_token: str | None = Field(default=None, min_length=16, max_length=256)
+
+
+class ForgotPasswordRequest(BaseModel):
+    email: EmailStr
+    website: str = Field(default="", max_length=200)
+
+
+class ResetPasswordRequest(BaseModel):
+    token: str = Field(min_length=16, max_length=256)
+    new_password: str = Field(min_length=8, max_length=128)
+
+
+class VerifyEmailRequest(BaseModel):
+    token: str = Field(min_length=16, max_length=256)
+
+
+class TwoFactorSetupOut(BaseModel):
+    secret: str
+    otpauth_uri: str
+
+
+class TwoFactorCodeRequest(BaseModel):
+    code: str = Field(min_length=6, max_length=16)
+
+
+class TwoFactorEnableOut(BaseModel):
+    enabled: bool
+    recovery_codes: list[str]
+
+
+class TwoFactorLoginVerifyRequest(BaseModel):
+    mfa_token: str = Field(min_length=16, max_length=1024)
+    code: str = Field(min_length=6, max_length=16)
+
+
+class MessageOut(BaseModel):
+    message: str
 
 
 class UpdateProfileRequest(BaseModel):
@@ -550,6 +594,7 @@ class SearchHit(BaseModel):
 class SearchResponse(BaseModel):
     query: str
     retrieval_mode: Literal["hybrid", "keyword"]
+    retrieval_engine: str | None = None
     hits: list[SearchHit]
 
 
@@ -570,5 +615,6 @@ class AskResponse(BaseModel):
     citations: list[Citation]
     insufficient_evidence: bool
     retrieval_mode: Literal["hybrid", "keyword"]
+    retrieval_engine: str | None = None
     llm_used: bool
     notice: str | None = None

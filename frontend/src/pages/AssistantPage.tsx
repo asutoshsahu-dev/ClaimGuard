@@ -1,6 +1,6 @@
 import { useCallback, useEffect, useRef, useState, type FormEvent, type KeyboardEvent } from 'react'
 import { useSearchParams } from 'react-router-dom'
-import { ArrowUp, History, Loader2, MessageSquare, Plus, Trash2, X } from 'lucide-react'
+import { ArrowUp, History, Loader2, MessageSquare, Plus, Trash2, X } from '../components/icons'
 import { api, ApiError } from '../api/client'
 import type { AIConversationSummary, AIMessageItem } from '../api/types'
 import {
@@ -187,7 +187,7 @@ export function AssistantPage() {
           type="button"
           onClick={() => setHistoryOpen(false)}
           aria-label="Close history drawer"
-          className="rounded-md p-1.5 text-[var(--ink-muted)] hover:bg-[var(--bg-subtle)] lg:hidden cursor-pointer"
+          className="rounded-[2px] p-1.5 text-[var(--ink-muted)] hover:bg-[var(--bg-subtle)] lg:hidden cursor-pointer"
         >
           <X className="h-4 w-4" strokeWidth={1.7} />
         </button>
@@ -196,21 +196,21 @@ export function AssistantPage() {
       <div className="flex min-h-0 flex-1 flex-col overflow-y-auto p-2">
         {conversations.length === 0 ? (
           <div className="flex flex-1 items-center justify-center p-4 text-center">
-            <p className="text-[12px] text-[var(--ink-muted)]">No saved chats yet.</p>
+            <p className="text-[0.75rem] text-[var(--ink-muted)]">No saved chats yet.</p>
           </div>
         ) : (
           <ul className="space-y-1" role="list">
             {conversations.map((c) => (
               <li
                 key={c.id}
-                className={`group flex items-center justify-between gap-1.5 rounded-lg px-2.5 py-2 transition-colors duration-150 ${
+                className={`group flex items-center justify-between gap-1.5 rounded-[2px] px-2.5 py-2 transition-colors duration-150 ${
                   activeId === c.id ? 'bg-[var(--accent-soft)]' : 'hover:bg-[var(--bg-subtle)]'
                 }`}
               >
                 <button
                   type="button"
                   onClick={() => void openConversation(c.id)}
-                  className={`min-w-0 flex-1 truncate text-left text-[13px] cursor-pointer ${
+                  className={`min-w-0 flex-1 truncate text-left text-[0.8125rem] cursor-pointer ${
                     activeId === c.id
                       ? 'font-medium text-[var(--ink-primary)]'
                       : 'text-[var(--ink-secondary)] group-hover:text-[var(--ink-primary)]'
@@ -276,7 +276,7 @@ export function AssistantPage() {
               role="dialog"
               aria-modal="true"
               aria-label="Conversation history drawer"
-              className="cg-drawer-left relative z-10 h-full w-[272px] max-w-[85vw] border-r border-[var(--border-subtle)] bg-[var(--bg-surface)] pl-[env(safe-area-inset-left)] shadow-2xl"
+              className="cg-drawer-left relative z-10 h-full w-[272px] max-w-[85vw] border-r border-[var(--border-subtle)] bg-[var(--bg-surface)] pl-[env(safe-area-inset-left)]"
             >
               {historyPanelContent}
             </aside>
@@ -285,7 +285,7 @@ export function AssistantPage() {
 
         {/* Full-height chat card */}
         <Card className="flex min-h-0 min-w-0 flex-1 flex-col overflow-hidden">
-          <div className="flex-1 min-h-0 space-y-4 overflow-y-auto scroll-smooth p-3.5 sm:p-5">
+          <div className="flex-1 min-h-0 space-y-4 overflow-y-auto p-3.5 sm:p-5">
             {messages.length === 0 ? (
               <div className="flex h-full flex-col items-center justify-center py-6 text-center">
                 <MessageSquare
@@ -293,10 +293,10 @@ export function AssistantPage() {
                   strokeWidth={1.4}
                   aria-hidden="true"
                 />
-                <h2 className="mt-3 text-[16px] font-medium text-[var(--ink-primary)]">
+                <h2 className="mt-3 text-[1rem] font-medium text-[var(--ink-primary)]">
                   Ask ClaimGuard
                 </h2>
-                <p className="mt-1 max-w-md text-[13px] text-[var(--ink-secondary)]">
+                <p className="mt-1 max-w-md text-[0.8125rem] text-[var(--ink-secondary)]">
                   Answers are based only on your saved records and uploaded documents.
                 </p>
                 <div className="mt-6 grid w-full max-w-xl grid-cols-1 gap-2.5 sm:grid-cols-2">
@@ -306,7 +306,7 @@ export function AssistantPage() {
                       type="button"
                       disabled={sending}
                       onClick={() => void handleSend(undefined, p)}
-                      className="rounded-xl border border-[var(--border-subtle)] bg-[var(--bg-subtle)] px-4 py-3 text-left text-[13px] text-[var(--ink-primary)] transition-[transform,border-color,background-color] duration-150 hover:-translate-y-0.5 hover:border-[var(--border-strong)] hover:bg-[var(--bg-hover)] disabled:opacity-50 cursor-pointer"
+                      className="rounded-[2px] border border-[var(--border-subtle)] bg-[var(--bg-subtle)] px-4 py-3 text-left text-[0.8125rem] text-[var(--ink-primary)] transition-colors duration-100 hover:border-[var(--border-strong)] hover:bg-[var(--bg-hover)] disabled:opacity-50 cursor-pointer"
                     >
                       {p}
                     </button>
@@ -320,7 +320,7 @@ export function AssistantPage() {
                   className={`flex ${m.role === 'user' ? 'justify-end' : 'justify-start'}`}
                 >
                   <div
-                    className={`max-w-[92%] rounded-xl px-3.5 py-2.5 text-[13px] leading-relaxed sm:max-w-[85%] sm:px-4 sm:py-3 ${
+                    className={`max-w-[92%] rounded-[2px] px-3.5 py-2.5 text-[0.8125rem] leading-relaxed sm:max-w-[85%] sm:px-4 sm:py-3 ${
                       m.role === 'user'
                         ? 'bg-[var(--btn-primary-bg)] text-[var(--btn-primary-ink)]'
                         : 'border border-[var(--border-subtle)] bg-[var(--bg-subtle)] text-[var(--ink-primary)]'
@@ -339,7 +339,7 @@ export function AssistantPage() {
                             {m.citations.map((c, idx) => (
                               <div
                                 key={idx}
-                                className="rounded-lg border border-[var(--border-subtle)] bg-[var(--bg-surface)] px-2.5 py-2 text-[12px]"
+                                className="rounded-[2px] border border-[var(--border-subtle)] bg-[var(--bg-surface)] px-2.5 py-2 text-[0.75rem]"
                               >
                                 <span className="font-medium text-[var(--ink-primary)]">
                                   {c.document_name}
@@ -364,7 +364,7 @@ export function AssistantPage() {
 
           {/* Unified rounded input bar anchored at the bottom */}
           <form onSubmit={handleSend} className="shrink-0 bg-[var(--bg-surface)] p-3 pt-2 sm:p-4 sm:pt-2">
-            <div className="flex items-end gap-2 rounded-2xl border border-[var(--border-strong)] bg-[var(--bg-input)] py-1.5 pl-3.5 pr-1.5 transition-colors duration-150 focus-within:border-[var(--accent)] sm:py-2 sm:pl-4 sm:pr-2">
+            <div className="flex items-end gap-2 rounded-[2px] border border-[var(--border-strong)] bg-[var(--bg-input)] py-1.5 pl-3.5 pr-1.5 transition-colors duration-150 focus-within:border-[var(--accent)] sm:py-2 sm:pl-4 sm:pr-2">
               <textarea
                 ref={textareaRef}
                 rows={1}
@@ -373,22 +373,22 @@ export function AssistantPage() {
                 onChange={(e) => setDraft(e.target.value)}
                 onKeyDown={handleKeyDown}
                 placeholder="Ask about warranties, return dates, invoices, or subscriptions"
-                className="max-h-[140px] flex-1 resize-none bg-transparent py-1.5 text-[14px] leading-snug text-[var(--ink-primary)] placeholder:text-[var(--ink-muted)] focus:outline-none"
+                className="max-h-[140px] flex-1 resize-none bg-transparent py-1.5 text-[0.875rem] leading-snug text-[var(--ink-primary)] placeholder:text-[var(--ink-muted)] focus:outline-none"
               />
               <button
                 type="submit"
                 disabled={sending || draft.trim().length < 2}
                 aria-label="Send message"
-                className="flex h-9 w-9 shrink-0 items-center justify-center rounded-xl bg-[var(--btn-primary-bg)] text-[var(--btn-primary-ink)] transition-colors duration-150 hover:bg-[var(--btn-primary-hover)] disabled:cursor-not-allowed disabled:opacity-40 cursor-pointer sm:h-8 sm:w-8"
+                className="flex h-9 w-9 shrink-0 items-center justify-center rounded-[2px] bg-[var(--btn-primary-bg)] text-[var(--btn-primary-ink)] transition-colors duration-150 hover:bg-[var(--btn-primary-hover)] disabled:cursor-not-allowed disabled:opacity-40 cursor-pointer sm:h-8 sm:w-8"
               >
                 {sending ? (
-                  <Loader2 className="h-4 w-4 animate-spin" aria-hidden="true" />
+                  <Loader2 className="h-4 w-4" aria-hidden="true" />
                 ) : (
                   <ArrowUp className="h-4 w-4" strokeWidth={2} aria-hidden="true" />
                 )}
               </button>
             </div>
-            <p className="mt-1.5 hidden px-1 text-center text-[11px] text-[var(--ink-muted)] sm:block">
+            <p className="mt-1.5 hidden px-1 text-center text-[0.6875rem] text-[var(--ink-muted)] sm:block">
               Press Enter to send · Shift+Enter for a new line
             </p>
           </form>

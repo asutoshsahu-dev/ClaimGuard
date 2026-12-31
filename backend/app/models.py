@@ -76,6 +76,12 @@ class User(Base):
     reminder_days_json: Mapped[list[int]] = mapped_column(
         JSONType, nullable=False, default=lambda: [30, 7, 3, 1, 0]
     )
+    role: Mapped[str] = mapped_column(String(20), nullable=False, default="user")
+    email_verified: Mapped[bool] = mapped_column(Boolean, nullable=False, default=False)
+    email_verified_at: Mapped[datetime | None] = mapped_column(UTCDateTime())
+    totp_secret_encrypted: Mapped[str | None] = mapped_column(Text)
+    totp_enabled: Mapped[bool] = mapped_column(Boolean, nullable=False, default=False)
+    recovery_codes_json: Mapped[list[str] | None] = mapped_column(JSONType)
     is_demo: Mapped[bool] = mapped_column(Boolean, nullable=False, default=False)
     created_at: Mapped[datetime] = mapped_column(UTCDateTime(), nullable=False, default=utcnow)
     updated_at: Mapped[datetime] = mapped_column(
@@ -109,6 +115,7 @@ class Item(Base):
         ),
         Index("ix_items_user_purchase_date", "user_id", "purchase_date"),
         Index("ix_items_user_return_deadline", "user_id", "return_deadline_date"),
+        Index("ix_items_user_archived_purchase", "user_id", "archived_at", "purchase_date"),
     )
 
     id: Mapped[uuid.UUID] = mapped_column(Uuid, primary_key=True, default=uuid.uuid4)
@@ -239,6 +246,7 @@ class Document(Base):
         ),
         UniqueConstraint("user_id", "sha256", name="uq_documents_user_sha256"),
         Index("ix_documents_user_uploaded", "user_id", "uploaded_at"),
+        Index("ix_documents_user_status", "user_id", "processing_status"),
     )
 
     id: Mapped[uuid.UUID] = mapped_column(Uuid, primary_key=True, default=uuid.uuid4)
@@ -349,7 +357,7 @@ class NotificationOutbox(Base):
     __table_args__ = (
         CheckConstraint("channel IN ('email', 'in_app')", name="ck_outbox_channel"),
         CheckConstraint(
-            "status IN ('pending', 'processing', 'sent', 'failed')",
+            "status IN ('pending', 'processing', 'sent', 'failed', 'dead_letter')",
             name="ck_outbox_status",
         ),
         UniqueConstraint("notification_id", "channel", name="uq_outbox_notification_channel"),
@@ -414,6 +422,34 @@ class RefreshToken(Base):
     token_hash: Mapped[str] = mapped_column(String(64), unique=True, nullable=False, index=True)
     expires_at: Mapped[datetime] = mapped_column(UTCDateTime(), nullable=False)
     revoked_at: Mapped[datetime | None] = mapped_column(UTCDateTime())
+    created_at: Mapped[datetime] = mapped_column(UTCDateTime(), nullable=False, default=utcnow)
+
+
+class PasswordResetToken(Base):
+    __tablename__ = "password_reset_tokens"
+    __table_args__ = (Index("ix_pw_reset_user_expires", "user_id", "expires_at"),)
+
+    id: Mapped[uuid.UUID] = mapped_column(Uuid, primary_key=True, default=uuid.uuid4)
+    user_id: Mapped[uuid.UUID] = mapped_column(
+        Uuid, ForeignKey("users.id", ondelete="CASCADE"), nullable=False
+    )
+    token_hash: Mapped[str] = mapped_column(String(64), unique=True, nullable=False, index=True)
+    expires_at: Mapped[datetime] = mapped_column(UTCDateTime(), nullable=False)
+    used_at: Mapped[datetime | None] = mapped_column(UTCDateTime())
+    created_at: Mapped[datetime] = mapped_column(UTCDateTime(), nullable=False, default=utcnow)
+
+
+class EmailVerificationToken(Base):
+    __tablename__ = "email_verification_tokens"
+    __table_args__ = (Index("ix_email_verify_user_expires", "user_id", "expires_at"),)
+
+    id: Mapped[uuid.UUID] = mapped_column(Uuid, primary_key=True, default=uuid.uuid4)
+    user_id: Mapped[uuid.UUID] = mapped_column(
+        Uuid, ForeignKey("users.id", ondelete="CASCADE"), nullable=False
+    )
+    token_hash: Mapped[str] = mapped_column(String(64), unique=True, nullable=False, index=True)
+    expires_at: Mapped[datetime] = mapped_column(UTCDateTime(), nullable=False)
+    used_at: Mapped[datetime | None] = mapped_column(UTCDateTime())
     created_at: Mapped[datetime] = mapped_column(UTCDateTime(), nullable=False, default=utcnow)
 
 

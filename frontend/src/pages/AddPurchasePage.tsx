@@ -1,6 +1,6 @@
 import { useRef, useState, type DragEvent, type FormEvent } from 'react'
 import { useNavigate, useSearchParams } from 'react-router-dom'
-import { ChevronUp, FileUp, Plus, Trash2 } from 'lucide-react'
+import { ChevronUp, FileUp, Plus, Trash2 } from '../components/icons'
 import { api, ApiError } from '../api/client'
 import type {
   CoverageSourceType,
@@ -59,7 +59,7 @@ const todayIso = () => new Date().toISOString().slice(0, 10)
 function EvidenceNote({ label, field }: { label: string; field: ExtractedField }) {
   if (!field.value && !field.evidence) return null
   return (
-    <div className="rounded-lg border border-[var(--border-subtle)] bg-[var(--bg-subtle)] p-3 text-[12px]">
+    <div className="rounded-[2px] border border-[var(--border-subtle)] bg-[var(--bg-subtle)] p-3 text-[0.75rem]">
       <div className="flex flex-wrap items-center justify-between gap-2">
         <span className="font-medium text-[var(--ink-primary)]">{label}</span>
         <div className="flex items-center gap-1.5">
@@ -207,7 +207,7 @@ export function AddPurchasePage() {
         setParseError(res.document.processing_error)
         upload.fail(res.document.processing_error, res.document.original_filename, 'inline')
       } else {
-        upload.succeed('Invoice uploaded — ready for review.', 'inline')
+        upload.succeed('Invoice uploaded: ready for review.', 'inline')
       }
     } catch (err) {
       const msg = friendlyUploadError(err, 'Upload failed. Please try again.')
@@ -352,7 +352,7 @@ export function AddPurchasePage() {
       />
 
       <div
-        className="flex w-full max-w-full overflow-x-auto rounded-lg border border-[var(--border-subtle)] bg-[var(--bg-subtle)] p-1 sm:inline-flex sm:w-auto"
+        className="flex w-full max-w-full overflow-x-auto rounded-[2px] border border-[var(--border-subtle)] bg-[var(--bg-subtle)] p-1 sm:inline-flex sm:w-auto"
         role="tablist"
         aria-label="Input method"
       >
@@ -367,7 +367,7 @@ export function AddPurchasePage() {
             role="tab"
             aria-selected={tab === t.id}
             onClick={() => setTab(t.id as 'upload' | 'paste' | 'manual')}
-            className={`flex-1 shrink-0 whitespace-nowrap rounded-md px-3 py-1.5 text-[13px] font-medium cursor-pointer transition-colors duration-150 sm:flex-none sm:px-3.5 ${
+            className={`flex-1 shrink-0 whitespace-nowrap rounded-[2px] px-3 py-1.5 text-[0.8125rem] font-medium cursor-pointer transition-colors duration-150 sm:flex-none sm:px-3.5 ${
               tab === t.id
                 ? 'bg-[var(--bg-surface)] text-[var(--ink-primary)] border border-[var(--border-subtle)]'
                 : 'text-[var(--ink-secondary)] hover:text-[var(--ink-primary)] border border-transparent'
@@ -394,7 +394,7 @@ export function AddPurchasePage() {
           />
 
           <div
-            className={`relative flex flex-col justify-center rounded-xl transition-[border-color,background-color] duration-200 ease-[cubic-bezier(0.22,1,0.36,1)] ${
+            className={`relative flex flex-col justify-center rounded-[2px] transition-[border-color,background-color] duration-200 ease-[cubic-bezier(0.22,1,0.36,1)] ${
               upload.phase === 'success'
                 ? 'min-h-[68px] border border-solid border-[var(--border-strong)] bg-[var(--bg-uploaded-card)] px-4 py-[14px]'
                 : dragActive
@@ -416,16 +416,16 @@ export function AddPurchasePage() {
               >
                 <div className="flex items-center justify-between gap-3">
                   <div className="min-w-0">
-                    <p className="truncate text-[14px] font-medium text-[var(--ink-primary)]">
+                    <p className="truncate text-[0.875rem] font-medium text-[var(--ink-primary)]">
                       {upload.fileName}
                     </p>
                     {upload.fileSize > 0 ? (
-                      <p className="font-mono-data text-[12px] text-[var(--ink-muted)]">
+                      <p className="font-mono-data text-[0.75rem] text-[var(--ink-muted)]">
                         {formatFileSize(upload.fileSize)}
                       </p>
                     ) : null}
                   </div>
-                  <div className="flex shrink-0 items-center gap-2 text-[12px]">
+                  <div className="flex shrink-0 items-center gap-2 text-[0.75rem]">
                     <span className="font-medium text-[var(--ink-secondary)]">
                       {upload.phase === 'extracting' ? 'Reading invoice...' : 'Uploading...'}
                     </span>
@@ -441,10 +441,10 @@ export function AddPurchasePage() {
                 <div className="flex min-w-0 items-center gap-3">
                   <AnimatedCheckmark className="h-5 w-5" />
                   <div className="min-w-0">
-                    <p className="truncate text-[14px] font-medium leading-tight text-[var(--ink-primary)]">
+                    <p className="truncate text-[0.875rem] font-medium leading-tight text-[var(--ink-primary)]">
                       {upload.fileName || 'Invoice uploaded'}
                     </p>
-                    <p className="font-mono-data mt-0.5 text-[12px] leading-tight text-[var(--ink-muted)]">
+                    <p className="font-mono-data mt-0.5 text-[0.75rem] leading-tight text-[var(--ink-muted)]">
                       {upload.fileSize > 0 ? `${formatFileSize(upload.fileSize)} · ` : ''}
                       Ready for review
                     </p>
@@ -461,7 +461,7 @@ export function AddPurchasePage() {
                   <button
                     type="button"
                     onClick={handleRemoveUploaded}
-                    className="inline-flex h-8 items-center gap-1.5 rounded-lg px-2.5 text-[13px] font-medium text-[var(--ink-muted)] transition-colors duration-150 hover:bg-[var(--crit-bg)] hover:text-[var(--crit-ink)] cursor-pointer"
+                    className="inline-flex h-8 items-center gap-1.5 rounded-[2px] px-2.5 text-[0.8125rem] font-medium text-[var(--ink-muted)] transition-colors duration-150 hover:bg-[var(--crit-bg)] hover:text-[var(--crit-ink)] cursor-pointer"
                   >
                     <Trash2 className="h-3.5 w-3.5" strokeWidth={1.6} aria-hidden="true" />
                     <span>Remove</span>
@@ -477,10 +477,10 @@ export function AddPurchasePage() {
                   strokeWidth={1.5}
                   aria-hidden="true"
                 />
-                <p className="mt-3 text-[14px] font-medium text-[var(--ink-primary)]">
+                <p className="mt-3 text-[0.875rem] font-medium text-[var(--ink-primary)]">
                   Drop a PDF, JPG, PNG, or WEBP invoice here
                 </p>
-                <p className="mt-1 text-[12px] text-[var(--ink-muted)]">
+                <p className="mt-1 text-[0.75rem] text-[var(--ink-muted)]">
                   Maximum file size 10 MB. Files remain private to your account.
                 </p>
                 <Button
@@ -528,7 +528,7 @@ export function AddPurchasePage() {
             <Button loading={parsing} onClick={handleParseText}>
               Extract fields
             </Button>
-            {parseError ? <span className="text-[13px] text-[var(--crit-ink)]">{parseError}</span> : null}
+            {parseError ? <span className="text-[0.8125rem] text-[var(--crit-ink)]">{parseError}</span> : null}
           </div>
         </Card>
       ) : null}
@@ -550,7 +550,7 @@ export function AddPurchasePage() {
           {/* 1. Core Form + Default Warranty Section (Single Clean Card) */}
           <Card className="space-y-5 p-5 sm:p-6">
             <div className="space-y-4">
-              <h2 className="text-[16px] font-medium text-[var(--ink-primary)]">Purchase details</h2>
+              <h2 className="text-[1rem] font-medium text-[var(--ink-primary)]">Purchase details</h2>
               <div className="grid grid-cols-1 items-start gap-4 sm:grid-cols-2">
                 <div className="sm:col-span-2">
                   <Field id="item-name" label="Product name" required>
@@ -584,7 +584,7 @@ export function AddPurchasePage() {
                   <div className="relative">
                     <span
                       aria-hidden="true"
-                      className="pointer-events-none absolute left-3 top-1/2 -translate-y-1/2 text-[14px] text-[var(--ink-muted)]"
+                      className="pointer-events-none absolute left-3 top-1/2 -translate-y-1/2 text-[0.875rem] text-[var(--ink-muted)]"
                     >
                       {currencySymbol}
                     </span>
@@ -615,7 +615,7 @@ export function AddPurchasePage() {
             {/* Warranty section right below core fields */}
             <div className="space-y-3 border-t border-[var(--border-subtle)] pt-5">
               <div className="flex items-center justify-between gap-2">
-                <h2 className="text-[15px] font-medium text-[var(--ink-primary)]">Warranty</h2>
+                <h2 className="text-[0.9375rem] font-medium text-[var(--ink-primary)]">Warranty</h2>
                 <Button size="sm" variant="secondary" onClick={addCoverageRow}>
                   <Plus className="h-3.5 w-3.5" aria-hidden="true" />
                   <span>Add part</span>
@@ -635,15 +635,15 @@ export function AddPurchasePage() {
                   return (
                     <div
                       key={idx}
-                      className="rounded-lg border border-[var(--border-subtle)] bg-[var(--bg-subtle)] p-3.5 space-y-2.5"
+                      className="rounded-[2px] border border-[var(--border-subtle)] bg-[var(--bg-subtle)] p-3.5 space-y-2.5"
                     >
                       <div className="flex items-center justify-between gap-2">
-                        <span className="text-[12px] font-medium text-[var(--ink-secondary)]">
+                        <span className="text-[0.75rem] font-medium text-[var(--ink-secondary)]">
                           {coverages.length === 1 ? 'Coverage' : `Coverage ${idx + 1}`}
                         </span>
                         <div className="flex items-center gap-2">
                           {previewExpiry ? (
-                            <span className="font-mono-data text-[12px] text-[var(--ink-muted)]">
+                            <span className="font-mono-data text-[0.75rem] text-[var(--ink-muted)]">
                               Expires {formatDate(previewExpiry)}
                             </span>
                           ) : null}
@@ -652,7 +652,7 @@ export function AddPurchasePage() {
                               type="button"
                               onClick={() => setCoverages((p) => p.filter((_, i) => i !== idx))}
                               aria-label={`Remove coverage ${idx + 1}`}
-                              className="rounded-md p-1 text-[var(--ink-muted)] hover:bg-[var(--bg-hover)] hover:text-[var(--crit-ink)] cursor-pointer"
+                              className="rounded-[2px] p-1 text-[var(--ink-muted)] hover:bg-[var(--bg-hover)] hover:text-[var(--crit-ink)] cursor-pointer"
                             >
                               <Trash2 className="h-3.5 w-3.5" strokeWidth={1.6} />
                             </button>
@@ -718,7 +718,7 @@ export function AddPurchasePage() {
               type="button"
               aria-expanded={showReturnSection}
               onClick={() => setShowReturnSection((v) => !v)}
-              className="inline-flex h-9 items-center gap-1.5 rounded-lg border border-[var(--border-subtle)] bg-[var(--bg-surface)] px-3.5 text-[13px] font-medium text-[var(--ink-secondary)] transition-colors duration-150 hover:border-[var(--border-strong)] hover:bg-[var(--bg-subtle)] hover:text-[var(--ink-primary)] cursor-pointer"
+              className="inline-flex h-9 items-center gap-1.5 rounded-[2px] border border-[var(--border-subtle)] bg-[var(--bg-surface)] px-3.5 text-[0.8125rem] font-medium text-[var(--ink-secondary)] transition-colors duration-150 hover:border-[var(--border-strong)] hover:bg-[var(--bg-subtle)] hover:text-[var(--ink-primary)] cursor-pointer"
             >
               {showReturnSection ? (
                 <ChevronUp className="h-3.5 w-3.5" strokeWidth={1.7} aria-hidden="true" />
@@ -732,7 +732,7 @@ export function AddPurchasePage() {
               type="button"
               aria-expanded={showMoreDetails}
               onClick={() => setShowMoreDetails((v) => !v)}
-              className="inline-flex min-h-9 max-w-full items-center gap-1.5 rounded-lg border border-[var(--border-subtle)] bg-[var(--bg-surface)] px-3.5 py-2 text-left text-[13px] font-medium text-[var(--ink-secondary)] transition-colors duration-150 hover:border-[var(--border-strong)] hover:bg-[var(--bg-subtle)] hover:text-[var(--ink-primary)] cursor-pointer"
+              className="inline-flex min-h-9 max-w-full items-center gap-1.5 rounded-[2px] border border-[var(--border-subtle)] bg-[var(--bg-surface)] px-3.5 py-2 text-left text-[0.8125rem] font-medium text-[var(--ink-secondary)] transition-colors duration-150 hover:border-[var(--border-strong)] hover:bg-[var(--bg-subtle)] hover:text-[var(--ink-primary)] cursor-pointer"
             >
               {showMoreDetails ? (
                 <ChevronUp className="h-3.5 w-3.5" strokeWidth={1.7} aria-hidden="true" />
@@ -745,7 +745,7 @@ export function AddPurchasePage() {
 
           {showReturnSection ? (
             <Card className="cg-fade-up p-5 space-y-4">
-              <h2 className="text-[15px] font-medium text-[var(--ink-primary)]">Return deadline</h2>
+              <h2 className="text-[0.9375rem] font-medium text-[var(--ink-primary)]">Return deadline</h2>
               <div className="grid grid-cols-1 items-start gap-4 sm:grid-cols-2">
                 <Field id="item-return-deadline" label="Return deadline date">
                   <Input
@@ -784,7 +784,7 @@ export function AddPurchasePage() {
 
           {showMoreDetails ? (
             <Card className="cg-fade-up p-5 space-y-4">
-              <h2 className="text-[15px] font-medium text-[var(--ink-primary)]">More details</h2>
+              <h2 className="text-[0.9375rem] font-medium text-[var(--ink-primary)]">More details</h2>
               <div className="grid grid-cols-1 items-start gap-4 sm:grid-cols-2">
                 <Field id="item-invoice" label="Invoice / order number">
                   <Input
@@ -846,8 +846,8 @@ export function AddPurchasePage() {
           <aside className="space-y-3">
             <Card className="p-4 space-y-3 lg:sticky lg:top-6">
               <div>
-                <h2 className="text-[15px] font-medium text-[var(--ink-primary)]">Source evidence</h2>
-                <p className="mt-0.5 text-[12px] text-[var(--ink-muted)]">
+                <h2 className="text-[0.9375rem] font-medium text-[var(--ink-primary)]">Source evidence</h2>
+                <p className="mt-0.5 text-[0.75rem] text-[var(--ink-muted)]">
                   Confidence estimates are not proof of correctness. Compare against your original document.
                 </p>
               </div>

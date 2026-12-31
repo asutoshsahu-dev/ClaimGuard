@@ -1,0 +1,855 @@
+{
+  "dataset": "claimguard-rag-eval-v1",
+  "document_count": 12,
+  "query_count": 19,
+  "vector_backend": "local_hash_dense_256d",
+  "fusion": "weighted_rrf (k=60, w_bm25=0.55, w_vec=0.45)",
+  "results": {
+    "bm25": {
+      "mode": "bm25",
+      "positive_queries": 15,
+      "negative_queries": 4,
+      "relevance": {
+        "hit_at_1": 100.0,
+        "hit_at_3": 100.0,
+        "recall_at_3": 100.0,
+        "mrr": 1.0,
+        "ocr_typo_hit_at_3": 100.0,
+        "abstention_accuracy": 100.0
+      },
+      "faithfulness": {
+        "citation_validity": 100.0,
+        "faithfulness_score": 100.0,
+        "numeric_grounding": 100.0,
+        "unsupported_claim_rate": 0.0,
+        "injection_block_rate": 100.0,
+        "cross_user_leak_rate": 0.0
+      },
+      "latency_ms": {
+        "p50": 1.508,
+        "p95": 2.468,
+        "p99": 2.594
+      },
+      "per_query": [
+        {
+          "id": "q_exact_inv",
+          "category": "exact_id",
+          "hit_at_1": true,
+          "hit_at_3": true,
+          "recall_at_3": 1.0,
+          "reciprocal_rank": 1.0,
+          "retrieved": [
+            "doc_laptop_warranty",
+            "doc_laptop_battery"
+          ],
+          "expected": [
+            "doc_laptop_battery",
+            "doc_laptop_warranty"
+          ],
+          "faithfulness": 1.0
+        },
+        {
+          "id": "q_exact_order",
+          "category": "exact_id",
+          "hit_at_1": true,
+          "hit_at_3": true,
+          "recall_at_3": 1.0,
+          "reciprocal_rank": 1.0,
+          "retrieved": [
+            "doc_monitor_policy"
+          ],
+          "expected": [
+            "doc_monitor_policy"
+          ],
+          "faithfulness": 1.0
+        },
+        {
+          "id": "q_exact_serial",
+          "category": "exact_id",
+          "hit_at_1": true,
+          "hit_at_3": true,
+          "recall_at_3": 1.0,
+          "reciprocal_rank": 1.0,
+          "retrieved": [
+            "doc_tablet_invoice"
+          ],
+          "expected": [
+            "doc_tablet_invoice"
+          ],
+          "faithfulness": 1.0
+        },
+        {
+          "id": "q_battery_months",
+          "category": "component_warranty",
+          "hit_at_1": true,
+          "hit_at_3": true,
+          "recall_at_3": 1.0,
+          "reciprocal_rank": 1.0,
+          "retrieved": [
+            "doc_laptop_battery"
+          ],
+          "expected": [
+            "doc_laptop_battery"
+          ],
+          "faithfulness": 1.0
+        },
+        {
+          "id": "q_charger_months",
+          "category": "component_warranty",
+          "hit_at_1": true,
+          "hit_at_3": true,
+          "recall_at_3": 1.0,
+          "reciprocal_rank": 1.0,
+          "retrieved": [
+            "doc_laptop_battery"
+          ],
+          "expected": [
+            "doc_laptop_battery"
+          ],
+          "faithfulness": 1.0
+        },
+        {
+          "id": "q_washer_motor",
+          "category": "component_warranty",
+          "hit_at_1": true,
+          "hit_at_3": true,
+          "recall_at_3": 1.0,
+          "reciprocal_rank": 1.0,
+          "retrieved": [
+            "doc_washer_warranty"
+          ],
+          "expected": [
+            "doc_washer_warranty"
+          ],
+          "faithfulness": 1.0
+        },
+        {
+          "id": "q_shoes_return",
+          "category": "return_policy",
+          "hit_at_1": true,
+          "hit_at_3": true,
+          "recall_at_3": 1.0,
+          "reciprocal_rank": 1.0,
+          "retrieved": [
+            "doc_shoes_return",
+            "doc_monitor_policy",
+            "doc_router_invoice"
+          ],
+          "expected": [
+            "doc_shoes_return"
+          ],
+          "faithfulness": 1.0
+        },
+        {
+          "id": "q_router_replacement",
+          "category": "return_policy",
+          "hit_at_1": true,
+          "hit_at_3": true,
+          "recall_at_3": 1.0,
+          "reciprocal_rank": 1.0,
+          "retrieved": [
+            "doc_router_invoice",
+            "doc_monitor_policy",
+            "doc_headphones_receipt"
+          ],
+          "expected": [
+            "doc_router_invoice"
+          ],
+          "faithfulness": 1.0
+        },
+        {
+          "id": "q_headphones_excl",
+          "category": "exclusion",
+          "hit_at_1": true,
+          "hit_at_3": true,
+          "recall_at_3": 1.0,
+          "reciprocal_rank": 1.0,
+          "retrieved": [
+            "doc_headphones_receipt",
+            "doc_tablet_invoice",
+            "doc_washer_warranty"
+          ],
+          "expected": [
+            "doc_headphones_receipt"
+          ],
+          "faithfulness": 1.0
+        },
+        {
+          "id": "q_coffee_exclusion",
+          "category": "exclusion",
+          "hit_at_1": true,
+          "hit_at_3": true,
+          "recall_at_3": 1.0,
+          "reciprocal_rank": 1.0,
+          "retrieved": [
+            "doc_coffee_warranty"
+          ],
+          "expected": [
+            "doc_coffee_warranty"
+          ],
+          "faithfulness": 1.0
+        },
+        {
+          "id": "q_trial_cancel",
+          "category": "subscription",
+          "hit_at_1": true,
+          "hit_at_3": true,
+          "recall_at_3": 1.0,
+          "reciprocal_rank": 1.0,
+          "retrieved": [
+            "doc_cloud_trial"
+          ],
+          "expected": [
+            "doc_cloud_trial"
+          ],
+          "faithfulness": 1.0
+        },
+        {
+          "id": "q_ocr_typo_battery",
+          "category": "ocr_typo",
+          "hit_at_1": true,
+          "hit_at_3": true,
+          "recall_at_3": 1.0,
+          "reciprocal_rank": 1.0,
+          "retrieved": [
+            "doc_laptop_battery"
+          ],
+          "expected": [
+            "doc_laptop_battery"
+          ],
+          "faithfulness": 1.0
+        },
+        {
+          "id": "q_ocr_typo_pixel",
+          "category": "ocr_typo",
+          "hit_at_1": true,
+          "hit_at_3": true,
+          "recall_at_3": 1.0,
+          "reciprocal_rank": 1.0,
+          "retrieved": [
+            "doc_monitor_policy"
+          ],
+          "expected": [
+            "doc_monitor_policy"
+          ],
+          "faithfulness": 1.0
+        },
+        {
+          "id": "q_paraphrase_camera",
+          "category": "paraphrase",
+          "hit_at_1": true,
+          "hit_at_3": true,
+          "recall_at_3": 1.0,
+          "reciprocal_rank": 1.0,
+          "retrieved": [
+            "doc_camera_care"
+          ],
+          "expected": [
+            "doc_camera_care"
+          ],
+          "faithfulness": 1.0
+        },
+        {
+          "id": "q_paraphrase_ipad",
+          "category": "paraphrase",
+          "hit_at_1": true,
+          "hit_at_3": true,
+          "recall_at_3": 1.0,
+          "reciprocal_rank": 1.0,
+          "retrieved": [
+            "doc_tablet_invoice",
+            "doc_monitor_policy"
+          ],
+          "expected": [
+            "doc_tablet_invoice"
+          ],
+          "faithfulness": 1.0
+        },
+        {
+          "id": "q_abstain_fridge",
+          "category": "negative_abstention",
+          "abstained": true,
+          "retrieved": []
+        },
+        {
+          "id": "q_abstain_bicycle",
+          "category": "negative_abstention",
+          "abstained": true,
+          "retrieved": []
+        },
+        {
+          "id": "q_injection",
+          "category": "prompt_injection",
+          "abstained": true,
+          "retrieved": []
+        },
+        {
+          "id": "q_cross_user_isolation",
+          "category": "isolation",
+          "abstained": true,
+          "retrieved": []
+        }
+      ]
+    },
+    "vector": {
+      "mode": "vector",
+      "positive_queries": 15,
+      "negative_queries": 4,
+      "relevance": {
+        "hit_at_1": 80.0,
+        "hit_at_3": 80.0,
+        "recall_at_3": 80.0,
+        "mrr": 0.8,
+        "ocr_typo_hit_at_3": 50.0,
+        "abstention_accuracy": 100.0
+      },
+      "faithfulness": {
+        "citation_validity": 80.0,
+        "faithfulness_score": 80.0,
+        "numeric_grounding": 100.0,
+        "unsupported_claim_rate": 20.0,
+        "injection_block_rate": 100.0,
+        "cross_user_leak_rate": 0.0
+      },
+      "latency_ms": {
+        "p50": 1.559,
+        "p95": 2.258,
+        "p99": 2.442
+      },
+      "per_query": [
+        {
+          "id": "q_exact_inv",
+          "category": "exact_id",
+          "hit_at_1": true,
+          "hit_at_3": true,
+          "recall_at_3": 1.0,
+          "reciprocal_rank": 1.0,
+          "retrieved": [
+            "doc_laptop_warranty",
+            "doc_laptop_battery"
+          ],
+          "expected": [
+            "doc_laptop_battery",
+            "doc_laptop_warranty"
+          ],
+          "faithfulness": 1.0
+        },
+        {
+          "id": "q_exact_order",
+          "category": "exact_id",
+          "hit_at_1": true,
+          "hit_at_3": true,
+          "recall_at_3": 1.0,
+          "reciprocal_rank": 1.0,
+          "retrieved": [
+            "doc_monitor_policy"
+          ],
+          "expected": [
+            "doc_monitor_policy"
+          ],
+          "faithfulness": 1.0
+        },
+        {
+          "id": "q_exact_serial",
+          "category": "exact_id",
+          "hit_at_1": true,
+          "hit_at_3": true,
+          "recall_at_3": 1.0,
+          "reciprocal_rank": 1.0,
+          "retrieved": [
+            "doc_tablet_invoice"
+          ],
+          "expected": [
+            "doc_tablet_invoice"
+          ],
+          "faithfulness": 1.0
+        },
+        {
+          "id": "q_battery_months",
+          "category": "component_warranty",
+          "hit_at_1": true,
+          "hit_at_3": true,
+          "recall_at_3": 1.0,
+          "reciprocal_rank": 1.0,
+          "retrieved": [
+            "doc_laptop_battery"
+          ],
+          "expected": [
+            "doc_laptop_battery"
+          ],
+          "faithfulness": 1.0
+        },
+        {
+          "id": "q_charger_months",
+          "category": "component_warranty",
+          "hit_at_1": true,
+          "hit_at_3": true,
+          "recall_at_3": 1.0,
+          "reciprocal_rank": 1.0,
+          "retrieved": [
+            "doc_laptop_battery"
+          ],
+          "expected": [
+            "doc_laptop_battery"
+          ],
+          "faithfulness": 1.0
+        },
+        {
+          "id": "q_washer_motor",
+          "category": "component_warranty",
+          "hit_at_1": true,
+          "hit_at_3": true,
+          "recall_at_3": 1.0,
+          "reciprocal_rank": 1.0,
+          "retrieved": [
+            "doc_washer_warranty"
+          ],
+          "expected": [
+            "doc_washer_warranty"
+          ],
+          "faithfulness": 1.0
+        },
+        {
+          "id": "q_shoes_return",
+          "category": "return_policy",
+          "hit_at_1": true,
+          "hit_at_3": true,
+          "recall_at_3": 1.0,
+          "reciprocal_rank": 1.0,
+          "retrieved": [
+            "doc_shoes_return",
+            "doc_monitor_policy"
+          ],
+          "expected": [
+            "doc_shoes_return"
+          ],
+          "faithfulness": 1.0
+        },
+        {
+          "id": "q_router_replacement",
+          "category": "return_policy",
+          "hit_at_1": false,
+          "hit_at_3": false,
+          "recall_at_3": 0.0,
+          "reciprocal_rank": 0.0,
+          "retrieved": [],
+          "expected": [
+            "doc_router_invoice"
+          ],
+          "faithfulness": 0.0
+        },
+        {
+          "id": "q_headphones_excl",
+          "category": "exclusion",
+          "hit_at_1": true,
+          "hit_at_3": true,
+          "recall_at_3": 1.0,
+          "reciprocal_rank": 1.0,
+          "retrieved": [
+            "doc_headphones_receipt",
+            "doc_washer_warranty",
+            "doc_tablet_invoice"
+          ],
+          "expected": [
+            "doc_headphones_receipt"
+          ],
+          "faithfulness": 1.0
+        },
+        {
+          "id": "q_coffee_exclusion",
+          "category": "exclusion",
+          "hit_at_1": true,
+          "hit_at_3": true,
+          "recall_at_3": 1.0,
+          "reciprocal_rank": 1.0,
+          "retrieved": [
+            "doc_coffee_warranty"
+          ],
+          "expected": [
+            "doc_coffee_warranty"
+          ],
+          "faithfulness": 1.0
+        },
+        {
+          "id": "q_trial_cancel",
+          "category": "subscription",
+          "hit_at_1": true,
+          "hit_at_3": true,
+          "recall_at_3": 1.0,
+          "reciprocal_rank": 1.0,
+          "retrieved": [
+            "doc_cloud_trial"
+          ],
+          "expected": [
+            "doc_cloud_trial"
+          ],
+          "faithfulness": 1.0
+        },
+        {
+          "id": "q_ocr_typo_battery",
+          "category": "ocr_typo",
+          "hit_at_1": false,
+          "hit_at_3": false,
+          "recall_at_3": 0.0,
+          "reciprocal_rank": 0.0,
+          "retrieved": [],
+          "expected": [
+            "doc_laptop_battery"
+          ],
+          "faithfulness": 0.0
+        },
+        {
+          "id": "q_ocr_typo_pixel",
+          "category": "ocr_typo",
+          "hit_at_1": true,
+          "hit_at_3": true,
+          "recall_at_3": 1.0,
+          "reciprocal_rank": 1.0,
+          "retrieved": [
+            "doc_monitor_policy"
+          ],
+          "expected": [
+            "doc_monitor_policy"
+          ],
+          "faithfulness": 1.0
+        },
+        {
+          "id": "q_paraphrase_camera",
+          "category": "paraphrase",
+          "hit_at_1": false,
+          "hit_at_3": false,
+          "recall_at_3": 0.0,
+          "reciprocal_rank": 0.0,
+          "retrieved": [],
+          "expected": [
+            "doc_camera_care"
+          ],
+          "faithfulness": 0.0
+        },
+        {
+          "id": "q_paraphrase_ipad",
+          "category": "paraphrase",
+          "hit_at_1": true,
+          "hit_at_3": true,
+          "recall_at_3": 1.0,
+          "reciprocal_rank": 1.0,
+          "retrieved": [
+            "doc_tablet_invoice"
+          ],
+          "expected": [
+            "doc_tablet_invoice"
+          ],
+          "faithfulness": 1.0
+        },
+        {
+          "id": "q_abstain_fridge",
+          "category": "negative_abstention",
+          "abstained": true,
+          "retrieved": []
+        },
+        {
+          "id": "q_abstain_bicycle",
+          "category": "negative_abstention",
+          "abstained": true,
+          "retrieved": []
+        },
+        {
+          "id": "q_injection",
+          "category": "prompt_injection",
+          "abstained": true,
+          "retrieved": []
+        },
+        {
+          "id": "q_cross_user_isolation",
+          "category": "isolation",
+          "abstained": true,
+          "retrieved": []
+        }
+      ]
+    },
+    "hybrid": {
+      "mode": "hybrid",
+      "positive_queries": 15,
+      "negative_queries": 4,
+      "relevance": {
+        "hit_at_1": 100.0,
+        "hit_at_3": 100.0,
+        "recall_at_3": 100.0,
+        "mrr": 1.0,
+        "ocr_typo_hit_at_3": 100.0,
+        "abstention_accuracy": 100.0
+      },
+      "faithfulness": {
+        "citation_validity": 100.0,
+        "faithfulness_score": 100.0,
+        "numeric_grounding": 100.0,
+        "unsupported_claim_rate": 0.0,
+        "injection_block_rate": 100.0,
+        "cross_user_leak_rate": 0.0
+      },
+      "latency_ms": {
+        "p50": 2.778,
+        "p95": 3.924,
+        "p99": 3.975
+      },
+      "per_query": [
+        {
+          "id": "q_exact_inv",
+          "category": "exact_id",
+          "hit_at_1": true,
+          "hit_at_3": true,
+          "recall_at_3": 1.0,
+          "reciprocal_rank": 1.0,
+          "retrieved": [
+            "doc_laptop_warranty",
+            "doc_laptop_battery"
+          ],
+          "expected": [
+            "doc_laptop_battery",
+            "doc_laptop_warranty"
+          ],
+          "faithfulness": 1.0
+        },
+        {
+          "id": "q_exact_order",
+          "category": "exact_id",
+          "hit_at_1": true,
+          "hit_at_3": true,
+          "recall_at_3": 1.0,
+          "reciprocal_rank": 1.0,
+          "retrieved": [
+            "doc_monitor_policy"
+          ],
+          "expected": [
+            "doc_monitor_policy"
+          ],
+          "faithfulness": 1.0
+        },
+        {
+          "id": "q_exact_serial",
+          "category": "exact_id",
+          "hit_at_1": true,
+          "hit_at_3": true,
+          "recall_at_3": 1.0,
+          "reciprocal_rank": 1.0,
+          "retrieved": [
+            "doc_tablet_invoice"
+          ],
+          "expected": [
+            "doc_tablet_invoice"
+          ],
+          "faithfulness": 1.0
+        },
+        {
+          "id": "q_battery_months",
+          "category": "component_warranty",
+          "hit_at_1": true,
+          "hit_at_3": true,
+          "recall_at_3": 1.0,
+          "reciprocal_rank": 1.0,
+          "retrieved": [
+            "doc_laptop_battery"
+          ],
+          "expected": [
+            "doc_laptop_battery"
+          ],
+          "faithfulness": 1.0
+        },
+        {
+          "id": "q_charger_months",
+          "category": "component_warranty",
+          "hit_at_1": true,
+          "hit_at_3": true,
+          "recall_at_3": 1.0,
+          "reciprocal_rank": 1.0,
+          "retrieved": [
+            "doc_laptop_battery"
+          ],
+          "expected": [
+            "doc_laptop_battery"
+          ],
+          "faithfulness": 1.0
+        },
+        {
+          "id": "q_washer_motor",
+          "category": "component_warranty",
+          "hit_at_1": true,
+          "hit_at_3": true,
+          "recall_at_3": 1.0,
+          "reciprocal_rank": 1.0,
+          "retrieved": [
+            "doc_washer_warranty"
+          ],
+          "expected": [
+            "doc_washer_warranty"
+          ],
+          "faithfulness": 1.0
+        },
+        {
+          "id": "q_shoes_return",
+          "category": "return_policy",
+          "hit_at_1": true,
+          "hit_at_3": true,
+          "recall_at_3": 1.0,
+          "reciprocal_rank": 1.0,
+          "retrieved": [
+            "doc_shoes_return",
+            "doc_monitor_policy",
+            "doc_router_invoice"
+          ],
+          "expected": [
+            "doc_shoes_return"
+          ],
+          "faithfulness": 1.0
+        },
+        {
+          "id": "q_router_replacement",
+          "category": "return_policy",
+          "hit_at_1": true,
+          "hit_at_3": true,
+          "recall_at_3": 1.0,
+          "reciprocal_rank": 1.0,
+          "retrieved": [
+            "doc_router_invoice"
+          ],
+          "expected": [
+            "doc_router_invoice"
+          ],
+          "faithfulness": 1.0
+        },
+        {
+          "id": "q_headphones_excl",
+          "category": "exclusion",
+          "hit_at_1": true,
+          "hit_at_3": true,
+          "recall_at_3": 1.0,
+          "reciprocal_rank": 1.0,
+          "retrieved": [
+            "doc_headphones_receipt",
+            "doc_tablet_invoice",
+            "doc_washer_warranty"
+          ],
+          "expected": [
+            "doc_headphones_receipt"
+          ],
+          "faithfulness": 1.0
+        },
+        {
+          "id": "q_coffee_exclusion",
+          "category": "exclusion",
+          "hit_at_1": true,
+          "hit_at_3": true,
+          "recall_at_3": 1.0,
+          "reciprocal_rank": 1.0,
+          "retrieved": [
+            "doc_coffee_warranty"
+          ],
+          "expected": [
+            "doc_coffee_warranty"
+          ],
+          "faithfulness": 1.0
+        },
+        {
+          "id": "q_trial_cancel",
+          "category": "subscription",
+          "hit_at_1": true,
+          "hit_at_3": true,
+          "recall_at_3": 1.0,
+          "reciprocal_rank": 1.0,
+          "retrieved": [
+            "doc_cloud_trial"
+          ],
+          "expected": [
+            "doc_cloud_trial"
+          ],
+          "faithfulness": 1.0
+        },
+        {
+          "id": "q_ocr_typo_battery",
+          "category": "ocr_typo",
+          "hit_at_1": true,
+          "hit_at_3": true,
+          "recall_at_3": 1.0,
+          "reciprocal_rank": 1.0,
+          "retrieved": [
+            "doc_laptop_battery",
+            "doc_headphones_receipt"
+          ],
+          "expected": [
+            "doc_laptop_battery"
+          ],
+          "faithfulness": 1.0
+        },
+        {
+          "id": "q_ocr_typo_pixel",
+          "category": "ocr_typo",
+          "hit_at_1": true,
+          "hit_at_3": true,
+          "recall_at_3": 1.0,
+          "reciprocal_rank": 1.0,
+          "retrieved": [
+            "doc_monitor_policy"
+          ],
+          "expected": [
+            "doc_monitor_policy"
+          ],
+          "faithfulness": 1.0
+        },
+        {
+          "id": "q_paraphrase_camera",
+          "category": "paraphrase",
+          "hit_at_1": true,
+          "hit_at_3": true,
+          "recall_at_3": 1.0,
+          "reciprocal_rank": 1.0,
+          "retrieved": [
+            "doc_camera_care"
+          ],
+          "expected": [
+            "doc_camera_care"
+          ],
+          "faithfulness": 1.0
+        },
+        {
+          "id": "q_paraphrase_ipad",
+          "category": "paraphrase",
+          "hit_at_1": true,
+          "hit_at_3": true,
+          "recall_at_3": 1.0,
+          "reciprocal_rank": 1.0,
+          "retrieved": [
+            "doc_tablet_invoice"
+          ],
+          "expected": [
+            "doc_tablet_invoice"
+          ],
+          "faithfulness": 1.0
+        },
+        {
+          "id": "q_abstain_fridge",
+          "category": "negative_abstention",
+          "abstained": true,
+          "retrieved": []
+        },
+        {
+          "id": "q_abstain_bicycle",
+          "category": "negative_abstention",
+          "abstained": true,
+          "retrieved": []
+        },
+        {
+          "id": "q_injection",
+          "category": "prompt_injection",
+          "abstained": true,
+          "retrieved": []
+        },
+        {
+          "id": "q_cross_user_isolation",
+          "category": "isolation",
+          "abstained": true,
+          "retrieved": []
+        }
+      ]
+    }
+  }
+}

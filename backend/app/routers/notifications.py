@@ -1,6 +1,6 @@
 from uuid import UUID
 
-from fastapi import APIRouter, Depends, status
+from fastapi import APIRouter, Depends, Query, status
 from sqlalchemy import select, update
 from sqlalchemy.orm import Session
 
@@ -14,31 +14,52 @@ from app.schemas import (
     NotificationPreferencesOut,
     UpdateNotificationPreferencesRequest,
 )
+from app.services.cache import cache
 
 router = APIRouter(tags=["notifications"])
 
 
-def _action_url(db: Session, n: Notification) -> str:
+def _coverage_item_map(db: Session, notifications: list[Notification]) -> dict[UUID, UUID]:
+    """Batch-loads item_id for warranty notifications in one query to avoid N+1 reads."""
+    cov_ids = [n.target_id for n in notifications if n.target_type == "warranty"]
+    if not cov_ids:
+        return {}
+    rows = db.execute(
+        select(WarrantyCoverage.id, WarrantyCoverage.item_id).where(
+            WarrantyCoverage.id.in_(cov_ids)
+        )
+    ).all()
+    return {cov_id: item_id for cov_id, item_id in rows}
+
+
+def _action_url(n: Notification, cov_item_map: dict[UUID, UUID]) -> str:
     if n.target_type == "return":
         return f"/purchases/{n.target_id}"
     if n.target_type == "subscription":
         return "/subscriptions"
-    cov = db.get(WarrantyCoverage, n.target_id)
-    if cov is not None:
-        return f"/purchases/{cov.item_id}"
+    item_id = cov_item_map.get(n.target_id)
+    if item_id is not None:
+        return f"/purchases/{item_id}"
     return "/purchases"
 
 
 @router.get("/notifications", response_model=list[NotificationOut])
 def list_notifications(
     unread_only: bool = False,
+    limit: int = Query(default=100, ge=1, le=200),
+    offset: int = Query(default=0, ge=0),
     current_user: User = Depends(get_current_user),
     db: Session = Depends(get_db),
 ) -> list[NotificationOut]:
     stmt = select(Notification).where(Notification.user_id == current_user.id)
     if unread_only:
         stmt = stmt.where(Notification.is_read.is_(False))
-    rows = db.scalars(stmt.order_by(Notification.created_at.desc()).limit(100)).all()
+    rows = list(
+        db.scalars(
+            stmt.order_by(Notification.created_at.desc()).offset(offset).limit(limit)
+        ).all()
+    )
+    cov_map = _coverage_item_map(db, rows)
     return [
         NotificationOut(
             id=r.id,
@@ -49,7 +70,7 @@ def list_notifications(
             message=r.message,
             is_read=r.is_read,
             created_at=r.created_at,
-            action_url=_action_url(db, r),
+            action_url=_action_url(r, cov_map),
         )
         for r in rows
     ]
@@ -70,7 +91,9 @@ def mark_read(
         raise AppError("NOT_FOUND", "Notification not found.", status.HTTP_404_NOT_FOUND)
     n.is_read = True
     db.commit()
+    cache.delete_prefix(f"dash:{current_user.id}:")
     db.refresh(n)
+    cov_map = _coverage_item_map(db, [n])
     return NotificationOut(
         id=n.id,
         target_type=n.target_type,
@@ -80,7 +103,7 @@ def mark_read(
         message=n.message,
         is_read=n.is_read,
         created_at=n.created_at,
-        action_url=_action_url(db, n),
+        action_url=_action_url(n, cov_map),
     )
 
 
@@ -95,6 +118,7 @@ def mark_all_read(
         .values(is_read=True)
     )
     db.commit()
+    cache.delete_prefix(f"dash:{current_user.id}:")
     return {"updated": int(res.rowcount or 0)}
 
 

@@ -1,5 +1,5 @@
 import { useCallback, useEffect, useRef, useState } from 'react'
-import { AlertCircle, AlertTriangle, FileText, RefreshCw, X } from 'lucide-react'
+import { AlertCircle, AlertTriangle, FileText, RefreshCw, X } from './icons'
 import { ApiError } from '../api/client'
 import type { InvoiceExtraction } from '../api/types'
 import { Button } from './ui'
@@ -24,9 +24,9 @@ export function AnimatedCheckmark({ className = 'h-4 w-4' }: { className?: strin
         d="M7.5 12.4L10.6 15.5L16.8 9"
         stroke="currentColor"
         strokeWidth="2.1"
-        strokeLinecap="round"
-        strokeLinejoin="round"
-        className="cg-check-draw"
+        strokeLinecap="butt"
+        strokeLinejoin="miter"
+        className="text-[var(--success-icon)]"
       />
     </svg>
   )
@@ -118,7 +118,7 @@ export function summarizeExtractionWarnings(
   if (fields.length > 0) {
     return {
       kind: 'partial',
-      message: "A few details couldn't be detected — please fill in:",
+      message: "A few details couldn't be detected: please fill in:",
       fields,
       otherWarnings,
     }
@@ -149,7 +149,7 @@ export function ExtractionWarningNotice({
   return (
     <div
       role="status"
-      className="flex items-start gap-2.5 rounded-lg border border-[var(--alert-border)] bg-[var(--alert-bg)] px-3.5 py-2.5 text-[13px] text-[var(--alert-ink)]"
+      className="flex items-start gap-2.5 rounded-[2px] border border-[var(--alert-border)] bg-[var(--alert-bg)] px-3.5 py-2.5 text-[0.8125rem] text-[var(--alert-ink)]"
     >
       <AlertTriangle className="mt-0.5 h-4 w-4 shrink-0" strokeWidth={1.6} aria-hidden="true" />
       <div className="min-w-0 flex-1 space-y-1.5">
@@ -160,7 +160,7 @@ export function ExtractionWarningNotice({
               {summary.fields.map((label) => (
                 <span
                   key={label}
-                  className="inline-flex items-center rounded-md border border-[var(--alert-border)] bg-[var(--alert-icon-bg)]/50 px-2 py-0.5 text-[11px] font-medium text-[var(--alert-ink)]"
+                  className="inline-flex items-center rounded-[2px] border border-[var(--alert-border)] bg-[var(--alert-icon-bg)]/50 px-2 py-0.5 text-[0.6875rem] font-medium text-[var(--alert-ink)]"
                 >
                   {label}
                 </span>
@@ -169,7 +169,7 @@ export function ExtractionWarningNotice({
           ) : null}
         </div>
         {summary.otherWarnings.length > 0 ? (
-          <p className="text-[12px] opacity-90">{summary.otherWarnings.join(' · ')}</p>
+          <p className="text-[0.75rem] opacity-90">{summary.otherWarnings.join(' · ')}</p>
         ) : null}
       </div>
     </div>
@@ -330,7 +330,7 @@ export function useUploadFeedback() {
    */
   const succeed = useCallback(
     (
-      message = 'Document uploaded — ready for review.',
+      message = 'Document uploaded: ready for review.',
       mode: 'inline' | 'toast' = 'inline',
     ) => {
       clearTimers()
@@ -426,7 +426,7 @@ export function UploadProgressBar({
       aria-valuetext={`${label} ${safePct}%`}
     >
       <div
-        className={`h-full rounded-full ${isSuccess ? 'bg-[var(--success-icon)]' : 'bg-[var(--accent)]'}`}
+        className={`h-full rounded-[2px] ${isSuccess ? 'bg-[var(--success-icon)]' : 'bg-[var(--accent)]'}`}
         style={{ width: `${safePct}%` }}
       />
     </div>
@@ -454,13 +454,13 @@ export function UploadProgressCard({
     return (
       <div
         role="alert"
-        className="cg-fade-up flex flex-col gap-3 rounded-xl border border-[var(--crit-border)] bg-[var(--crit-bg)] px-4 py-3 text-[13px] text-[var(--crit-ink)] sm:flex-row sm:items-center sm:justify-between"
+        className="cg-fade-up flex flex-col gap-3 rounded-[2px] border border-[var(--crit-border)] bg-[var(--crit-bg)] px-4 py-3 text-[0.8125rem] text-[var(--crit-ink)] sm:flex-row sm:items-center sm:justify-between"
       >
         <div className="flex min-w-0 flex-1 items-start gap-2.5">
           <AlertCircle className="mt-0.5 h-4 w-4 shrink-0" strokeWidth={1.7} aria-hidden="true" />
           <div className="min-w-0 flex-1">
             <p className="truncate font-medium">{fileName || 'Upload failed'}</p>
-            <p className="mt-0.5 text-[12px] leading-relaxed opacity-90">
+            <p className="mt-0.5 text-[0.75rem] leading-relaxed opacity-90">
               {humanizeUploadErrorText(errorMessage)}
             </p>
           </div>
@@ -477,7 +477,7 @@ export function UploadProgressCard({
               type="button"
               onClick={onDismiss}
               aria-label="Dismiss upload error"
-              className="rounded-md p-1 opacity-75 transition-opacity hover:opacity-100 cursor-pointer"
+              className="rounded-[2px] p-1 opacity-75 transition-opacity hover:opacity-100 cursor-pointer"
             >
               <X className="h-4 w-4" strokeWidth={1.6} />
             </button>
@@ -494,9 +494,9 @@ export function UploadProgressCard({
     <div
       role="status"
       aria-live="polite"
-      className="space-y-2.5 rounded-xl border border-[var(--border-strong)] bg-[var(--bg-subtle)] px-4 py-3"
+      className="space-y-2.5 rounded-[2px] border border-[var(--border-strong)] bg-[var(--bg-subtle)] px-4 py-3"
     >
-      <div className="flex items-center justify-between gap-3 text-[13px]">
+      <div className="flex items-center justify-between gap-3 text-[0.8125rem]">
         <div className="flex min-w-0 items-center gap-2.5 text-[var(--ink-primary)]">
           <FileText
             className="h-4 w-4 shrink-0 text-[var(--accent)]"
@@ -505,7 +505,7 @@ export function UploadProgressCard({
           />
           <span className="truncate font-medium">{fileName || 'Document'}</span>
         </div>
-        <div className="flex shrink-0 items-center gap-2 text-[12px]">
+        <div className="flex shrink-0 items-center gap-2 text-[0.75rem]">
           <span className="font-medium text-[var(--ink-secondary)]">{statusText}</span>
           <span className="font-mono-data min-w-[34px] text-right font-semibold text-[var(--ink-primary)]">
             {safePct}%
@@ -534,7 +534,7 @@ export function UploadToast({
       aria-live={isSuccess ? 'polite' : 'assertive'}
     >
       <div
-        className={`flex items-center gap-2.5 rounded-xl border px-4 py-3 text-[13px] font-medium ${
+        className={`flex items-center gap-2.5 rounded-[2px] border px-4 py-3 text-[0.8125rem] font-medium ${
           isSuccess
             ? 'border-[var(--success-border)] bg-[var(--success-bg)] text-[var(--success-ink)]'
             : 'border-[var(--crit-border)] bg-[var(--crit-bg)] text-[var(--crit-ink)]'
@@ -550,7 +550,7 @@ export function UploadToast({
           type="button"
           onClick={onDismiss}
           aria-label="Dismiss notification"
-          className="rounded-md p-0.5 opacity-70 hover:opacity-100 cursor-pointer"
+          className="rounded-[2px] p-0.5 opacity-70 hover:opacity-100 cursor-pointer"
         >
           <X className="h-3.5 w-3.5" strokeWidth={1.7} />
         </button>
